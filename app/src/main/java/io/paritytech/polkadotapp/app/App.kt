@@ -1,6 +1,8 @@
 package io.paritytech.polkadotapp.app
 
 import android.app.Application
+import android.content.Context
+import android.content.Intent
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.lifecycleScope
@@ -9,6 +11,7 @@ import coil.Coil
 import coil.ImageLoader
 import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
+import io.paritytech.polkadotapp.app.crash.CrashActivity
 import io.paritytech.polkadotapp.app.logging.AppFileDebugTree
 import io.paritytech.polkadotapp.app.logging.CoinageFileTree
 import io.paritytech.polkadotapp.app.root.presentation.debug.DebugShakeObserver
@@ -49,6 +52,27 @@ class App : Application(), Configuration.Provider {
         Configuration.Builder()
             .setWorkerFactory(hiltWorkerFactory)
             .build()
+    }
+
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        if (BuildConfig.DEBUG) showCrashesOnScreen()
+    }
+
+    private fun showCrashesOnScreen() {
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            runCatching {
+                val trace = android.util.Log.getStackTraceString(throwable).take(20000)
+                startActivity(
+                    Intent(this, CrashActivity::class.java)
+                        .putExtra(CrashActivity.EXTRA_TRACE, trace)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                )
+                Thread.sleep(1500)
+            }
+            previous?.uncaughtException(thread, throwable)
+        }
     }
 
     override fun onCreate() {

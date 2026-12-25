@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.messages.components
 
+import io.paritytech.polkadotapp.design.theme.SayLoChatColors
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import io.paritytech.polkadotapp.design.components.text.NovaText
@@ -18,7 +19,7 @@ fun FlatEditedLabel(
 ) {
     val contentColor = when (direction) {
         ChatMessageUiModel.Direction.INCOMING -> PolkadotTheme.colors.fg.tertiary
-        ChatMessageUiModel.Direction.OUTGOING -> PolkadotTheme.colors.fg.secondaryInverted
+        ChatMessageUiModel.Direction.OUTGOING -> SayLoChatColors.onOutgoingSecondary
     }
 
     NovaText(

@@ -29,10 +29,8 @@ import io.paritytech.polkadotapp.designsystem.borders.PolkadotDefaultBorders
 import io.paritytech.polkadotapp.designsystem.colors.LocalPolkadotColors
 import io.paritytech.polkadotapp.designsystem.colors.PolkadotColorsPalette
 import io.paritytech.polkadotapp.designsystem.radii.LocalPolkadotRadii
-import io.paritytech.polkadotapp.designsystem.radii.PolkadotDefaultRadii
 import io.paritytech.polkadotapp.designsystem.radii.PolkadotRadii
 import io.paritytech.polkadotapp.designsystem.shapes.LocalPolkadotShapes
-import io.paritytech.polkadotapp.designsystem.shapes.PolkadotDefaultShapes
 import io.paritytech.polkadotapp.designsystem.shapes.PolkadotShapes
 import io.paritytech.polkadotapp.designsystem.spacings.LocalPolkadotSpacings
 import io.paritytech.polkadotapp.designsystem.spacings.PolkadotDefaultSpacings
@@ -62,12 +60,12 @@ fun PolkadotTheme(
         }
     }
 
-    val colors: PolkadotColorsPalette = theme.colors()
-    val typography: PolkadotTypography = theme.typography()
+    val colors: PolkadotColorsPalette = theme.sayLoColors()
+    val typography: PolkadotTypography = SayLoTypography(theme.typography())
 
     val spacings: PolkadotSpacings = PolkadotDefaultSpacings()
-    val radii: PolkadotRadii = PolkadotDefaultRadii()
-    val shapes: PolkadotShapes = PolkadotDefaultShapes()
+    val radii: PolkadotRadii = SayLoRadii()
+    val shapes: PolkadotShapes = SayLoShapes(radii)
     val borders: PolkadotBorders = PolkadotDefaultBorders()
 
     val textSelectionColors = TextSelectionColors(

@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.data.hop
 
+import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoPhotoLink
 import android.net.Uri
 import io.paritytech.polkadotapp.common.domain.model.DataByteArray
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.Attachment
@@ -15,13 +16,16 @@ class ChatMessageAttachmentUpdater @Inject constructor(
     suspend fun updateSentAttachment(
         chatId: ChatId,
         messageId: ChatMessageId,
-        attachment: Attachment.Hosted
+        attachment: Attachment.Hosted,
+        captionLink: String? = null
     ) {
         val message = chatEngine.awaitMessage(messageId)
         val existingContent = message.content as? ChatMessage.Content.RichText
 
+        val caption = existingContent?.text
+
         val updatedContent = ChatMessage.Content.RichText(
-            text = existingContent?.text,
+            text = if (captionLink == null) caption else SayLoPhotoLink.addTo(caption, captionLink),
             attachments = listOf(attachment)
         )
 

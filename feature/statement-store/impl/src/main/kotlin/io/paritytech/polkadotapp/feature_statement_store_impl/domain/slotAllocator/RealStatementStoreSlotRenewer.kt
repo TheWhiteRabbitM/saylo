@@ -2,6 +2,9 @@
 
 package io.paritytech.polkadotapp.feature_statement_store_impl.domain.slotAllocator
 
+import kotlinx.coroutines.delay
+import kotlin.random.asKotlinRandom
+import java.security.SecureRandom
 import io.paritytech.polkadotapp.chains.extrinsic.ExtrinsicStatus
 import io.paritytech.polkadotapp.common.domain.model.AccountId
 import io.paritytech.polkadotapp.common.domain.model.CurrentTimeContext
@@ -29,10 +32,8 @@ class RealStatementStoreSlotRenewer @Inject constructor(
     override suspend fun renew(context: AllocateContext, priorityAccount: AccountId?): Result<Unit> {
         return planRenewal(context, priorityAccount)
             .flatMap { plan ->
-                submitBatch(context, plan.pairings).mapCatching { perExtrinsicResults ->
-                    reconcilePairings(context, plan.pairings, perExtrinsicResults)
-                    plan.overflow.forEach { allocationRepository.deleteById(it.id) }
-                }
+                renewPairings(context, plan.pairings)
+                    .onSuccess { plan.overflow.forEach { row -> allocationRepository.deleteById(row.id) } }
             }
             .coerceToUnit()
             .onFailure { Timber.e(it, "renewer failed (period=${context.period})") }
@@ -69,48 +70,65 @@ class RealStatementStoreSlotRenewer @Inject constructor(
         }
     }
 
-    private suspend fun submitBatch(
-        context: AllocateContext,
-        pairings: List<Pairing>,
-    ): Result<List<Result<ExtrinsicStatus.InBlock>>> {
-        if (pairings.isEmpty()) return Result.success(emptyList())
+    // One extrinsic per renewal, in random order and a few seconds apart, so the chain never shows all of a
+    // person's chat accounts renewed in the same block. The first pairing (the priority chat) goes out at once.
+    // Each outcome is stored before the next one starts: this takes minutes, and a claim forgotten because the
+    // process died would be paid for with a second slot.
+    private suspend fun renewPairings(context: AllocateContext, pairings: List<Pairing>): Result<Unit> {
+        if (pairings.isEmpty()) return Result.success(Unit)
 
-        return extrinsicService.submitExtrinsicsAndAwaitInBlock(context.chain) {
-            pairings.forEach { pairing ->
-                val origin = statementStoreOrigins.asResourcesStatementStoreSlot(
-                    period = context.period,
-                    seq = pairing.seq,
-                    collection = pairing.collection,
-                ).getOrThrow()
-                extrinsic(origin = origin) {
-                    resourcesCalls.setStatementStoreAccount(context.period, pairing.seq, pairing.row.accountId)
+        val order = listOf(0) + (1 until pairings.size).shuffled(renewalRandom)
+        var submissionError: Throwable? = null
+
+        order.forEachIndexed { turn, index ->
+            if (turn > 0) delay(renewalRandom.nextLong(MIN_RENEWAL_GAP_MILLIS, MAX_RENEWAL_GAP_MILLIS))
+
+            val pairing = pairings[index]
+            submit(context, pairing)
+                .mapCatching { inclusion -> storeOutcome(context, pairing, inclusion) }
+                .onFailure { error ->
+                    // Never reached the chain (e.g. no network): the row stays stale and the next run retries it.
+                    Timber.w(error, "renewer: could not submit row=${pairing.row.id}; keeping it")
+                    submissionError = error
                 }
-            }
         }
+
+        return submissionError?.let { Result.failure(it) } ?: Result.success(Unit)
     }
 
-    private suspend fun reconcilePairings(
-        context: AllocateContext,
-        pairings: List<Pairing>,
-        perExtrinsicResults: List<Result<ExtrinsicStatus.InBlock>>,
-    ) {
-        pairings.forEachIndexed { index, pairing ->
-            val result = perExtrinsicResults[index]
-            if (result.isSuccess) {
-                allocationRepository.markRenewed(
-                    id = pairing.row.id,
-                    period = context.period,
-                    since = currentTimeContext.currentTime(),
-                    newSeq = pairing.seq,
-                    newCollection = pairing.collection,
-                )
-            } else {
-                Timber.w(result.exceptionOrNull(), "renewer: extrinsic failed for row=${pairing.row.id}; deleting")
-                allocationRepository.deleteById(pairing.row.id)
+    /** The outer result is about sending the extrinsic, the inner one about its execution on chain. */
+    private suspend fun submit(context: AllocateContext, pairing: Pairing): Result<Result<ExtrinsicStatus.InBlock>> {
+        return extrinsicService.submitExtrinsicsAndAwaitInBlock(context.chain) {
+            val origin = statementStoreOrigins.asResourcesStatementStoreSlot(
+                period = context.period,
+                seq = pairing.seq,
+                collection = pairing.collection,
+            ).getOrThrow()
+            extrinsic(origin = origin) {
+                resourcesCalls.setStatementStoreAccount(context.period, pairing.seq, pairing.row.accountId)
             }
+        }.mapCatching { perExtrinsic -> perExtrinsic.single() }
+    }
+
+    private suspend fun storeOutcome(context: AllocateContext, pairing: Pairing, inclusion: Result<ExtrinsicStatus.InBlock>) {
+        if (inclusion.isSuccess) {
+            allocationRepository.markRenewed(
+                id = pairing.row.id,
+                period = context.period,
+                since = currentTimeContext.currentTime(),
+                newSeq = pairing.seq,
+                newCollection = pairing.collection,
+            )
+        } else {
+            Timber.w(inclusion.exceptionOrNull(), "renewer: extrinsic failed for row=${pairing.row.id}; deleting")
+            allocationRepository.deleteById(pairing.row.id)
         }
     }
 }
+
+private val renewalRandom = SecureRandom().asKotlinRandom()
+private const val MIN_RENEWAL_GAP_MILLIS = 3_000L
+private const val MAX_RENEWAL_GAP_MILLIS = 20_000L
 
 private class Pairing(
     val row: StatementStoreSlotAllocationRecord,

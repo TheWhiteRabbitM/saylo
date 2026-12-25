@@ -1,5 +1,8 @@
 package io.paritytech.polkadotapp.feature_chats_impl.data.hop.upload
 
+import io.paritytech.polkadotapp.feature_chats_impl.data.hop.HopNodeUrlProvider
+import io.mockk.coEvery
+import io.mockk.mockk
 import android.net.Uri
 import io.novasama.substrate_sdk_android.extensions.toHexString
 import io.novasama.substrate_sdk_android.koltinx_serialization_scale.binary.BinaryScale
@@ -42,6 +45,11 @@ val STORED_HASH_0 = ByteArray(HASH_SIZE) { 0x70 }.toHexString(withPrefix = true)
 val STORED_HASH_1 = ByteArray(HASH_SIZE) { 0x71 }.toHexString(withPrefix = true)
 val STORED_HASH_2 = ByteArray(HASH_SIZE) { 0x72 }.toHexString(withPrefix = true)
 
+/** With a HOP server configured, uploads take the HOP path rather than the Bulletin fallback. */
+fun hopServersConfigured(): HopNodeUrlProvider = mockk {
+    coEvery { hasHopServers() } returns true
+}
+
 class MockedSessionUploads {
     val fileUri: Uri = mock(Uri::class.java)
 
@@ -54,6 +62,8 @@ class MockedSessionUploads {
     private val attachmentMetaBuilder: AttachmentMetaBuilder = mock(AttachmentMetaBuilder::class.java)
     private val preProcessor: FileUploadPreProcessor = mock(FileUploadPreProcessor::class.java)
 
+    val bulletinBlobStore: BulletinBlobStore = mockk()
+
     private val submittedPlaintexts = mutableListOf<ByteArray>()
     private val returnedHashes = mutableListOf<ByteArray>()
 
@@ -64,7 +74,9 @@ class MockedSessionUploads {
         fileUploadRepository = fileUploadRepository,
         messageAttachmentUpdater = messageAttachmentUpdater,
         attachmentMetaBuilder = attachmentMetaBuilder,
-        preProcessors = setOf(preProcessor)
+        preProcessors = setOf(preProcessor),
+        hopNodeUrlProvider = hopServersConfigured(),
+        bulletinBlobStore = bulletinBlobStore,
     )
 
     val submitCount: Int get() = submittedPlaintexts.size
@@ -90,6 +102,11 @@ class MockedSessionUploads {
             returnedHashes += hash
             hash
         }
+        withAttachmentMeta(attachmentMetaBuilder)
+    }
+
+    suspend fun withFailingSession(error: Throwable) {
+        whenever(hopService.withSession<Any?>(any(), any())).thenAnswer { throw error }
         withAttachmentMeta(attachmentMetaBuilder)
     }
 
@@ -145,7 +162,7 @@ class MockedSessionUploads {
 
     suspend fun sentAttachment(): Attachment.Hosted {
         val attachment: ArgumentCaptor<Attachment.Hosted> = ArgumentCaptor.forClass(Attachment.Hosted::class.java)
-        verify(messageAttachmentUpdater).updateSentAttachment(anyChatId(), any(), capture(attachment))
+        verify(messageAttachmentUpdater).updateSentAttachment(anyChatId(), any(), capture(attachment), any())
         return attachment.value
     }
 

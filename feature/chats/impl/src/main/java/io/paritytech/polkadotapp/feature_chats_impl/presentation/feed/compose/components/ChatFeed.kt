@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateSetOf
@@ -47,9 +48,12 @@ import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.co
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.messages.PaymentMessage
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.messages.TextMessage
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.messages.UnsupportedMessage
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.messages.VoiceMessage
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.messages.multimedia.MultimediaMessage
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.separators.GroupDateSeparator
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.separators.NewMessagesSeparator
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.dust.MessageDustOverlay
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.dust.rememberMessageDust
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.models.ChatMessagesState
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.utils.LocalChatFooterHeight
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.compose.chatMediaFeedViewport
@@ -112,6 +116,11 @@ internal fun ChatFeed(
         useRelativeLabels = useRelativeDateLabels,
     )
 
+    val dust = rememberMessageDust()
+    SideEffect {
+        dust.presentIds = chatMessagesState.messages.mapTo(HashSet()) { it.id }
+    }
+
     Box(
         modifier = Modifier.fillMaxSize()
     ) {
@@ -161,7 +170,7 @@ internal fun ChatFeed(
                     initialMessageIds?.contains(message.id) == false &&
                     message.id !in animatedMessageIds
 
-                val messageModifier = Modifier
+                val messageModifier = dust.track(message.id)
                     .fillMaxWidth()
                     .padding(horizontal = PolkadotTheme.spacings.mediumIncreased)
                     .padding(bottom = spacing)
@@ -196,7 +205,6 @@ internal fun ChatFeed(
                             message = message,
                             grouping = grouping,
                             isHighlighted = isHighlighted,
-                            username = username,
                             canBeReplied = isInputEnabled,
                             onMessageAction = onMessageAction,
                             onLongPress = { layoutInfo -> onMessageLongPress(message, layoutInfo) },
@@ -232,6 +240,18 @@ internal fun ChatFeed(
                             showTimestamp = showTimestamps,
                             grouping = grouping,
                             isHighlighted = isHighlighted,
+                            customBubbleStyle = customBubbleStyle,
+                        )
+
+                        is ChatMessageUiModel.Voice -> VoiceMessage(
+                            modifier = messageModifier,
+                            message = message,
+                            showTimestamp = showTimestamps,
+                            grouping = grouping,
+                            isHighlighted = isHighlighted,
+                            canBeReplied = isInputEnabled,
+                            onMessageAction = onMessageAction,
+                            onLongPress = { layoutInfo -> onMessageLongPress(message, layoutInfo) },
                             customBubbleStyle = customBubbleStyle,
                         )
 
@@ -303,6 +323,8 @@ internal fun ChatFeed(
 
             showHeaderIfNeeded(headerRenderer = headerRenderer)
         }
+
+        MessageDustOverlay(dust)
 
         FloatingDateLabelOverlay(
             stickyHeaderInfo = stickyHeaderInfoState,

@@ -4,6 +4,7 @@ import io.paritytech.polkadotapp.common.domain.model.toDataByteArray
 import io.paritytech.polkadotapp.feature_usernames_impl.data.claim.network.api.UsernameApi
 import io.paritytech.polkadotapp.feature_usernames_impl.data.claim.network.api.model.UsernameClaimRequest
 import io.paritytech.polkadotapp.feature_usernames_impl.data.claim.network.api.model.UsernameClaimResponse
+import io.paritytech.polkadotapp.feature_usernames_impl.data.search.OnChainUsernameDirectory
 import io.paritytech.polkadotapp.feature_usernames_impl.domain.UsernamesChainProvider
 import io.paritytech.polkadotapp.feature_usernames_impl.domain.model.ClaimUsernameParams
 import io.paritytech.polkadotapp.feature_usernames_impl.domain.model.UsernameClaimResult
@@ -24,7 +25,7 @@ class RealUsernameRepositoryTest {
     private val api: UsernameApi = mock(UsernameApi::class.java)
     private val chainProvider: UsernamesChainProvider = mock(UsernamesChainProvider::class.java)
 
-    private val repository = RealUsernameRepository(api, chainProvider)
+    private val repository = RealUsernameRepository(api, chainProvider, mock(OnChainUsernameDirectory::class.java))
 
     private val params = ClaimUsernameParams(
         username = "alice.07",

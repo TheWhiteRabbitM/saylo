@@ -4,7 +4,6 @@ import io.paritytech.polkadotapp.common.domain.model.AccountId
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatId
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatRequest
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatVariant
-import io.paritytech.polkadotapp.feature_chats_api.domain.model.Contact
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ContactWithChatRequest
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.OpenChatRequest
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.isIncoming
@@ -59,7 +58,7 @@ class SubscribeUserInputStateUseCase @Inject constructor(
                 consent == IdentitySigningConsent.REQUESTED -> ChatUserInputState.IdentitySigningConsentRequired
 
                 else -> contactWithRequest.blockingInputState() ?: ChatUserInputState.SendMessage(
-                    paymentState = contactWithRequest.contact.constructUserInputStatePayment(),
+                    paymentState = ChatUserInputState.SendMessage.Payment.NotAvailable,
                     attachmentsSupported = true
                 )
             }
@@ -79,15 +78,6 @@ class SubscribeUserInputStateUseCase @Inject constructor(
         val cancelled = chatRequestRepository.getById(incomingRequest.id)?.status == ChatRequest.Status.CANCELLED
 
         return if (cancelled) ChatUserInputState.ChatRequestCancelled else ChatUserInputState.ChatRemoved
-    }
-
-    private fun Contact.constructUserInputStatePayment(): ChatUserInputState.SendMessage.Payment {
-        val paymentAvailable = chatEngine.findOriginConfiguration(origin)?.paymentAvailable() ?: true
-        return if (paymentAvailable) {
-            ChatUserInputState.SendMessage.Payment.Available(accountId)
-        } else {
-            ChatUserInputState.SendMessage.Payment.NotAvailable
-        }
     }
 }
 

@@ -9,10 +9,8 @@ import io.paritytech.polkadotapp.app.root.navigation.NavigationHolder
 import io.paritytech.polkadotapp.app.root.navigation.SupportContact
 import io.paritytech.polkadotapp.common.domain.model.AccountId
 import io.paritytech.polkadotapp.common.presentation.BrowserNavigator
-import io.paritytech.polkadotapp.common.presentation.resources.ContextManager
 import io.paritytech.polkadotapp.common.utils.openAppLanguageSettings
 import io.paritytech.polkadotapp.common.utils.openAppNotificationSettings
-import io.paritytech.polkadotapp.common.utils.openEmail
 import io.paritytech.polkadotapp.common.utils.toPayloadBundle
 import io.paritytech.polkadotapp.feature_backup_api.mnemonic.model.ConfirmMnemonicPayload
 import io.paritytech.polkadotapp.feature_backup_impl.mnemonic.confirm.ConfirmMnemonicFragment
@@ -25,8 +23,7 @@ import javax.inject.Inject
 class SettingsNavigator @Inject constructor(
     navigationHolder: NavigationHolder,
     @param:ApplicationContext private val context: Context,
-    private val browserNavigator: BrowserNavigator,
-    private val contextManager: ContextManager
+    private val browserNavigator: BrowserNavigator
 ) : BaseNavigator(navigationHolder), SettingsRouter {
     override fun openBackup() {
         performNavigation(R.id.action_global_to_backup_graph)
@@ -103,7 +100,7 @@ class SettingsNavigator @Inject constructor(
     }
 
     override fun openContactUs() {
-        contextManager.requireActivity().openEmail(SupportContact.EMAIL)
+        browserNavigator.open(SupportContact.URL)
     }
 
     override fun openThemes() {

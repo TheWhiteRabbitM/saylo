@@ -1,5 +1,7 @@
 package io.paritytech.polkadotapp.feature_statement_store_impl.domain.notificationAllocator
 
+import kotlin.random.asKotlinRandom
+import java.security.SecureRandom
 import io.paritytech.polkadotapp.bandersnatch_crypto.BandersnatchAlias
 import io.paritytech.polkadotapp.bandersnatch_crypto.BandersnatchContext
 import io.paritytech.polkadotapp.common.domain.model.AccountId
@@ -15,8 +17,10 @@ import io.paritytech.polkadotapp.feature_statement_store_impl.domain.slotAllocat
 import timber.log.Timber
 import javax.inject.Inject
 
+private val seqRandom = SecureRandom().asKotlinRandom()
+
 /**
- * Free notification slots of the current period: People before LitePeople, ascending seq within each. A slot
+ * Free notification slots of the current period: People before LitePeople, in random order within each. A slot
  * reserved for [forTarget] counts as free for it; slots reserved for anyone else never do.
  */
 class NotificationSeqPicker @Inject constructor(
@@ -32,7 +36,7 @@ class NotificationSeqPicker @Inject constructor(
         return collections
             .map { collection -> unregisteredSlotsIn(context, collection) }
             .flattenResult()
-            .map { slots -> slots.flatten().filterNot { it in reserved } }
+            .map { slots -> slots.flatMap { inCollection -> inCollection.shuffled(seqRandom) }.filterNot { it in reserved } }
             .onSuccess { free -> Timber.d("notificationSeqPicker: period=${context.period}, ${free.size} free, ${reserved.size} reserved by others") }
     }
 

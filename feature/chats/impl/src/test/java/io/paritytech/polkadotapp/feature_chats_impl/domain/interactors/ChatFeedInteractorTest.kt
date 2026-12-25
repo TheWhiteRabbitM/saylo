@@ -12,6 +12,16 @@ class ChatFeedInteractorTest {
     private val chatActiveTracker: ChatActiveTrackerInternal = mockk(relaxed = true)
 
     private val interactor = ChatFeedInteractor(
+        noPushHint = mockk(relaxed = true),
+        callNotice = mockk(relaxed = true),
+        realChatSigners = mockk(),
+        groupService = mockk(),
+        nicknameStore = mockk(relaxed = true),
+        messageLifecycle = mockk(relaxed = true),
+        privacy = mockk(relaxed = true),
+        securityCheck = mockk(relaxed = true),
+        scheduledMessages = mockk(relaxed = true),
+        accountRepository = mockk(relaxed = true),
         chatMessageRepository = mockk(),
         chatDraftRepository = mockk(),
         chatSessionManager = mockk(),

@@ -14,6 +14,7 @@ android {
     namespace = "io.paritytech.polkadotapp.app"
 
     defaultConfig {
+        buildConfigField("boolean", "ALLOW_SCREENSHOTS", "${project.findProperty("saylo.allowScreenshots") == "true"}")
         applicationId = localProperties.readSecretOrThrow("APPLICATION_ID")
 
         versionCode = computeVersionCode()
@@ -25,8 +26,8 @@ android {
         manifestPlaceholders["sentryDsn"] = localProperties.readSecretOrNull("SENTRY_DSN") ?: ""
 
         buildConfigString(
-            "CONTACT_EMAIL",
-            localProperties.readSecretOrThrow("CONTACT_EMAIL")
+            "SUPPORT_URL",
+            localProperties.readSecretOrThrow("SUPPORT_URL")
         )
         buildConfigString(
             "LOG_COLLECTION_EMAIL",
@@ -92,6 +93,15 @@ android {
 
     sourceSets.getByName("safetynet").manifest.srcFile("src/nightly/AndroidManifest.xml")
 
+    if (project.findProperty("saylo.splitAbi") == "true") {
+        splits.abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a")
+            isUniversalApk = false
+        }
+    }
+
     flavorDimensions += "distribution"
 
     productFlavors {
@@ -138,8 +148,10 @@ dependencies {
     implementation(project(":feature:transfers:impl"))
     implementation(project(":feature:usernames:impl"))
     implementation(project(":feature:videogame:impl"))
+    implementation(project(":feature:transactions:api"))
     implementation(project(":feature:transactions:impl"))
     implementation(project(":feature:statement-store:impl"))
+    implementation(project(":feature:transaction-storage:api"))
     implementation(project(":feature:transaction-storage:impl"))
     implementation(project(":feature:pgas:impl"))
     implementation(project(":feature:cross-chain-transfers:impl"))
@@ -172,9 +184,6 @@ dependencies {
     implementation(project(":tools:media-connection:api"))
     // Endregion tools
 
-    "gpImplementation"(libs.google.play.services.mlkit)
-    "vanillaImplementation"(libs.google.mlkit.barcode.scanning)
-
     androidTestImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.test.runner)
@@ -187,11 +196,9 @@ sentry {
     org.set(localProperties.readSecretOrThrow("SENTRY_ORG"))
     projectName.set(localProperties.readSecretOrThrow("SENTRY_PROJECT"))
 
-    // this will upload your source code to Sentry to show it as part of the stack traces
-    // disable if you don't want to expose your sources
-    includeSourceContext.set(true)
-
-    // Sentry only runs on debug/nightly; skip release so the plugin
-    // doesn't try to process a variant that has no DSN/auth token
-    ignoredBuildTypes.set(setOf("release"))
+    // SayLo: no Sentry project, so never upload sources/mappings and send no plugin telemetry.
+    includeSourceContext.set(false)
+    autoUploadProguardMapping.set(false)
+    telemetry.set(false)
+    ignoredBuildTypes.set(setOf("release", "debug", "nightly", "safetynet"))
 }

@@ -68,6 +68,39 @@ class ClaimUsernameViewModelTest {
     }
 
     @Test
+    fun `without a registration server the guide opens the official app`() = runTest(mainDispatcher) {
+        whenever(interactor.isRegistrationAvailable()).thenReturn(false)
+
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        viewModel.onOfficialAppClicked()
+
+        assertEquals(false, viewModel.state.value.isRegistrationAvailable)
+        assertEquals(true, viewModel.state.value.showRecoverOption)
+        verify(router).openOfficialApp()
+    }
+
+    @Test
+    fun `an imported account without a name leaves the loader and can be checked again`() = runTest(mainDispatcher) {
+        whenever(interactor.observeAccountOnboardingStatus())
+            .thenReturn(flowOf(AccountOnboardingStatus(accountCreated = true, usernameClaimed = null, queuedUsername = null)))
+        whenever(interactor.recoverUsername()).thenReturn(Result.success(false))
+
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        // The restore result is delivered after the lookup has ended.
+        viewModel.onWalletRestored()
+        assertEquals(ClaimUsernameProgress.NONE, viewModel.state.value.progress)
+        assertEquals(false, viewModel.state.value.showRecoverOption)
+
+        viewModel.onCheckNameClicked()
+        advanceUntilIdle()
+
+        verify(interactor, times(2)).recoverUsername()
+        assertEquals(false, viewModel.state.value.isCheckingName)
+    }
+
+    @Test
     fun `a failed pre-claim recheck does not report the username as taken`() = runTest(mainDispatcher) {
         // Item A: the re-check used .getOrDefault(false), so a network blip rendered as "Taken".
         whenever(interactor.areAccountsInitialized()).thenReturn(true)

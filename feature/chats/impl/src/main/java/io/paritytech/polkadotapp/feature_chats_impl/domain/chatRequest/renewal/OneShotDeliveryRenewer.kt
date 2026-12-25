@@ -100,17 +100,9 @@ class OneShotDeliveryRenewer @Inject constructor(
         }
     }
 
-    private suspend fun renewFromOurAccount(candidate: RenewableDelivery, period: UInt) {
-        accountResolver.usernameSignerIfAllowed(candidate.contact, period)
-            .flatMap { signer -> candidate.republish(signer) }
-            .onSuccess { Timber.i("oneShotRenewal: ${candidate.description} renewed into period $period from our own account") }
-            .onFailure { error ->
-                if (error.endsDelivery()) {
-                    failDelivery(candidate, error)
-                } else {
-                    Timber.i("oneShotRenewal: ${candidate.description} keeps its old copy: ${error.message}")
-                }
-            }
+    // SayLo never renews from our own account: the old copy lives out its grace window and the next run tries a slot again.
+    private fun renewFromOurAccount(candidate: RenewableDelivery, period: UInt) {
+        Timber.i("oneShotRenewal: ${candidate.description} keeps its old copy: no notification slot in period $period")
     }
 
     private suspend fun failDelivery(candidate: RenewableDelivery, error: Throwable) {

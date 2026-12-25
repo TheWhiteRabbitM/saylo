@@ -13,7 +13,7 @@ import org.junit.Test
 
 class ManualMnemonicInteractorTest {
     private val initWallet = mockk<InitWalletUseCase>()
-    private val interactor = RealManualMnemonicInteractor(initWallet)
+    private val interactor = RealManualMnemonicInteractor(initWallet, mockk(relaxed = true))
 
     @Test
     fun `an entered phrase is recorded as imported`() = runTest {

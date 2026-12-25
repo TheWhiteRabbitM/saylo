@@ -1,5 +1,22 @@
 package io.paritytech.polkadotapp.feature_chats_impl.domain.interactors
 
+import io.paritytech.polkadotapp.feature_chats_impl.domain.calls.SayLoCallNotice
+import kotlinx.coroutines.flow.distinctUntilChanged
+import io.paritytech.polkadotapp.feature_chats_impl.domain.sessions.signer.RealContactChatSigners
+import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoNoPushHint
+import kotlinx.coroutines.flow.combine
+import io.paritytech.polkadotapp.common.domain.privacy.SayLoSessionMode
+import io.paritytech.polkadotapp.feature_chats_api.domain.model.privacyKey
+import io.paritytech.polkadotapp.feature_account_api.data.repository.AccountRepository
+import io.paritytech.polkadotapp.feature_chats_impl.domain.scheduled.SayLoScheduledMessages
+import io.paritytech.polkadotapp.feature_chats_impl.domain.security.SayLoSecurityCheck
+import io.paritytech.polkadotapp.common.domain.privacy.SayLoPrivacy
+import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoMessageMeta
+import io.paritytech.polkadotapp.feature_chats_impl.domain.lifecycle.SayLoMessageLifecycle
+import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoNicknameStore
+import timber.log.Timber
+import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.SayLoGroupService
+import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.SayLoGroupsExtension
 import android.net.Uri
 import io.paritytech.polkadotapp.common.domain.model.AccountId
 import io.paritytech.polkadotapp.common.domain.model.Timestamp
@@ -77,6 +94,16 @@ import kotlin.time.ExperimentalTime
 import kotlinx.coroutines.flow.flowOf as flowOfValue
 
 class ChatFeedInteractor @Inject internal constructor(
+    private val groupService: SayLoGroupService,
+    private val nicknameStore: SayLoNicknameStore,
+    private val messageLifecycle: SayLoMessageLifecycle,
+    private val privacy: SayLoPrivacy,
+    private val securityCheck: SayLoSecurityCheck,
+    private val noPushHint: SayLoNoPushHint,
+    private val callNotice: SayLoCallNotice,
+    private val realChatSigners: RealContactChatSigners,
+    private val scheduledMessages: SayLoScheduledMessages,
+    private val accountRepository: AccountRepository,
     private val chatMessageRepository: ChatMessageRepository,
     private val chatDraftRepository: ChatDraftRepository,
     private val chatSessionManager: ContactChatSessionManager,
@@ -101,6 +128,10 @@ class ChatFeedInteractor @Inject internal constructor(
     private val subscribeUserInputStateUseCase: SubscribeUserInputStateUseCase,
     private val sendAttachmentMessageUseCase: SendAttachmentMessageUseCase,
 ) {
+    fun needsCallNotice(chatId: ChatId): Boolean = !callNotice.isAccepted(chatId)
+
+    fun acceptCallNotice(chatId: ChatId) = callNotice.accept(chatId)
+
     fun initiateCall(chatId: ChatId, callerName: String, withVideo: Boolean): InitiateCallResult {
         val activeCall = callStateTracker.getActiveCall()
 
@@ -148,6 +179,10 @@ class ChatFeedInteractor @Inject internal constructor(
         )
 
         chatMessageRepository.addReaction(reaction, chatId)
+        if (SayLoGroupsExtension.groupIdOf(chatId) != null) {
+            groupService.sendReaction(chatId, messageId, content.emoji, added = true)
+            return
+        }
         chatEngine.sendUserMessage(
             chatId = chatId,
             content = ChatMessage.Content.Reacted(messageId, content)
@@ -156,6 +191,10 @@ class ChatFeedInteractor @Inject internal constructor(
 
     suspend fun removeUserReaction(chatId: ChatId, reaction: ChatMessageReaction) {
         chatMessageRepository.removeMessageReaction(reaction, chatId)
+        if (SayLoGroupsExtension.groupIdOf(chatId) != null) {
+            groupService.sendReaction(chatId, reaction.messageId, reaction.content.emoji, added = false)
+            return
+        }
         chatEngine.sendUserMessage(
             chatId = chatId,
             content = ChatMessage.Content.ReactionRemoved(reaction.messageId, reaction.content)
@@ -174,17 +213,75 @@ class ChatFeedInteractor @Inject internal constructor(
     suspend fun sendTextMessage(
         chatId: ChatId,
         text: String,
-        replyToMessageId: ChatMessageId?
+        replyToMessageId: ChatMessageId?,
+        viewOnce: Boolean = false,
     ) {
+        if (SayLoGroupsExtension.groupIdOf(chatId) != null) {
+            val vote = text.trim().toIntOrNull()
+            if (replyToMessageId != null && vote != null && groupService.isPoll(replyToMessageId)) {
+                groupService.vote(chatId, replyToMessageId, vote - 1).getOrElse { Timber.w(it, "Vote not sent") }
+                return
+            }
+            groupService.sendText(chatId, text, replyToMessageId).getOrElse { Timber.w(it, "Group message not sent") }
+            return
+        }
+
         identitySigningConsent.reopenIfDeclined(chatId)
 
-        val content = ChatMessage.Content.Text(text)
-        chatEngine.sendUserMessage(
+        val contactId = (chatId.chatVariant() as? ChatVariant.Contact)?.contactAccountId
+        val nickname = contactId?.let(nicknameStore::pendingNickname)
+        val meta = buildMap {
+            if (nickname != null) put(SayLoMessageMeta.NICKNAME, nickname)
+            putAll(messageLifecycle.outgoingMeta(chatId, viewOnce))
+        }
+
+        val content = ChatMessage.Content.Text(SayLoMessageMeta.append(text, meta))
+        val sent = chatEngine.sendUserMessage(
             chatId = chatId,
             content = content,
             replyToMessageId = replyToMessageId
         )
+        messageLifecycle.track(sent, meta, incoming = false)
+        if (contactId != null && nickname != null) nicknameStore.markAnnounced(contactId)
     }
+
+    fun disappearingTimer(chatId: ChatId): Int = messageLifecycle.timerOf(chatId)
+
+    fun setDisappearingTimer(chatId: ChatId, seconds: Int) = messageLifecycle.setTimerByUser(chatId, seconds)
+
+    fun onChatClosed(chatId: ChatId) = messageLifecycle.onChatClosed(chatId)
+
+    fun isChatHidden(chatId: ChatId): Boolean =
+        privacy.mode.value == SayLoSessionMode.REVEALED && chatId.privacyKey() in privacy.hiddenChats.value
+
+    fun canHideChats(): Boolean = privacy.settings.value.hasHiddenPin && privacy.mode.value == SayLoSessionMode.NORMAL
+
+    /** Suspends until the chat must not be on screen (hidden, or panic mode), e.g. when opened from a notification. */
+    suspend fun awaitChatForbidden(chatId: ChatId) {
+        combine(privacy.mode, privacy.hiddenChats) { mode, hidden ->
+            mode != SayLoSessionMode.LOCKED && !privacy.isChatVisible(chatId.privacyKey(), mode, hidden)
+        }.first { it }
+    }
+
+    fun setChatHidden(chatId: ChatId, hidden: Boolean) = privacy.setHidden(chatId.privacyKey(), hidden)
+
+    suspend fun securityCode(chatId: ChatId): Pair<String, Boolean>? {
+        val contactId = (chatId.chatVariant() as? ChatVariant.Contact)?.contactAccountId ?: return null
+        val contact = contactsRepository.getContact(contactId) ?: return null
+        val ourAccountId = accountRepository.getWalletAccount().defaultAccountId()
+        return securityCheck.code(contact, ourAccountId) to securityCheck.isVerified(contact)
+    }
+
+    suspend fun setSecurityVerified(chatId: ChatId, verified: Boolean) {
+        val contactId = (chatId.chatVariant() as? ChatVariant.Contact)?.contactAccountId ?: return
+        val contact = contactsRepository.getContact(contactId) ?: return
+        securityCheck.setVerified(contact, verified)
+    }
+
+    suspend fun createPoll(chatId: ChatId, question: String, options: List<String>): Result<Unit> =
+        groupService.createPoll(chatId, question, options)
+
+    fun scheduleTextMessage(chatId: ChatId, text: String, sendAt: Long) = scheduledMessages.schedule(chatId, text, sendAt)
 
     suspend fun sendAttachmentMessage(
         chatId: ChatId,
@@ -202,14 +299,15 @@ class ChatFeedInteractor @Inject internal constructor(
         // this process is quick, so we can do that right when we received original uri
         attachmentFileStorage.copyToLocalStorage(contentUri, mimeType)
     }.flatMap { localUri ->
+        val meta = messageLifecycle.outgoingMeta(chatId, sendViewOnce = false)
         sendAttachmentMessageUseCase(
             chatId = chatId,
             localUri = localUri,
             mimeType = mimeType,
             fileSize = fileSize,
-            text = text,
+            text = if (meta.isEmpty()) text else SayLoMessageMeta.append(text.orEmpty(), meta),
             replyToMessageId = replyToMessageId,
-        )
+        ).map { sent -> messageLifecycle.track(sent, meta, incoming = false) }
     }
 
     suspend fun sendContactRequest(
@@ -328,6 +426,22 @@ class ChatFeedInteractor @Inject internal constructor(
         return identitySigningConsent.allow(contactChat.contactAccountId)
     }
 
+    fun subscribeSendingStuck(chatId: ChatId): Flow<Boolean> {
+        val contactChat = chatId.contactOrNull() ?: return flowOf { false }
+        return realChatSigners.observeStuck().map { contactChat.contactAccountId in it }.distinctUntilChanged()
+    }
+
+    fun shouldExplainNoPush(chatId: ChatId): Boolean {
+        if (chatId.contactOrNull() == null) return false
+        return noPushHint.takeFirstTime(chatId)
+    }
+
+    suspend fun makeChatPrivateAgain(chatId: ChatId): Result<Unit> {
+        val contactChat = chatId.contactOrNull() ?: return Result.success(Unit)
+
+        return identitySigningConsent.makePrivateAgain(contactChat.contactAccountId)
+    }
+
     suspend fun declineIdentitySigning(chatId: ChatId): Result<Unit> {
         val contactChat = chatId.contactOrNull() ?: return Result.success(Unit)
 
@@ -344,6 +458,9 @@ class ChatFeedInteractor @Inject internal constructor(
 
     suspend fun sendEdit(chatId: ChatId, messageId: ChatMessageId, newText: String) {
         chatEngine.editMessage(chatId, messageId, newText)
+        if (SayLoGroupsExtension.groupIdOf(chatId) != null) {
+            groupService.sendEdit(chatId, messageId, newText).getOrElse { Timber.w(it, "Group edit not sent") }
+        }
     }
 
     suspend fun getEditHistory(chatId: ChatId, messageId: ChatMessageId): List<MessageEditHistoryItem> {

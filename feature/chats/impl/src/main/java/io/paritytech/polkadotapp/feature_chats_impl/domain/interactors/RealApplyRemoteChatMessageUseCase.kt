@@ -45,14 +45,7 @@ class RealApplyRemoteChatMessageUseCase @Inject constructor(
     private val customContentDecoder = AlwaysFailCustomContentDecoder()
 
     override suspend fun apply(message: MessageForSync, placement: SyncedMessagePlacement) {
-        val authorAccountId = if (message.isOutgoing) ourAccountId() else message.peerAccountId
-        val chatMessage = message.encoded.toChatMessageOrUnsupported(
-            authorAccountId = authorAccountId,
-            contactAccountId = message.peerAccountId,
-            messageStatus = message.status,
-        )
-            .logFailure("ApplyRemoteChatMessageUseCase: failed to decode remote/synced message; dropping")
-            .getOrElse { return }
+        val chatMessage = decode(message) ?: return
 
         val isSavedAsNew = chatEngine.saveMessage(
             chatMessage,
@@ -69,6 +62,39 @@ class RealApplyRemoteChatMessageUseCase @Inject constructor(
         if (mustProcess) {
             processChatMessages(message.peerAccountId, message.isOutgoing, chatMessage)
         }
+    }
+
+    /**
+     * Restores a message from a backup. What this phone already has is newer than the backup, so it is left alone.
+     * A message that was still waiting to go out comes back as failed: a restore must not send anything by itself.
+     */
+    suspend fun applyIfMissing(message: MessageForSync, placement: SyncedMessagePlacement) {
+        val decoded = decode(message) ?: return
+        if (chatMessageRepository.getMessageStatuses(listOf(decoded.id)).isNotEmpty()) return
+
+        val wasWaitingToBeSent = message.isOutgoing && decoded.status == ChatMessage.Status.PROCESSING
+        val chatMessage = if (wasWaitingToBeSent) decoded.copy(status = ChatMessage.Status.DELIVERY_FAILED) else decoded
+
+        val isSaved = chatEngine.saveMessage(
+            chatMessage,
+            ChatMessageSaveConflictStrategy.IGNORE,
+            placement.toChatMessagePlacement(senderOrder = message.order),
+            isFromSync = true,
+        )
+
+        if (isSaved && processedChatMessageRepository.tryMarkProcessed(chatMessage.id)) {
+            processChatMessages(message.peerAccountId, message.isOutgoing, chatMessage)
+        }
+    }
+
+    private suspend fun decode(message: MessageForSync): ChatMessage? {
+        return message.encoded.toChatMessageOrUnsupported(
+            authorAccountId = if (message.isOutgoing) ourAccountId() else message.peerAccountId,
+            contactAccountId = message.peerAccountId,
+            messageStatus = message.status,
+        )
+            .logFailure("ApplyRemoteChatMessageUseCase: failed to decode remote/synced message; dropping")
+            .getOrNull()
     }
 
     private suspend fun processChatMessages(
@@ -131,13 +157,21 @@ class RealApplyRemoteChatMessageUseCase @Inject constructor(
         updatedUpTo: Instant?,
         after: ChatMessageSyncCursor?,
         limit: Int,
+    ): MessagePageForSync = getMessagePage(updatedAfter, updatedUpTo, after, limit, isIncluded = { true })
+
+    suspend fun getMessagePage(
+        updatedAfter: Instant,
+        updatedUpTo: Instant?,
+        after: ChatMessageSyncCursor?,
+        limit: Int,
+        isIncluded: (ChatMessage) -> Boolean,
     ): MessagePageForSync {
         val messages = chatMessageRepository.getMessagesUpdatedInRange(updatedAfter, updatedUpTo, after, limit, customContentDecoder)
         val nextCursor = messages.lastOrNull()
             ?.takeIf { messages.size == limit }
             ?.let { ChatMessageSyncCursor(sortOrder = it.sortOrder, timestamp = it.message.timestamp, messageId = it.message.id) }
 
-        return MessagePageForSync(messages.mapNotNull { it.message.toMessageForSync(order = it.sortOrder) }, nextCursor)
+        return MessagePageForSync(messages.filter { isIncluded(it.message) }.mapNotNull { it.message.toMessageForSync(order = it.sortOrder) }, nextCursor)
     }
 
     override suspend fun countMessagesForSync(updatedAfter: Instant, updatedUpTo: Instant?): Int {

@@ -32,7 +32,7 @@ class SendAttachmentMessageUseCase @Inject constructor(
         fileSize: InformationSize,
         text: String?,
         replyToMessageId: ChatMessageId?,
-    ): Result<Unit> = runCancellableCatching {
+    ): Result<ChatMessage> = runCancellableCatching {
         identitySigningConsent.reopenIfDeclined(chatId)
 
         val meta = attachmentMetaBuilder.build(localUri, mimeType, fileSize)
@@ -57,5 +57,6 @@ class SendAttachmentMessageUseCase @Inject constructor(
         fileUploadRepository.addUploadToQueue(upload)
 
         fileUploadStarter.startUploading()
+        message
     }
 }

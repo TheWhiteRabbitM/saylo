@@ -1,5 +1,7 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed
 
+import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatId
+import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.SayLoGroupsExtension
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatVariant
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.OpenChatRequest
 import io.paritytech.polkadotapp.feature_chats_api.presentation.model.AllowedMessageMenuAction
@@ -24,9 +26,18 @@ class ChatMenuActionsProvider @Inject constructor() {
         }
     }
 
-    fun getChatMenuActions(userInputState: ChatUserInputState): ImmutableList<ChatMenuAction> {
+    fun getChatMenuActions(userInputState: ChatUserInputState, chatId: ChatId, isHidden: Boolean, canHide: Boolean): ImmutableList<ChatMenuAction> {
+        val isGroup = SayLoGroupsExtension.groupIdOf(chatId) != null
         return buildList {
-            add(ChatMenuAction.COPY_USERNAME)
+            if (isGroup) {
+                add(ChatMenuAction.NEW_POLL)
+            } else {
+                add(ChatMenuAction.COPY_USERNAME)
+                add(ChatMenuAction.SECURITY_CHECK)
+                add(ChatMenuAction.DISAPPEARING)
+            }
+            if (canHide || isHidden) add(if (isHidden) ChatMenuAction.UNHIDE_CHAT else ChatMenuAction.HIDE_CHAT)
+            if (isGroup) return@buildList
 
             // Leave + Block only once established or peer-left; hidden while pending/blocked (matches iOS).
             if (userInputState.canSendMessage() || userInputState.isPeerLeft()) {
@@ -86,6 +97,7 @@ class ChatMenuActionsProvider @Inject constructor() {
             is ChatMessageUiModel.ContactAdded,
             is ChatMessageUiModel.Custom<*>,
             is ChatMessageUiModel.CoinagePayment,
+            is ChatMessageUiModel.Voice,
             is ChatMessageUiModel.Unsupported,
             is ChatMessageUiModel.CompactionUnavailable,
             is ChatMessageUiModel.Call -> null
@@ -101,6 +113,7 @@ class ChatMenuActionsProvider @Inject constructor() {
 
             is ChatMessageUiModel.ChatRequest,
             is ChatMessageUiModel.File,
+            is ChatMessageUiModel.Voice,
             is ChatMessageUiModel.ChatAccepted,
             is ChatMessageUiModel.ContactAdded,
             is ChatMessageUiModel.Custom<*>,
@@ -122,7 +135,7 @@ class ChatMenuActionsProvider @Inject constructor() {
     ): ImmutableList<ChatToolbarAction> {
         return when (chatRequest.chatId.chatVariant()) {
             is ChatVariant.Contact -> toolbarForContact(userInputState)
-            is ChatVariant.Extension -> toolbarForExtension(addMenuIconForcibly)
+            is ChatVariant.Extension -> toolbarForExtension(addMenuIconForcibly, SayLoGroupsExtension.groupIdOf(chatRequest.chatId) != null)
         }
     }
 
@@ -138,9 +151,9 @@ class ChatMenuActionsProvider @Inject constructor() {
         }.toPersistentList()
     }
 
-    private fun toolbarForExtension(addMenuIconForcibly: Boolean): ImmutableList<ChatToolbarAction> {
+    private fun toolbarForExtension(addMenuIconForcibly: Boolean, isGroup: Boolean): ImmutableList<ChatToolbarAction> {
         return buildList {
-            if (addMenuIconForcibly) {
+            if (addMenuIconForcibly || isGroup) {
                 add(ChatToolbarAction.MENU)
             }
         }.toPersistentList()

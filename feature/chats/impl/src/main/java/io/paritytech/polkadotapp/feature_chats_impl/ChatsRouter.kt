@@ -10,6 +10,7 @@ interface ChatsRouter : ReturnableRouter, TabRouter {
     fun openChatFeed(payload: ChatFeedPayload)
     fun openChatSearch()
     fun openAddContact()
+    fun openScanQr()
     fun openEnterAmount(payload: SendEnterAmountPayload)
     fun openMessageRequests()
     fun openShareToChat(payload: ShareToChatPayload)

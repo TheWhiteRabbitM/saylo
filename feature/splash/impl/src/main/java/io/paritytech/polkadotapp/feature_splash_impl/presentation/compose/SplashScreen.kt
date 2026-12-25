@@ -24,7 +24,7 @@ import io.paritytech.polkadotapp.design.components.surface.PolkadotSurface
 import io.paritytech.polkadotapp.design.components.text.NovaText
 import io.paritytech.polkadotapp.design.theme.PolkadotTheme
 import io.paritytech.polkadotapp.feature_splash_impl.presentation.SplashViewModel
-import io.paritytech.polkadotapp.feature_splash_impl.presentation.compose.components.icons.PolkadotLogo
+import io.paritytech.polkadotapp.design.components.brand.SayLoLogo
 import io.paritytech.polkadotapp.common.R as RCommon
 
 @Composable
@@ -44,11 +44,7 @@ fun SplashScreen(viewModel: SplashViewModel) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    Image(
-                        imageVector = PolkadotLogo,
-                        contentDescription = "logo",
-                        colorFilter = ColorFilter.tint(PolkadotTheme.colors.fg.primary)
-                    )
+                    SayLoLogo(markHeight = 40.dp)
 
                     VerticalSpacer { mediumIncreased }
 

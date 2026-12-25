@@ -32,7 +32,7 @@ import io.paritytech.polkadotapp.feature_chats_impl.presentation.list.models.Cha
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
-internal val ChatListAvatarSize = 64.dp
+internal val ChatListAvatarSize = 52.dp
 
 @Composable
 internal fun PolkadotChatListItem(
@@ -50,9 +50,9 @@ internal fun PolkadotChatListItem(
         modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(PolkadotTheme.spacings.extraMedium),
+            .padding(horizontal = PolkadotTheme.spacings.extraMedium, vertical = PolkadotTheme.spacings.small),
         horizontalArrangement = Arrangement.spacedBy(PolkadotTheme.spacings.extraMedium),
-        verticalAlignment = Alignment.Top,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         PolkadotAvatar(
             model = chat.display.avatarModel,
@@ -66,6 +66,7 @@ internal fun PolkadotChatListItem(
                 title = chat.display.username,
                 timestamp = timestampText,
                 isMuted = chat.isMuted,
+                hasUnread = chat.badge is ChatListUiState.Badge.Unread,
             )
 
             // TODO: group chat sender prefix — render the sender name on its own line

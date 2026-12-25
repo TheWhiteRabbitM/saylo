@@ -1,5 +1,13 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed
 
+import io.paritytech.polkadotapp.common.R as RCommon
+import io.paritytech.polkadotapp.common.data.storage.file.FileProvider
+import io.paritytech.polkadotapp.common.utils.InformationSize.Companion.bytes
+import io.paritytech.polkadotapp.feature_chats_impl.data.voice.VOICE_MIME_TYPE
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.voice.VoiceRecordingController
+import kotlinx.coroutines.flow.firstOrNull
+import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatVariant
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.models.ChatMenuAction
 import android.Manifest
 import androidx.lifecycle.SavedStateHandle
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -116,6 +124,8 @@ class ChatFeedViewModel @Inject constructor(
     private val permissionAsker: PermissionAsker,
     private val attachmentExecutor: AttachmentExecutor,
     private val dispatchers: CoroutineDispatchers,
+    private val voiceRecordingController: VoiceRecordingController,
+    private val fileProvider: FileProvider,
     draftControllerFactory: ChatDraftController.Factory,
     callStateTracker: CallStateTracker
 ) : BaseViewModel(), ChatFeedContract {
@@ -298,6 +308,16 @@ class ChatFeedViewModel @Inject constructor(
     }.stateInBackground(initialValue = null)
 
     init {
+        launch {
+            interactor.awaitChatForbidden(chatId)
+            router.back()
+        }
+
+        launch {
+            interactor.subscribeSendingStuck(chatId).firstOrNull { it } ?: return@launch
+            menuState.update { it.copy(isVisible = true, type = ChatMenuType.SendingStuck) }
+        }
+
         seedMessageRevealProgress()
         handleMarkMessagesAsReadTrigger()
         markNonDisplayableMessagesAsRead()
@@ -307,8 +327,10 @@ class ChatFeedViewModel @Inject constructor(
     }
 
     override fun onCleared() {
+        interactor.onChatClosed(chatId)
         interactor.setChatInactive()
         draftController.flush()
+        voiceRecordingController.discard()
         super.onCleared()
     }
 
@@ -407,6 +429,11 @@ class ChatFeedViewModel @Inject constructor(
                     Timber.w("Unexpected chat input state received: $inputType")
                 }
             }
+
+            val sent = inputType == ChatUserInputState.SendChatRequest || inputType is ChatUserInputState.SendMessage
+            if (sent && interactor.shouldExplainNoPush(chatId)) {
+                menuState.update { it.copy(isVisible = true, type = ChatMenuType.NoPushInfo) }
+            }
         }
     }
 
@@ -415,6 +442,8 @@ class ChatFeedViewModel @Inject constructor(
     }
 
     override fun setChatInactive() {
+        // Android gives silence to apps in the background, so the recording ends here and waits to be sent.
+        voiceRecordingController.finish()
         interactor.setChatInactive()
     }
 
@@ -463,6 +492,20 @@ class ChatFeedViewModel @Inject constructor(
     }
 
     override fun onStartCallClick(withVideo: Boolean) = launchUnit {
+        if (interactor.needsCallNotice(chatId)) {
+            menuState.update { it.copy(isVisible = true, type = ChatMenuType.CallNotice(withVideo)) }
+        } else {
+            startCall(withVideo)
+        }
+    }
+
+    override fun onCallNoticeAccepted(withVideo: Boolean) = launchUnit {
+        interactor.acceptCallNotice(chatId)
+        onCloseMenu()
+        startCall(withVideo)
+    }
+
+    private suspend fun startCall(withVideo: Boolean) {
         val permissions = buildList {
             add(Manifest.permission.RECORD_AUDIO)
             if (withVideo) add(Manifest.permission.CAMERA)
@@ -487,11 +530,90 @@ class ChatFeedViewModel @Inject constructor(
             ChatMenuType.Custom(customRenderer)
         } else {
             val chatInputState = chatInputStateType.first()
-            val actions = menuActionsProvider.getChatMenuActions(chatInputState)
+            val actions = menuActionsProvider.getChatMenuActions(
+                userInputState = chatInputState,
+                chatId = chatId,
+                isHidden = interactor.isChatHidden(chatId),
+                canHide = interactor.canHideChats(),
+            )
             ChatMenuType.MainMenu(actions)
         }
 
         menuState.update { it.copy(isVisible = true, type = type) }
+    }
+
+    override val canSendViewOnce: Boolean = chatId.chatVariant() is ChatVariant.Contact
+
+    override fun onSayLoMenuAction(action: ChatMenuAction) = launchUnit {
+        val type = when (action) {
+            ChatMenuAction.DISAPPEARING -> ChatMenuType.DisappearingTimer(interactor.disappearingTimer(chatId))
+            ChatMenuAction.SECURITY_CHECK -> interactor.securityCode(chatId)?.let { (code, verified) -> ChatMenuType.SecurityCheck(code, verified) }
+            ChatMenuAction.NEW_POLL -> ChatMenuType.PollComposer
+            ChatMenuAction.HIDE_CHAT, ChatMenuAction.UNHIDE_CHAT -> {
+                interactor.setChatHidden(chatId, hidden = action == ChatMenuAction.HIDE_CHAT)
+                null
+            }
+            else -> null
+        }
+        if (type != null) {
+            menuState.update { it.copy(isVisible = true, type = type) }
+        } else {
+            onCloseMenu()
+        }
+    }
+
+    override fun onDisappearingTimerSelected(seconds: Int) {
+        interactor.setDisappearingTimer(chatId, seconds)
+        onCloseMenu()
+    }
+
+    override fun onMakeChatPrivateAgain() = launchUnit {
+        interactor.makeChatPrivateAgain(chatId).logFailure("Failed to make the chat private again")
+        onCloseMenu()
+    }
+
+    override fun onScanSecurityCode() {
+        onCloseMenu()
+        router.openScanQr()
+    }
+
+    override fun onSecurityVerifiedChange(verified: Boolean) = launchUnit {
+        interactor.setSecurityVerified(chatId, verified)
+        val refreshed = interactor.securityCode(chatId)
+        if (refreshed != null) {
+            menuState.update { it.copy(type = ChatMenuType.SecurityCheck(refreshed.first, refreshed.second)) }
+        }
+    }
+
+    override fun onPollSubmit(question: String, options: List<String>) = launchUnit {
+        onCloseMenu()
+        interactor.createPoll(chatId, question, options).onFailure { Timber.w(it, "Poll not created") }
+    }
+
+    override fun onSendLongPress() = launchUnit {
+        if (chatInputStateType.first() !is ChatUserInputState.SendMessage) return@launchUnit
+        val relation = chatInputUiState.value.sendableMessageState()?.relation ?: return@launchUnit
+        if (relation is InputMessageRelation.Edit) return@launchUnit
+        menuState.update { it.copy(isVisible = true, type = ChatMenuType.SendOptions) }
+    }
+
+    override fun onSendViewOnce() = launchUnit {
+        val text = takeSpecialSendText() ?: return@launchUnit
+        interactor.sendTextMessage(chatId = chatId, text = text, replyToMessageId = null, viewOnce = true)
+    }
+
+    override fun onScheduleSend(delayMillis: Long) = launchUnit {
+        val text = takeSpecialSendText() ?: return@launchUnit
+        interactor.scheduleTextMessage(chatId, text, System.currentTimeMillis() + delayMillis)
+        showMessage(RCommon.string.schedule_send_confirmed)
+    }
+
+    private suspend fun takeSpecialSendText(): String? {
+        onCloseMenu()
+        if (chatInputStateType.first() !is ChatUserInputState.SendMessage) return null
+        val text = chatInputUiState.value.sendableMessageState()?.sendableMessageText() ?: return null
+        messageInputState.clear()
+        return text
     }
 
     override fun onPrivacyWarningClick() {
@@ -500,7 +622,7 @@ class ChatFeedViewModel @Inject constructor(
 
     override fun onCopyUsernameClick() = launchUnit {
         val displayModel = chatDisplay.awaitLoaded()
-        clipboardService.setPrimaryClip(displayModel.username)
+        clipboardService.setPrimaryClip(displayModel.username.substringAfter(" · ").removeSuffix(" ✓"))
         onCloseMenu()
     }
 
@@ -639,6 +761,45 @@ class ChatFeedViewModel @Inject constructor(
             .onFailure {
                 showPresentationError(it.asAttachmentError().toPresentationError())
             }
+    }
+
+    override val voiceRecording = voiceRecordingController.state
+
+    private var isSendingVoice = false
+
+    override fun onVoiceStart() = launchUnit {
+        if (permissionAsker.askPermission(Manifest.permission.RECORD_AUDIO) != PermissionResult.GRANTED) return@launchUnit
+
+        voiceRecordingController.start(this@ChatFeedViewModel)
+            .logFailure("Voice recording did not start")
+            .onFailure { showPresentationError(UnexpectedPresentationError(it)) }
+    }
+
+    override fun onVoiceDiscard() = voiceRecordingController.discard()
+
+    override fun onVoiceSend() = launchUnit {
+        if (isSendingVoice) return@launchUnit
+        val recording = voiceRecordingController.finish()
+        if (recording == null) {
+            voiceRecordingController.discard()
+            return@launchUnit
+        }
+
+        isSendingVoice = true
+        interactor.sendAttachmentMessage(
+            chatId = chatId,
+            contentUri = fileProvider.uriOf(recording),
+            mimeType = VOICE_MIME_TYPE,
+            fileSize = recording.length().bytes,
+            text = null,
+            replyToMessageId = (messageInputState.value.relation as? InputMessageRelation.Reply)?.preview?.messageId,
+        )
+            .onSuccess {
+                voiceRecordingController.discard()
+                onClearReply()
+            }
+            .onFailure { showPresentationError(it.asAttachmentError().toPresentationError()) }
+        isSendingVoice = false
     }
 
     private suspend fun sendAttachmentMessage(

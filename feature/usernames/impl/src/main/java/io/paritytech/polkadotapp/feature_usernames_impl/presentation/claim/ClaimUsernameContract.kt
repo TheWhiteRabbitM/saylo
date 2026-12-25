@@ -24,6 +24,8 @@ data class ClaimUsernameState(
     val digitsFieldState: DigitsFieldState = DigitsFieldState.Hidden,
     val progress: ClaimUsernameProgress = ClaimUsernameProgress.NONE,
     val showRecoverOption: Boolean = true,
+    val isRegistrationAvailable: Boolean = true,
+    val isCheckingName: Boolean = false,
 ) {
     val claimButtonEnabled: Boolean
         get() = fieldState is ClaimUsernameFieldState.Available &&
@@ -57,6 +59,10 @@ interface ClaimUsernameContract {
     fun onPrivacyPolicyClicked()
 
     fun onDownloadsPageClicked()
+
+    fun onOfficialAppClicked()
+
+    fun onCheckNameClicked()
 
     fun onWalletCreated()
 

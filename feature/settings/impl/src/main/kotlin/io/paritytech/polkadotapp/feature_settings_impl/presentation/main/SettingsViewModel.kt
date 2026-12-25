@@ -46,8 +46,9 @@ class SettingsViewModel @Inject constructor(
             productSettingsEnabled = FeatureOption.PRODUCT_SETTINGS.isEnabled,
             isLanguageSettingsAvailable = isLanguageSettingsAvailable,
             selectedTheme = selectedTheme,
-            privacyMode = privacyMode,
-            paymentsBackupStatus = paymentsBackupStatus,
+            // SayLo has no payments: the coin privacy mode and payments backup rows are not shown.
+            privacyMode = null,
+            paymentsBackupStatus = null,
             backupRow = backupRow,
             hasBlockedUsers = hasBlockedUsers
         )

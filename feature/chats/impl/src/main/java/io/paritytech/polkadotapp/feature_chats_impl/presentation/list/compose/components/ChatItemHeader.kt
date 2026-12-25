@@ -21,6 +21,7 @@ internal fun ChatItemHeader(
     title: String,
     timestamp: String,
     isMuted: Boolean,
+    hasUnread: Boolean,
 ) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(PolkadotTheme.spacings.small),
@@ -34,7 +35,7 @@ internal fun ChatItemHeader(
             NovaText(
                 modifier = Modifier.weight(1f, fill = false),
                 text = title,
-                style = PolkadotTheme.typography.title.medium,
+                style = PolkadotTheme.typography.body.largeEmphasized,
                 color = PolkadotTheme.colors.fg.primary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -51,8 +52,8 @@ internal fun ChatItemHeader(
 
         NovaText(
             text = timestamp,
-            style = PolkadotTheme.typography.body.mediumEmphasized,
-            color = PolkadotTheme.colors.fg.tertiary,
+            style = PolkadotTheme.typography.body.small,
+            color = if (hasUnread) PolkadotTheme.colors.fg.link else PolkadotTheme.colors.fg.tertiary,
             maxLines = 1,
         )
     }

@@ -30,6 +30,9 @@ import javax.inject.Inject
 import io.paritytech.polkadotapp.common.R as RCommon
 
 interface UsernamesClaimInteractor {
+    /** Whether this app can register new names itself. When it cannot, people are guided through the official app. */
+    fun isRegistrationAvailable(): Boolean
+
     context(diagnostics: StalenessReportCollector)
     suspend fun checkUsernameAvailable(username: Username): Result<UsernameAvailabilityState>
 
@@ -58,6 +61,9 @@ class RealUsernamesClaimInteractor @Inject constructor(
     private val accountRepository: AccountRepository,
     private val recoverUsernameUseCase: RecoverUsernameUseCase,
 ) : UsernamesClaimInteractor {
+    // SayLo has no registration server: the official one only accepts the official app, and SayLo never poses as it.
+    override fun isRegistrationAvailable(): Boolean = false
+
     context(diagnostics: StalenessReportCollector)
     override suspend fun checkUsernameAvailable(username: Username): Result<UsernameAvailabilityState> =
         diagnostics.markRegion(RCommon.string.pick_username_state_checking) {

@@ -127,7 +127,7 @@ class Initialization(
     ) {
         val newExpiry = StatementExpiry.nextAfter(expiry, statementLifetime)
         val newRequest = StatementTransportEvent.Request(
-            requestId = generateNewRequestId(),
+            requestId = generateNewRequestId(split.fitsInRequest),
             expiry = newExpiry,
             messages = split.fitsInRequest
         )

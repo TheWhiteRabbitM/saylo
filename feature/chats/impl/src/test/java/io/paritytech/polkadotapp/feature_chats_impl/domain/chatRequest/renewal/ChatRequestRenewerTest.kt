@@ -23,7 +23,6 @@ import io.paritytech.polkadotapp.feature_chats_impl.domain.chatRequest.delivery.
 import io.paritytech.polkadotapp.feature_chats_impl.domain.chatRequest.delivery.deliverySigner
 import io.paritytech.polkadotapp.feature_chats_impl.domain.chatRequest.delivery.outgoingRequest
 import io.paritytech.polkadotapp.feature_chats_impl.domain.identitySigning.IdentitySigningConsentRequired
-import io.paritytech.polkadotapp.feature_chats_impl.domain.identitySigning.IdentitySigningDeclined
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.notificationAllocator.NotificationStatementAccountAllocator
 import kotlinx.coroutines.runBlocking
 import org.junit.Before
@@ -94,7 +93,7 @@ class ChatRequestRenewerTest {
     }
 
     @Test
-    fun `renews a stale request from our own account when no slot was claimed and the user allowed it`() = runBlocking<Unit> {
+    fun `never renews a stale request from our own account even when the user allowed it`() = runBlocking<Unit> {
         val request = withPendingRequest("stale", ChatRequest.Delivery.DeliveredAnonymously(period - 1u))
         withDeliveryAccount(request, period, seed = 2)
         withClaimed()
@@ -102,15 +101,15 @@ class ChatRequestRenewerTest {
 
         renewer.renew().getOrThrow()
 
-        coVerify(exactly = 1) { publisher.republish(request, payload, usernameSigner) }
+        verifyNothingPublished()
     }
 
     @Test
-    fun `fails a stale request without a slot once the user declined our own account`() = runBlocking<Unit> {
-        val request = withPendingRequest("stale", ChatRequest.Delivery.DeliveredAnonymously(period - 1u))
-        withDeliveryAccount(request, period, seed = 2)
-        withClaimed()
-        withOurAccountAnswer(Result.failure(IdentitySigningDeclined(contactAccountId)))
+    fun `gives up on a request unanswered for more than a week`() = runBlocking<Unit> {
+        val eightDaysAgo = System.currentTimeMillis() - 8L * 24 * 60 * 60 * 1000
+        val request = outgoingRequest("old", ChatRequest.Delivery.DeliveredAnonymously(period - 1u)).copy(timestamp = eightDaysAgo)
+        coEvery { contactsRepository.getContactsWithRenewablePendingRequests() } returns
+            listOf(ContactWithChatRequest(contact, request))
 
         renewer.renew().getOrThrow()
 

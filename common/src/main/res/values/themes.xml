@@ -1,8 +1,8 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <style name="Theme.PolkadotApp.App" parent="Theme.PolkadotApp.Dark">
-        <item name="android:windowSplashScreenBackground" tools:targetApi="31">#FF0B0C0F</item>
+        <item name="android:windowSplashScreenBackground" tools:targetApi="31">#FF0B0F1E</item>
         <item name="android:windowSplashScreenAnimatedIcon" tools:targetApi="31">@drawable/splash_icon</item>
-        <item name="splash_mark">#FFF4F4F5</item>
+        <item name="splash_mark">#FF5B8CFF</item>
     </style>
 
     <style name="Theme.PolkadotApp.Splash.Light" parent="Theme.PolkadotApp.App">
@@ -12,7 +12,7 @@
 
     <style name="Theme.PolkadotApp.Splash.BerlinDay" parent="Theme.PolkadotApp.Splash.Light">
         <item name="android:windowSplashScreenBackground" tools:targetApi="31">#FFF7F7F8</item>
-        <item name="splash_mark">#FF0B0C0F</item>
+        <item name="splash_mark">#FF1E40D8</item>
     </style>
 
     <style name="Theme.PolkadotApp.Splash.Lisbon" parent="Theme.PolkadotApp.Splash.Light">
@@ -35,10 +35,10 @@
     </style>
 
     <style name="Theme.PolkadotApp.Dark" parent="Theme.PolkadotApp">
-        <item name="android:windowBackground">#FF0B0C0F</item>
+        <item name="android:windowBackground">#FF0B0F1E</item>
 
-        <item name="bg_surface_main">#FF0B0C0F</item>
-        <item name="bg_surface_nested">#FF23252A</item>
-        <item name="stroke_primary">#FF23252A</item>
+        <item name="bg_surface_main">#FF0B0F1E</item>
+        <item name="bg_surface_nested">#FF1B2240</item>
+        <item name="stroke_primary">#FF1B2240</item>
     </style>
 </resources>

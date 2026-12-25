@@ -82,7 +82,7 @@ class RealShareToChatInteractor @Inject constructor(
                     fileSize = media.size,
                     text = null,
                     replyToMessageId = null,
-                )
+                ).map { }
             }
     }
 

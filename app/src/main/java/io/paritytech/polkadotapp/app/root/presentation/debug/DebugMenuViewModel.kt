@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.app.root.presentation.debug
 
+import io.paritytech.polkadotapp.app.root.domain.debug.BulletinStoreTestUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.paritytech.polkadotapp.app.root.domain.debug.CollectLogsUseCase
 import io.paritytech.polkadotapp.app.root.domain.debug.GetAddressUseCase
@@ -27,6 +28,7 @@ class DebugMenuViewModel @Inject constructor(
     private val dotNsResolver: DotNsResolver,
     private val jwtTokenStore: JWTTokenStore,
     private val coinageDebugSettings: CoinageDebugSettings,
+    private val bulletinStoreTest: BulletinStoreTestUseCase,
 ) : BaseViewModel(), DebugMenuContract {
     override val state = MutableStateFlow(DebugMenuState())
 
@@ -71,6 +73,19 @@ class DebugMenuViewModel @Inject constructor(
 
     override fun onSpaBrowserDialogDismissed() {
         state.update { it.copy(showSpaBrowserDialog = false) }
+    }
+
+    override fun onBulletinTestClick() = launchUnit {
+        state.update { it.copy(isTestingBulletin = true) }
+
+        bulletinStoreTest()
+            .onSuccess { hash ->
+                clipboardService.setPrimaryClip(hash)
+                showMessage("Bulletin OK, hash copiato: $hash")
+            }
+            .onFailure { showMessage("Bulletin test fallito: ${it.message}") }
+
+        state.update { it.copy(isTestingBulletin = false) }
     }
 
     override fun onClearDotNsCacheClick() = launchUnit {

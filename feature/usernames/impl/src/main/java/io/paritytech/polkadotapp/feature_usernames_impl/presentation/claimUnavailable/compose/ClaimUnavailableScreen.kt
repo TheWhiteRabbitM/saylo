@@ -1,5 +1,9 @@
 package io.paritytech.polkadotapp.feature_usernames_impl.presentation.claimUnavailable.compose
 
+import io.paritytech.polkadotapp.feature_usernames_impl.presentation.common.PickUpDropLink
+import io.paritytech.polkadotapp.design.components.button.default.PolkadotTextButton
+import io.paritytech.polkadotapp.design.components.button.common.PolkadotButtonShape
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -28,11 +32,11 @@ import io.paritytech.polkadotapp.common.R as RCommon
 fun ClaimUnavailableScreen(viewModel: ClaimUnavailableViewModel) {
     BackHandler { viewModel.backPressed() }
 
-    ClaimUnavailableScreenInternal()
+    ClaimUnavailableScreenInternal(onUseExistingAccount = viewModel::useExistingAccount)
 }
 
 @Composable
-private fun ClaimUnavailableScreenInternal() {
+private fun ClaimUnavailableScreenInternal(onUseExistingAccount: () -> Unit) {
     PolkadotSurface {
         Column(
             modifier = Modifier
@@ -67,11 +71,24 @@ private fun ClaimUnavailableScreenInternal() {
                 modifier = Modifier.padding(horizontal = PolkadotTheme.spacings.extraLarge),
                 text = stringResource(RCommon.string.claim_unavailable_description),
                 style = PolkadotTheme.typography.body.large,
-                color = PolkadotTheme.colors.fg.tertiary,
+                color = PolkadotTheme.colors.fg.secondary,
                 textAlign = TextAlign.Center
             )
 
             FillerSpacer()
+
+            PolkadotTextButton(
+                modifier = Modifier.fillMaxWidth(),
+                text = stringResource(RCommon.string.claim_unavailable_use_existing),
+                shape = PolkadotButtonShape.pill,
+                onClick = onUseExistingAccount
+            )
+
+            VerticalSpacer { medium }
+
+            PickUpDropLink()
+
+            VerticalSpacer { large }
         }
     }
 }
@@ -80,6 +97,6 @@ private fun ClaimUnavailableScreenInternal() {
 @Composable
 private fun ClaimUnavailableScreenPreview() {
     PolkadotTheme {
-        ClaimUnavailableScreenInternal()
+        ClaimUnavailableScreenInternal(onUseExistingAccount = {})
     }
 }

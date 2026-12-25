@@ -74,9 +74,9 @@ internal fun ChatItemBody(
             modifier = Modifier.weight(1f),
             text = text,
             inlineContent = inlineContent,
-            style = PolkadotTheme.typography.paragraph.medium,
+            style = PolkadotTheme.typography.body.medium,
             color = PolkadotTheme.colors.fg.secondary,
-            maxLines = 2,
+            maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
 

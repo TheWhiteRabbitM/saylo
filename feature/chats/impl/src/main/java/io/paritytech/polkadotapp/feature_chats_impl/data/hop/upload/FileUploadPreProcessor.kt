@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import androidx.exifinterface.media.ExifInterface
+import io.paritytech.polkadotapp.feature_chats_impl.data.hop.transfer.TerminalTransferException
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import javax.inject.Inject
@@ -18,7 +19,9 @@ class CompressImages @Inject constructor() : FileUploadPreProcessor {
     override fun appliesTo(mimeType: String): Boolean = mimeType.startsWith("image/") && mimeType != "image/gif"
 
     override fun preProcess(file: ByteArray): ByteArray {
-        val decoded = BitmapFactory.decodeByteArray(file, 0, file.size) ?: return file
+        val decoded = BitmapFactory.decodeByteArray(file, 0, file.size) 
+            // The original may say where it was taken, so it is never sent as it is.
+            ?: throw TerminalTransferException("The picture cannot be read, so its hidden data cannot be removed")
         val bitmap = applyExifRotation(decoded, file)
         val output = ByteArrayOutputStream()
         bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, output)

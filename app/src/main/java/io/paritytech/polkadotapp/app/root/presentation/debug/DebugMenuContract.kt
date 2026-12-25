@@ -9,6 +9,8 @@ interface DebugMenuContract {
 
     fun onShareLogsClick()
 
+    fun onBulletinTestClick()
+
     fun onCopyWalletAccountClick()
 
     fun onCopyWalletMnemonicClick()

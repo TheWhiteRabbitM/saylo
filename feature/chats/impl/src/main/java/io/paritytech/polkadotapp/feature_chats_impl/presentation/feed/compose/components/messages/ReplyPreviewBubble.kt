@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.messages
 
+import io.paritytech.polkadotapp.design.theme.SayLoChatColors
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -43,12 +44,12 @@ fun ReplyPreviewBubble(
 ) {
     val backgroundColor = when (direction) {
         ChatMessageUiModel.Direction.INCOMING -> PolkadotTheme.colors.bg.surface.nested
-        ChatMessageUiModel.Direction.OUTGOING -> PolkadotTheme.colors.bg.surface.nestedInverted
+        ChatMessageUiModel.Direction.OUTGOING -> SayLoChatColors.outgoingNested
     }
 
     val textColor = when (direction) {
         ChatMessageUiModel.Direction.INCOMING -> PolkadotTheme.colors.fg.primary
-        ChatMessageUiModel.Direction.OUTGOING -> PolkadotTheme.colors.fg.primaryInverted
+        ChatMessageUiModel.Direction.OUTGOING -> SayLoChatColors.onOutgoing
     }
 
     PolkadotSurface(
@@ -68,6 +69,7 @@ fun ReplyPreviewBubble(
 
                 is ReplyPreview.Content.Text,
                 is ReplyPreview.Content.File,
+                is ReplyPreview.Content.Voice,
                 is ReplyPreview.Content.Payment -> Unit
             }
 
@@ -98,7 +100,7 @@ fun ReplyPreviewBubble(
 private fun ReplyThumbnail(uri: Uri?, direction: ChatMessageUiModel.Direction) {
     val borderColor = when (direction) {
         ChatMessageUiModel.Direction.INCOMING -> PolkadotTheme.colors.stroke.secondary
-        ChatMessageUiModel.Direction.OUTGOING -> PolkadotTheme.colors.stroke.primaryInverted
+        ChatMessageUiModel.Direction.OUTGOING -> SayLoChatColors.outgoingStroke
     }
 
     PolkadotSurface(
@@ -137,6 +139,7 @@ private fun ReplyPreview.Content.subtitle(style: TextStyle): AnnotatedString {
         is ReplyPreview.Content.Text -> AnnotatedString(text)
         is ReplyPreview.Content.Image -> AnnotatedString(caption ?: stringResource(RCommon.string.chat_attachment_name_image))
         is ReplyPreview.Content.Video -> AnnotatedString(caption ?: stringResource(RCommon.string.chat_attachment_name_video))
+        is ReplyPreview.Content.Voice -> AnnotatedString(stringResource(RCommon.string.voice_message))
         is ReplyPreview.Content.File -> AnnotatedString(caption ?: fileName)
         is ReplyPreview.Content.Payment -> paymentSubtitle(style)
     }

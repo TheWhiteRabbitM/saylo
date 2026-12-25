@@ -2,6 +2,7 @@
 
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.menu
 
+import io.paritytech.polkadotapp.common.presentation.privacy.SayLoProtectedWindow
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
@@ -20,12 +21,14 @@ fun ChatFeedMenu(
     onBlockUserRequest: () -> Unit,
     onBlockUserConfirm: () -> Unit,
     onDeclineChatRequestConfirm: () -> Unit,
-    onCancelChatRequestConfirm: () -> Unit
+    onCancelChatRequestConfirm: () -> Unit,
+    sayLoCallbacks: SayLoMenuCallbacks,
 ) {
     NovaModalBottomSheet(
         isVisible = state.isVisible,
         onDismissRequest = onDismiss
     ) {
+        SayLoProtectedWindow(onLocked = onDismiss)
         state.type?.let { type ->
             AnimatedContent(
                 targetState = type,
@@ -38,7 +41,8 @@ fun ChatFeedMenu(
                             onDismiss = onDismiss,
                             onCopyUsernameClick = onCopyUsernameClick,
                             onLeaveChatClick = onLeaveChatRequest,
-                            onBlockUserClick = onBlockUserRequest
+                            onBlockUserClick = onBlockUserRequest,
+                            onSayLoAction = sayLoCallbacks.onAction,
                         )
                     }
 
@@ -84,8 +88,43 @@ fun ChatFeedMenu(
                         it.renderer.DrawMenu(onDismiss = onDismiss)
                     }
 
+                    is ChatMenuType.DisappearingTimer -> DisappearingTimerContent(
+                        currentSeconds = it.currentSeconds,
+                        onSelected = sayLoCallbacks.onTimerSelected,
+                        onDismiss = onDismiss,
+                    )
+
+                    is ChatMenuType.SecurityCheck -> SecurityCheckContent(
+                        code = it.code,
+                        verified = it.verified,
+                        onVerifiedChange = sayLoCallbacks.onVerifiedChange,
+                        onScan = sayLoCallbacks.onScanSecurityCode,
+                        onDismiss = onDismiss,
+                    )
+
+                    is ChatMenuType.CallNotice -> CallNoticeContent(
+                        onAccept = { sayLoCallbacks.onCallNoticeAccepted(it.withVideo) },
+                        onDismiss = onDismiss,
+                    )
+
+                    ChatMenuType.PollComposer -> PollComposerContent(
+                        onSubmit = sayLoCallbacks.onPollSubmit,
+                        onDismiss = onDismiss,
+                    )
+
+                    ChatMenuType.NoPushInfo -> NoPushInfoContent(onDismiss = onDismiss)
+
+                    ChatMenuType.SendingStuck -> SendingStuckContent(onDismiss = onDismiss)
+
+                    ChatMenuType.SendOptions -> SendOptionsContent(
+                        canViewOnce = sayLoCallbacks.canViewOnce,
+                        onViewOnce = sayLoCallbacks.onSendViewOnce,
+                        onSchedule = sayLoCallbacks.onScheduleSend,
+                        onDismiss = onDismiss,
+                    )
+
                     ChatMenuType.PrivacyDisclaimer -> {
-                        PrivacyDisclaimerContent(onDismiss = onDismiss)
+                        PrivacyDisclaimerContent(onMakePrivateAgain = sayLoCallbacks.onMakePrivateAgain, onDismiss = onDismiss)
                     }
                 }
             }

@@ -1,0 +1,56 @@
+{
+  "chains": "[{\"chainId\": \"91b171bb158e2d3848fa23a9f1c25182fb8e20313b2c1eb49219da7a70ce90c3\", \"name\": \"Polkadot Relay\", \"assets\": [{\"assetId\": 0, \"symbol\": \"DOT\", \"precision\": 10, \"name\": \"Polkadot\", \"priceId\": \"polkadot\"}], \"nodes\": [{\"url\": \"wss://apps-rpc.polkadot.io\", \"name\": \"Public node\"}, {\"url\": \"wss://dot-rpc.stakeworld.io\", \"name\": \"Stakeworld node\"}, {\"url\": \"wss://rpc-polkadot.luckyfriday.io\", \"name\": \"LuckyFriday node\"}, {\"url\": \"wss://polkadot-rpc.n.dwellir.com\", \"name\": \"Dwellir node\"}, {\"url\": \"wss://polkadot-rpc.publicnode.com\", \"name\": \"Allnodes node\"}, {\"url\": \"wss://rpc-polkadot.helixstreet.io\", \"name\": \"Helixstreet node\"}], \"addressPrefix\": 0, \"options\": [\"proxy\", \"fullSyncByDefault\", \"pushSupport\", \"multisig\"], \"additional\": {\"themeColor\": \"#E6007A\", \"stakingWiki\": \"https://docs.novawallet.io/nova-wallet-wiki/staking/polkadot-dot-staking\", \"stakingMaxElectingVoters\": 22500, \"identityChain\": \"67fa177a097bfa18f77ea95ab56e9bcdfeb0e5b8a40e46298bb93e16b6fc5008\", \"feeViaRuntimeCall\": true, \"supportsGenericLedgerApp\": true}, \"genesisHash\": \"91b171bb158e2d3848fa23a9f1c25182fb8e20313b2c1eb49219da7a70ce90c3\"}, {\"chainId\": \"release-people\", \"parentId\": \"91b171bb158e2d3848fa23a9f1c25182fb8e20313b2c1eb49219da7a70ce90c3\", \"name\": \"Polkadot People\", \"assets\": [{\"assetId\": 0, \"symbol\": \"DOT\", \"precision\": 10, \"priceId\": \"polkadot\"}, {\"assetId\": 1, \"symbol\": \"dotUSD\", \"precision\": 6, \"priceId\": \"dotusd\", \"type\": \"statemine\", \"typeExtras\": {\"assetId\": \"0x010300a10f043205057b\", \"isSufficient\": true}}], \"nodes\": [{\"url\": \"wss://polkadot-people-rpc.polkadot.io\", \"name\": \"Parity node\"}, {\"url\": \"wss://rpc-people-polkadot.luckyfriday.io\", \"name\": \"LuckyFriday node\"}, {\"url\": \"wss://people-polkadot-rpc.n.dwellir.com\", \"name\": \"Dwellir node\"}], \"addressPrefix\": 0, \"additional\": {\"supportsGenericLedgerApp\": true, \"identityChain\": \"release-people\"}, \"options\": [\"multisig\"], \"genesisHash\": \"67fa177a097bfa18f77ea95ab56e9bcdfeb0e5b8a40e46298bb93e16b6fc5008\"}, {\"chainId\": \"release-ah\", \"parentId\": \"91b171bb158e2d3848fa23a9f1c25182fb8e20313b2c1eb49219da7a70ce90c3\", \"name\": \"Polkadot\", \"assets\": [{\"assetId\": 0, \"symbol\": \"DOT\", \"precision\": 10, \"name\": \"Polkadot\", \"priceId\": \"polkadot\", \"staking\": [\"relaychain\", \"nomination-pools\"], \"buyProviders\": {\"mercuryo\": {}, \"transak\": {\"network\": \"ASSETHUB\"}}, \"sellProviders\": {\"mercuryo\": {}}}, {\"assetId\": 1, \"symbol\": \"USDT\", \"precision\": 6, \"priceId\": \"tether\", \"type\": \"statemine\", \"typeExtras\": {\"assetId\": \"1984\", \"isSufficient\": true}}, {\"assetId\": 2, \"symbol\": \"USDC\", \"precision\": 6, \"priceId\": \"usd-coin\", \"type\": \"statemine\", \"typeExtras\": {\"assetId\": \"1337\", \"isSufficient\": true}}, {\"assetId\": 3, \"symbol\": \"DED\", \"precision\": 10, \"type\": \"statemine\", \"typeExtras\": {\"assetId\": \"30\"}}, {\"assetId\": 4, \"symbol\": \"PINK\", \"precision\": 10, \"type\": \"statemine\", \"typeExtras\": {\"assetId\": \"23\"}}, {\"assetId\": 5, \"symbol\": \"DOTA\", \"precision\": 4, \"type\": \"statemine\", \"typeExtras\": {\"assetId\": \"18\"}}, {\"assetId\": 6, \"symbol\": \"STINK\", \"precision\": 10, \"type\": \"statemine\", \"typeExtras\": {\"assetId\": \"42069\"}}, {\"assetId\": 7, \"symbol\": \"GABE\", \"precision\": 20, \"type\": \"statemine\", \"typeExtras\": {\"assetId\": \"69420\"}}, {\"assetId\": 8, \"symbol\": \"WUD\", \"precision\": 10, \"priceId\": \"gavun-wud\", \"type\": \"statemine\", \"typeExtras\": {\"assetId\": \"31337\"}}, {\"assetId\": 9, \"symbol\": \"WETH-Snowbridge\", \"precision\": 18, \"priceId\": \"ethereum-wormhole\", \"type\": \"statemine\", \"typeExtras\": {\"assetId\": \"0x02020907040300c02aaa39b223fe8d0a0e5c4f27ead9083c756cc2\", \"palletName\": \"ForeignAssets\", \"isSufficient\": true}}, {\"assetId\": 10, \"symbol\": \"WBTC-Snowbridge\", \"precision\": 8, \"priceId\": \"wrapped-bitcoin\", \"type\": \"statemine\", \"typeExtras\": {\"assetId\": \"0x020209070403002260fac5e5542a773aa44fbcfedf7c193bc2c599\", \"palletName\": \"ForeignAssets\"}}, {\"assetId\": 11, \"symbol\": \"WIFD\", \"precision\": 10, \"type\": \"statemine\", \"typeExtras\": {\"assetId\": \"17\"}}, {\"assetId\": 12, \"symbol\": \"BORK\", \"precision\": 10, \"type\": \"statemine\", \"typeExtras\": {\"assetId\": \"690\"}}, {\"assetId\": 13, \"symbol\": \"BUNS\", \"precision\": 10, \"type\": \"statemine\", \"typeExtras\": {\"assetId\": \"1234\"}}, {\"assetId\": 14, \"symbol\": \"KOL\", \"precision\": 12, \"type\": \"statemine\", \"typeExtras\": {\"assetId\": \"86\"}}, {\"assetId\": 15, \"symbol\": \"MYTH\", \"precision\": 18, \"priceId\": \"mythos\", \"type\": \"statemine\", \"typeExtras\": {\"assetId\": \"0x010100a534\", \"palletName\": \"ForeignAssets\"}}, {\"assetId\": 16, \"symbol\": \"MYTH-Snowbridge\", \"precision\": 18, \"priceId\": \"mythos\", \"type\": \"statemine\", \"typeExtras\": {\"assetId\": \"0x02020907040300ba41ddf06b7ffd89d1267b5a93bfef2424eb2003\", \"palletName\": \"ForeignAssets\"}}, {\"assetId\": 17, \"symbol\": \"USDC-Snowbridge\", \"precision\": 6, \"priceId\": \"usd-coin\", \"type\": \"statemine\", \"typeExtras\": {\"assetId\": \"0x02020907040300a0b86991c6218b36c1d19d4a2e9eb0ce3606eb48\", \"palletName\": \"ForeignAssets\", \"isSufficient\": true}}, {\"assetId\": 18, \"symbol\": \"USDT-Snowbridge\", \"precision\": 6, \"priceId\": \"tether\", \"type\": \"statemine\", \"typeExtras\": {\"assetId\": \"0x02020907040300dac17f958d2ee523a2206206994597c13d831ec7\", \"palletName\": \"ForeignAssets\", \"isSufficient\": true}}, {\"assetId\": 19, \"symbol\": \"DAI-Snowbridge\", \"precision\": 18, \"priceId\": \"dai\", \"type\": \"statemine\", \"typeExtras\": {\"assetId\": \"0x020209070403006b175474e89094c44da98b954eedeac495271d0f\", \"palletName\": \"ForeignAssets\"}}, {\"assetId\": 20, \"symbol\": \"BASTI\", \"precision\": 12, \"type\": \"statemine\", \"typeExtras\": {\"assetId\": \"22222015\"}}, {\"assetId\": 21, \"symbol\": \"DAMN\", \"precision\": 12, \"type\": \"statemine\", \"typeExtras\": {\"assetId\": \"22222012\"}}, {\"assetId\": 22, \"symbol\": \"BILLCOIN\", \"precision\": 12, \"type\": \"statemine\", \"typeExtras\": {\"assetId\": \"50000075\"}}, {\"assetId\": 23, \"symbol\": \"KSM\", \"precision\": 12, \"priceId\": \"kusama\", \"type\": \"statemine\", \"typeExtras\": {\"assetId\": \"0x02010903\", \"palletName\": \"ForeignAssets\", \"isSufficient\": true}}, {\"assetId\": 24, \"symbol\": \"ETH-Snowbridge\", \"precision\": 18, \"priceId\": \"ethereum\", \"type\": \"statemine\", \"typeExtras\": {\"assetId\": \"0x0201090704\", \"palletName\": \"ForeignAssets\", \"isSufficient\": true}}, {\"assetId\": 26, \"symbol\": \"MPC\", \"precision\": 12, \"type\": \"statemine\", \"typeExtras\": {\"assetId\": \"50000103\"}}, {\"assetId\": 27, \"symbol\": \"DON\", \"precision\": 12, \"type\": \"statemine\", \"typeExtras\": {\"assetId\": \"50000111\"}}, {\"assetId\": 28, \"symbol\": \"HOLLAR\", \"precision\": 18, \"priceId\": \"hydrated-dollar\", \"type\": \"statemine\", \"typeExtras\": {\"assetId\": \"0x010200c91f057903\", \"palletName\": \"ForeignAssets\", \"isSufficient\": true}}, {\"assetId\": 29, \"symbol\": \"dotUSD\", \"precision\": 6, \"priceId\": \"dotusd\", \"type\": \"statemine\", \"typeExtras\": {\"assetId\": \"7873\", \"isSufficient\": true}}], \"nodes\": [{\"url\": \"wss://asset-hub-polkadot-rpc.n.dwellir.com\", \"name\": \"Dwellir node\"}, {\"url\": \"wss://polkadot-asset-hub-rpc.polkadot.io\", \"name\": \"Parity node\"}, {\"url\": \"wss://rpc-asset-hub-polkadot.stakeworld.io\", \"name\": \"Stakeworld node\"}, {\"url\": \"wss://rpc-asset-hub-polkadot.luckyfriday.io\", \"name\": \"LuckyFriday node\"}], \"addressPrefix\": 0, \"options\": [\"swap-hub\", \"assethub-fees\", \"proxy\", \"multisig\", \"governance\", \"fullSyncByDefault\", \"crowdloans\", \"pushSupport\"], \"additional\": {\"themeColor\": \"#E6007A\", \"stakingWiki\": \"https://docs.novawallet.io/nova-wallet-wiki/staking/polkadot-dot-staking\", \"stakingMaxElectingVoters\": 22500, \"relaychainAsNative\": true, \"feeViaRuntimeCall\": true, \"supportsGenericLedgerApp\": true, \"identityChain\": \"67fa177a097bfa18f77ea95ab56e9bcdfeb0e5b8a40e46298bb93e16b6fc5008\", \"timelineChain\": \"91b171bb158e2d3848fa23a9f1c25182fb8e20313b2c1eb49219da7a70ce90c3\", \"defaultBlockTime\": 2000}, \"genesisHash\": \"68d56f15f85d3136970ec16946040bc1752654e906147f7e43e9d539d7c3de2f\"}, {\"chainId\": \"release-bulletin\", \"parentId\": \"91b171bb158e2d3848fa23a9f1c25182fb8e20313b2c1eb49219da7a70ce90c3\", \"name\": \"Polkadot Bulletin\", \"genesisHash\": \"2761c95259d59e55ae3daf756c1413b46e45a5a2987299f8ef8e5d8e4776cbc4\", \"addressPrefix\": 0, \"assets\": [{\"assetId\": 0, \"symbol\": \"DOT\", \"precision\": 10, \"priceId\": \"polkadot\"}], \"nodes\": [{\"url\": \"wss://bulletin-rpc.polkadot.io\", \"name\": \"Parity node\"}, {\"url\": \"wss://rpc-bulletin.luckyfriday.io\", \"name\": \"LuckyFriday node\"}], \"externalApi\":{\"hop\":[\"wss://bulletin.dpstk.de\",\"wss://bulletin.faradaynodes.com\",\"wss://bulletin-rpc.obis.dev\",\"wss://rpc.interweb-it.com/bulletin-polkadot-col\",\"wss://bulletin.tservices.es:30549\",\"wss://bulletin.rubynodes.io\",\"wss://bulletin.amperfix.de\"]},\"options\": []}]",
+  "transaction_extension_versions": "{\"release-people\": 1, \"release-ah\": 1}",
+  "identity_backend_url": "https://identity-backend.saylo.invalid",
+  "xcm_general_config": {
+    "chains": {
+      "parachainIds": {
+        "release-ah": 1000,
+        "release-people": 1004,
+        "release-bulletin": 1010
+      }
+    },
+    "assets": {
+      "assetsLocation": {
+        "DOT": {
+          "chainId": "91b171bb158e2d3848fa23a9f1c25182fb8e20313b2c1eb49219da7a70ce90c3",
+          "assetId": 0,
+          "multiLocation": {
+            "globalConsensus": "Polkadot"
+          }
+        },
+        "USDT": {
+          "chainId": "release-ah",
+          "assetId": 1,
+          "multiLocation": {
+            "globalConsensus": "Polkadot",
+            "parachainId": 1000,
+            "palletInstance": 50,
+            "generalIndex": 1984
+          }
+        },
+        "USDC": {
+          "chainId": "release-ah",
+          "assetId": 2,
+          "multiLocation": {
+            "globalConsensus": "Polkadot",
+            "parachainId": 1000,
+            "palletInstance": 50,
+            "generalIndex": 1337
+          }
+        },
+        "dotUSD": {
+          "chainId": "release-ah",
+          "assetId": 29,
+          "multiLocation": {
+            "globalConsensus": "Polkadot",
+            "parachainId": 1000,
+            "palletInstance": 50,
+            "generalIndex": 7873
+          }
+        }
+      },
+      "reserveIdOverrides": {}
+    }
+  }
+}

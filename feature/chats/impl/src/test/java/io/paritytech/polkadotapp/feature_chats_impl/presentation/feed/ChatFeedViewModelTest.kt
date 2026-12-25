@@ -1,5 +1,11 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed
 
+import io.paritytech.polkadotapp.common.data.storage.file.FileProvider
+import io.paritytech.polkadotapp.feature_chats_impl.data.voice.VoiceRecorder
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.voice.VoiceRecordingController
+import io.paritytech.polkadotapp.test_shared.thenSuspend
+import kotlinx.coroutines.awaitCancellation
+import io.paritytech.polkadotapp.feature_chats_impl.data.hop.anyChatId
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import io.paritytech.polkadotapp.common.domain.model.AccountId
@@ -64,6 +70,7 @@ class ChatFeedViewModelTest {
     fun setUp() = runBlocking<Unit> {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         whenever(interactor.observeChatDisplay(any())).thenReturn(chatDisplay)
+        whenever(interactor.awaitChatForbidden(anyChatId())).thenSuspend { awaitCancellation() }
         whenever(interactor.subscribeUserInputState(any())).thenReturn(userInputState)
         whenever(interactor.declineIncomingRequest(any())).thenReturn(Result.success(Unit))
         whenever(draftControllerFactory.create(any(), any(), any())).thenReturn(mock(ChatDraftController::class.java))
@@ -118,6 +125,8 @@ class ChatFeedViewModelTest {
         permissionAsker = mock(PermissionAsker::class.java),
         attachmentExecutor = mock(AttachmentExecutor::class.java),
         dispatchers = TestCoroutineDispatchers(Dispatchers.Unconfined),
+        voiceRecordingController = VoiceRecordingController(mock(VoiceRecorder::class.java)),
+        fileProvider = mock(FileProvider::class.java),
         draftControllerFactory = draftControllerFactory,
         callStateTracker = mockWithIdleFlows()
     )

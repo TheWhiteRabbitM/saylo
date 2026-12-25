@@ -27,18 +27,13 @@ import io.paritytech.polkadotapp.feature_chats_impl.domain.error.asMediaShareErr
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.error.toPresentationError
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.shareToChat.ShareToChatPayload
 import io.paritytech.polkadotapp.feature_chats_impl.share.MediaShareHandler
-import io.paritytech.polkadotapp.feature_coinage_api.domain.externalPayment.ExternalPaymentWorkerStarter
-import io.paritytech.polkadotapp.feature_coinage_api.domain.service.CoinageServiceStarter
 import io.paritytech.polkadotapp.feature_connection_status_api.presentation.mixin.ChainHealthMixin
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.ActiveInstallationState
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.ActiveInstallationStateProvider
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.runWhileThisInstallation
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.transfer.DeviceTransferRequestListener
 import io.paritytech.polkadotapp.feature_device_sync_api.presentation.DeviceTransferRequestPayload
-import io.paritytech.polkadotapp.feature_fund_api.domain.AutoConvertDepositService
 import io.paritytech.polkadotapp.feature_products_impl.domain.exploreProducts.ExploreProductsService
-import io.paritytech.polkadotapp.feature_products_impl.domain.funding.FundingProductsWarmUp
-import io.paritytech.polkadotapp.feature_settings_impl.domain.interactors.SyncPriceCurrencyChange
 import io.paritytech.polkadotapp.feature_splash_api.presentation.SplashPassedObserver
 import io.paritytech.polkadotapp.feature_sso_impl.domain.SsoService
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.slotAllocator.StatementStoreSlotAllocator
@@ -62,18 +57,13 @@ import javax.inject.Inject
 @HiltViewModel
 class RootViewModel @Inject constructor(
     private val rootInteractor: RootInteractor,
-    private val syncPriceCurrencyChange: SyncPriceCurrencyChange,
     private val deeplinkHandler: DeepLinkHandler,
     private val splashPassedObserver: SplashPassedObserver,
     private val remoteConfigService: RemoteConfigService,
-    private val depositService: AutoConvertDepositService,
-    private val coinageServiceStarter: CoinageServiceStarter,
-    private val externalPaymentWorkerStarter: ExternalPaymentWorkerStarter,
     private val statementStoreSlotAllocator: StatementStoreSlotAllocator,
     private val ssoService: SsoService,
     private val chatRequestServiceCoordinator: ChatRequestServiceCoordinator,
     private val exploreProductsService: ExploreProductsService,
-    private val fundingProductsWarmUp: FundingProductsWarmUp,
     private val jwtAuthWarmUpService: JwtAuthWarmUpService,
     private val activeInstallationStateProvider: ActiveInstallationStateProvider,
     private val deviceTransferRequestListener: DeviceTransferRequestListener,
@@ -102,17 +92,6 @@ class RootViewModel @Inject constructor(
         chainRingsOnScreen,
     ) { dismissed, onboarded, ringsOnScreen ->
         !dismissed && onboarded && ringsOnScreen
-    }.stateInBackground(initialValue = false)
-
-    private val paymentsSetupNoticeDismissed = MutableStateFlow(false)
-
-    // Registration starts only after onboarding, so a wait before it is not a delayed backup.
-    override val isPaymentsSetupNoticeVisible = combine(
-        rootInteractor.observePaymentsSetupPending(),
-        isOnboarded,
-        paymentsSetupNoticeDismissed,
-    ) { pending, onboarded, dismissed ->
-        pending && onboarded && !dismissed
     }.stateInBackground(initialValue = false)
 
     private val servicesScope = ComputationalScope(viewModelScope + coroutineDispatchers.computation)
@@ -166,11 +145,8 @@ class RootViewModel @Inject constructor(
 
     private fun CoroutineScope.startActiveInstallationServices() {
         with(ComputationalScope(this)) {
-            // Durability must not hang off the remote config fetch: a failed sync would otherwise skip
-            // handoff release and transaction recovery for the whole session.
-            coinageServiceStarter.start()
-            externalPaymentWorkerStarter.start()
-
+            // SayLo is chat only: no coin, deposit or external payment service is ever started. Stored coin
+            // records are left alone, so nothing an account already owns is touched.
             launch { chatRequestServiceCoordinator.runChatRequestServices() }
             launch { chatBotStateController.activateDefaultBots() }
         }
@@ -178,14 +154,11 @@ class RootViewModel @Inject constructor(
 
     private fun launchServicesBasedOnRemoteConfig() {
         with(servicesScope) {
-            launch { rootInteractor.syncPrices() }
             launch {
                 activeInstallationStateProvider.runWhileThisInstallation {
-                    with(ComputationalScope(this)) { depositService.startObserveAndConvert() }
                     statementStoreSlotAllocator.scheduleSlotRenewals()
                 }
             }
-            launch { syncPriceCurrencyChange.startObserving() }
 
             rootInteractor.startUpdateSystems().shareInBackground()
         }
@@ -196,7 +169,6 @@ class RootViewModel @Inject constructor(
         if (FeatureOption.BROWSE_TAB.isEnabled) {
             scope.launch { exploreProductsService.warmUpExploreLoading() }
         }
-        scope.launch { fundingProductsWarmUp.warmUp() }
     }
 
     override val showDevResetPrompt = MutableStateFlow(false)
@@ -213,10 +185,6 @@ class RootViewModel @Inject constructor(
         if (networkStatusTooltipDismissed.value) return
         networkStatusTooltipDismissed.value = true
         rootInteractor.markNetworkStatusTooltipShown()
-    }
-
-    override fun dismissPaymentsSetupNotice() {
-        paymentsSetupNoticeDismissed.value = true
     }
 
     private suspend fun checkDevReset() {

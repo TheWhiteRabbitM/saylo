@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.messages.components
 
+import io.paritytech.polkadotapp.design.theme.SayLoChatColors
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,7 +35,7 @@ fun FlatMessageTimestamp(
 ) {
     val contentColor = when (message.direction) {
         ChatMessageUiModel.Direction.INCOMING -> PolkadotTheme.colors.fg.tertiary
-        ChatMessageUiModel.Direction.OUTGOING -> PolkadotTheme.colors.fg.secondaryInverted
+        ChatMessageUiModel.Direction.OUTGOING -> SayLoChatColors.onOutgoingSecondary
     }
 
     MessageTimestampContent(

@@ -1,0 +1,352 @@
+package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.menu
+
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.unit.dp
+import io.paritytech.polkadotapp.design.components.qr.QrCode
+import io.paritytech.polkadotapp.feature_chats_impl.domain.security.securityCodeQrText
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.models.ChatMenuAction
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
+import java.util.Calendar
+import io.paritytech.polkadotapp.common.R as RCommon
+import io.paritytech.polkadotapp.common.presentation.privacy.IncognitoKeyboard
+import io.paritytech.polkadotapp.design.components.button.common.PolkadotButtonStyle
+import io.paritytech.polkadotapp.design.components.button.default.PolkadotButton
+import io.paritytech.polkadotapp.design.components.button.default.PolkadotTextButton
+import io.paritytech.polkadotapp.design.components.icon.NovaIcons
+import io.paritytech.polkadotapp.design.components.icon.vectors.CheckCircleFilled
+import io.paritytech.polkadotapp.design.components.icon.vectors.Clock
+import io.paritytech.polkadotapp.design.components.icon.vectors.ShieldCheck
+import io.paritytech.polkadotapp.design.components.menu.NovaMenuOption
+import io.paritytech.polkadotapp.design.components.spacer.VerticalSpacer
+import io.paritytech.polkadotapp.design.components.text.NovaText
+import io.paritytech.polkadotapp.design.components.text.PolkadotInputField
+import io.paritytech.polkadotapp.design.theme.PolkadotTheme
+import io.paritytech.polkadotapp.feature_chats_impl.domain.lifecycle.SayLoMessageLifecycle
+
+@Composable
+internal fun DisappearingTimerContent(
+    currentSeconds: Int,
+    onSelected: (Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    SheetColumn(
+        title = stringResource(RCommon.string.disappearing_title),
+        subtitle = stringResource(RCommon.string.disappearing_description),
+        onDismiss = onDismiss,
+    ) {
+        SayLoMessageLifecycle.TIMER_OPTIONS.forEach { seconds ->
+            NovaMenuOption(
+                text = timerLabel(seconds),
+                icon = if (seconds == currentSeconds) NovaIcons.CheckCircleFilled else NovaIcons.Clock,
+                onClick = { onSelected(seconds) },
+            )
+        }
+    }
+}
+
+@Composable
+internal fun timerLabel(seconds: Int): String = when (seconds) {
+    0 -> stringResource(RCommon.string.privacy_off)
+    3600 -> stringResource(RCommon.string.disappearing_1_hour)
+    86_400 -> stringResource(RCommon.string.disappearing_1_day)
+    else -> stringResource(RCommon.string.disappearing_1_week)
+}
+
+@Composable
+internal fun SendingStuckContent(onDismiss: () -> Unit) {
+    SheetColumn(
+        title = stringResource(RCommon.string.sending_stuck_title),
+        subtitle = stringResource(RCommon.string.sending_stuck_description),
+        onDismiss = onDismiss,
+    ) {
+        PolkadotButton(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = PolkadotTheme.spacings.large),
+            onClick = onDismiss,
+        ) {
+            NovaText(text = stringResource(RCommon.string.common_got_it))
+        }
+    }
+}
+
+@Composable
+internal fun CallNoticeContent(
+    onAccept: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    SheetColumn(
+        title = stringResource(RCommon.string.call_notice_title),
+        subtitle = stringResource(RCommon.string.call_notice_description),
+        onDismiss = onDismiss,
+    ) {
+        PolkadotButton(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = PolkadotTheme.spacings.large),
+            onClick = onAccept,
+        ) {
+            NovaText(text = stringResource(RCommon.string.call_notice_accept))
+        }
+    }
+}
+
+@Composable
+internal fun NoPushInfoContent(onDismiss: () -> Unit) {
+    SheetColumn(
+        title = stringResource(RCommon.string.no_push_info_title),
+        subtitle = stringResource(RCommon.string.no_push_info_description),
+        onDismiss = onDismiss,
+    ) {
+        PolkadotButton(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = PolkadotTheme.spacings.large),
+            onClick = onDismiss,
+        ) {
+            NovaText(text = stringResource(RCommon.string.common_got_it))
+        }
+    }
+}
+
+private val SECURITY_QR_SIZE = 180.dp
+
+@Composable
+internal fun SecurityCheckContent(
+    code: String,
+    verified: Boolean,
+    onVerifiedChange: (Boolean) -> Unit,
+    onScan: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    SheetColumn(
+        title = stringResource(RCommon.string.security_check_title),
+        subtitle = stringResource(RCommon.string.security_check_description),
+        onDismiss = onDismiss,
+    ) {
+        QrCode(
+            modifier = Modifier.size(SECURITY_QR_SIZE),
+            text = securityCodeQrText(code),
+        )
+        VerticalSpacer { large }
+        NovaText(
+            modifier = Modifier
+                .padding(horizontal = PolkadotTheme.spacings.large)
+                .fillMaxWidth()
+                .clip(PolkadotTheme.shapes.mediumIncreased)
+                .background(PolkadotTheme.colors.bg.surface.container)
+                .padding(PolkadotTheme.spacings.large),
+            text = code.chunked(24).joinToString("\n"),
+            style = PolkadotTheme.typography.title.small.copy(fontFamily = FontFamily.Monospace),
+            color = PolkadotTheme.colors.fg.primary,
+            textAlign = TextAlign.Center,
+        )
+        VerticalSpacer { large }
+        if (verified) {
+            NovaMenuOption(
+                text = stringResource(RCommon.string.security_check_verified),
+                icon = NovaIcons.ShieldCheck,
+                onClick = { onVerifiedChange(false) },
+            )
+        } else {
+            PolkadotButton(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = PolkadotTheme.spacings.large),
+                onClick = onScan,
+            ) {
+                NovaText(text = stringResource(RCommon.string.security_check_scan))
+            }
+            VerticalSpacer { small }
+            PolkadotTextButton(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = PolkadotTheme.spacings.large),
+                style = PolkadotButtonStyle.ghost(),
+                text = stringResource(RCommon.string.security_check_mark_verified),
+                onClick = { onVerifiedChange(true) },
+            )
+        }
+    }
+}
+
+@Composable
+internal fun PollComposerContent(
+    onSubmit: (String, List<String>) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var question by remember { mutableStateOf("") }
+    val options = remember { mutableStateListOf("", "") }
+
+    SheetColumn(
+        title = stringResource(RCommon.string.groups_poll_new),
+        subtitle = null,
+        onDismiss = onDismiss,
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = PolkadotTheme.spacings.large),
+            verticalArrangement = Arrangement.spacedBy(PolkadotTheme.spacings.small),
+        ) {
+            FieldPill(value = question, placeholder = stringResource(RCommon.string.groups_poll_question)) { question = it.take(120) }
+            options.forEachIndexed { index, option ->
+                FieldPill(
+                    value = option,
+                    placeholder = stringResource(RCommon.string.groups_poll_option, index + 1),
+                ) { value ->
+                    options[index] = value.take(80)
+                    if (index == options.lastIndex && value.isNotBlank() && options.size < MAX_POLL_OPTIONS) options.add("")
+                }
+            }
+            VerticalSpacer { small }
+            PolkadotButton(
+                modifier = Modifier.fillMaxWidth(),
+                enabled = question.isNotBlank() && options.count { it.isNotBlank() } >= 2,
+                onClick = { onSubmit(question, options.filter { it.isNotBlank() }) },
+            ) {
+                NovaText(text = stringResource(RCommon.string.groups_poll_send))
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SendOptionsContent(
+    canViewOnce: Boolean,
+    onViewOnce: () -> Unit,
+    onSchedule: (Long) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    SheetColumn(
+        title = stringResource(RCommon.string.send_options_title),
+        subtitle = null,
+        onDismiss = onDismiss,
+    ) {
+        if (canViewOnce) {
+            NovaMenuOption(
+                text = stringResource(RCommon.string.send_view_once),
+                icon = NovaIcons.ShieldCheck,
+                onClick = onViewOnce,
+            )
+        }
+        NovaMenuOption(
+            text = stringResource(RCommon.string.send_schedule_1h),
+            icon = NovaIcons.Clock,
+            onClick = { onSchedule(HOUR_MS) },
+        )
+        NovaMenuOption(
+            text = stringResource(RCommon.string.send_schedule_3h),
+            icon = NovaIcons.Clock,
+            onClick = { onSchedule(3 * HOUR_MS) },
+        )
+        NovaMenuOption(
+            text = stringResource(RCommon.string.send_schedule_tomorrow),
+            icon = NovaIcons.Clock,
+            onClick = { onSchedule(untilTomorrowNine()) },
+        )
+    }
+}
+
+@Composable
+private fun FieldPill(value: String, placeholder: String, onValueChange: (String) -> Unit) {
+    IncognitoKeyboard {
+        PolkadotInputField(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(PolkadotTheme.shapes.full)
+                .background(PolkadotTheme.colors.bg.surface.container)
+                .padding(horizontal = PolkadotTheme.spacings.mediumIncreased, vertical = PolkadotTheme.spacings.extraMedium),
+            value = value,
+            onValueChange = onValueChange,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            placeholder = { NovaText(text = placeholder, color = PolkadotTheme.colors.fg.tertiary) },
+        )
+    }
+}
+
+@Composable
+private fun SheetColumn(
+    title: String,
+    subtitle: String?,
+    onDismiss: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = PolkadotTheme.spacings.mediumIncreased),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        NovaText(
+            modifier = Modifier.padding(horizontal = PolkadotTheme.spacings.large),
+            text = title,
+            style = PolkadotTheme.typography.title.medium,
+            color = PolkadotTheme.colors.fg.primary,
+            textAlign = TextAlign.Center,
+        )
+        if (subtitle != null) {
+            VerticalSpacer { small }
+            NovaText(
+                modifier = Modifier.padding(horizontal = PolkadotTheme.spacings.large),
+                text = subtitle,
+                style = PolkadotTheme.typography.body.medium,
+                color = PolkadotTheme.colors.fg.secondary,
+                textAlign = TextAlign.Center,
+            )
+        }
+        VerticalSpacer { large }
+        content()
+        VerticalSpacer { mediumIncreased }
+        PolkadotTextButton(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = PolkadotTheme.spacings.large),
+            style = PolkadotButtonStyle.ghost(),
+            text = stringResource(RCommon.string.common_cancel),
+            onClick = onDismiss,
+        )
+    }
+}
+
+private fun untilTomorrowNine(): Long {
+    val calendar = Calendar.getInstance().apply {
+        add(Calendar.DAY_OF_YEAR, 1)
+        set(Calendar.HOUR_OF_DAY, 9)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+    }
+    return calendar.timeInMillis - System.currentTimeMillis()
+}
+
+private const val HOUR_MS = 3_600_000L
+private const val MAX_POLL_OPTIONS = 10
+
+class SayLoMenuCallbacks(
+    val canViewOnce: Boolean,
+    val onAction: (ChatMenuAction) -> Unit,
+    val onTimerSelected: (Int) -> Unit,
+    val onVerifiedChange: (Boolean) -> Unit,
+    val onScanSecurityCode: () -> Unit,
+    val onCallNoticeAccepted: (withVideo: Boolean) -> Unit,
+    val onPollSubmit: (String, List<String>) -> Unit,
+    val onSendViewOnce: () -> Unit,
+    val onScheduleSend: (Long) -> Unit,
+    val onMakePrivateAgain: () -> Unit,
+)

@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_api.presentation.model
 
+import io.paritytech.polkadotapp.design.theme.SayLoChatColors
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -18,7 +19,7 @@ data class ChatMessageSurfaceStyle(
         fun default(direction: ChatMessageUiModel.Direction): ChatMessageSurfaceStyle {
             val backgroundColor = when (direction) {
                 ChatMessageUiModel.Direction.INCOMING -> PolkadotTheme.colors.bg.surface.container
-                ChatMessageUiModel.Direction.OUTGOING -> PolkadotTheme.colors.bg.surface.containerInverted
+                ChatMessageUiModel.Direction.OUTGOING -> SayLoChatColors.outgoingBubble
             }
             return ChatMessageSurfaceStyle(backgroundColor = backgroundColor)
         }

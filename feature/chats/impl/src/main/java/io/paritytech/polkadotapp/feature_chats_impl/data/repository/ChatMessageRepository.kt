@@ -127,6 +127,8 @@ interface ChatMessageRepository {
 
     fun subscribeCallSignalingMessages(customContentDecoder: CustomContentDecoder): Flow<List<ChatMessage>>
 
+    fun subscribeCallOfferMessages(customContentDecoder: CustomContentDecoder): Flow<List<ChatMessage>>
+
     fun subscribeMessageStatus(chatMessageId: ChatMessageId): Flow<ChatMessage.Status?>
 
     fun subscribeReactions(chatId: ChatId): Flow<List<ChatMessageReaction>>
@@ -396,6 +398,12 @@ class RealChatMessageRepository @Inject constructor(
                     ChatMessageLocal.Type.DATA_CHANNEL_CLOSED
                 )
             )
+            .mapList { it.toDomain(customContentDecoder) }
+    }
+
+    override fun subscribeCallOfferMessages(customContentDecoder: CustomContentDecoder): Flow<List<ChatMessage>> {
+        return chatMessageDao
+            .subscribeMessagesByTypes(listOf(ChatMessageLocal.Type.DATA_CHANNEL_OFFER))
             .mapList { it.toDomain(customContentDecoder) }
     }
 

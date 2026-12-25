@@ -1,0 +1,25 @@
+# Copy to local.properties and set the two SDK paths. Nothing here is secret.
+sdk.dir=/path/to/android-sdk
+ndk.dir=/path/to/android-sdk/ndk/29.0.14206865
+
+APPLICATION_ID=app.saylo.android
+APPLICATION_NAME=SayLo
+IOS_BUNDLE_ID=app.saylo.ios
+CURRENCY_SYMBOL=USD
+FIAT_SYMBOL=USD
+SUPPORT_URL=https://github.com/TheWhiteRabbitM/saylo/issues
+PRIVACY_POLICY_URL=https://github.com/TheWhiteRabbitM/saylo/blob/main/PRIVACY.md
+TERMS_OF_USE_URL=https://github.com/TheWhiteRabbitM/saylo/blob/main/TERMS.md
+LOG_COLLECTION_EMAIL=logs@saylo.invalid
+PASSKEY_RP_ID=saylo.invalid
+GOOGLE_PROJECT_ID=saylo-local
+SENTRY_ORG=none
+SENTRY_PROJECT=none
+
+# Required by the build and unused by SayLo. This is the public test phrase: never fund it.
+NIGHTLY_FUNDING_MNEMONIC=bottom drive obey lake curtain smoke basket hold race lonely fit walk
+
+# Debug signing: keytool -genkeypair -keystore develop_key.jks -alias dev -keyalg RSA -keysize 2048 -validity 10000
+CI_KEYSTORE_PASS=
+CI_KEYSTORE_KEY_ALIAS=dev
+CI_KEYSTORE_KEY_PASS=

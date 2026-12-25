@@ -1,5 +1,7 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.mappers
 
+import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoPhotoLink
+import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoMessageMeta
 import io.paritytech.polkadotapp.common.utils.mapToSet
 import io.paritytech.polkadotapp.common.utils.nullIfEmpty
 import io.paritytech.polkadotapp.feature_calls_api.domain.models.ActiveCallState
@@ -29,6 +31,7 @@ import io.paritytech.polkadotapp.feature_chats_impl.presentation.util.buildCallR
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.util.resolveCallState
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.util.toCallPurposeUi
 import io.paritytech.polkadotapp.feature_chats_impl.utils.ChatMessageMappingHelper
+import io.paritytech.polkadotapp.feature_chats_impl.utils.isAudio
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
@@ -116,6 +119,8 @@ class ChatMessageUiMapper @Inject constructor(
                 is ChatMessageUiModel.Multimedia.MultimediaType.Video ->
                     ReplyPreview.Content.Video(thumbnailUri = message.uri, caption = message.text)
             }
+
+            is ChatMessageUiModel.Voice -> ReplyPreview.Content.Voice
 
             is ChatMessageUiModel.File -> ReplyPreview.Content.File(fileName = message.fileName, caption = message.text)
 
@@ -380,7 +385,7 @@ private suspend fun mapText(
         reactions = messageReactions,
         origin = message.origin,
         isEdited = isEdited
-    )
+    ).let { ui -> ui.copy(text = mappingHelper.displayText(message, content.text)) }
 }
 
 private fun mapChatRequest(
@@ -423,7 +428,7 @@ private suspend fun mapRichText(
 
     return mapAttachmentToUi(
         message = message,
-        text = content.text,
+        text = content.text?.let(SayLoMessageMeta::strip)?.let(SayLoPhotoLink::strip)?.ifEmpty { null },
         attachment = content.attachments.firstOrNull(),
         direction = direction,
         status = status,
@@ -491,18 +496,31 @@ private fun mapAttachmentToUi(
             isEdited = isEdited
         )
 
-        is Attachment.Meta.General -> ChatMessageUiModel.File(
-            id = message.id,
-            timestamp = message.timestamp,
-            direction = direction,
-            status = status,
-            fileName = meta.fileName,
-            size = meta.size,
-            thumbnailUri = null,
-            text = text,
-            origin = message.origin,
-            uri = attachment.uri ?: return null,
-        )
+        is Attachment.Meta.General -> if (meta.isAudio() && text.isNullOrBlank()) {
+            ChatMessageUiModel.Voice(
+                id = message.id,
+                timestamp = message.timestamp,
+                direction = direction,
+                status = status,
+                origin = message.origin,
+                uri = attachment.uri,
+                replyPreview = replyPreview,
+                reactions = messageReactions,
+            )
+        } else {
+            ChatMessageUiModel.File(
+                id = message.id,
+                timestamp = message.timestamp,
+                direction = direction,
+                status = status,
+                fileName = meta.fileName,
+                size = meta.size,
+                thumbnailUri = null,
+                text = text,
+                origin = message.origin,
+                uri = attachment.uri ?: return null,
+            )
+        }
     }
 }
 
@@ -618,10 +636,11 @@ private fun ChatMessage.Content.RichText.toReplyPreviewContent(): ReplyPreview.C
             caption = caption
         )
 
-        is Attachment.Meta.General -> ReplyPreview.Content.File(
-            fileName = meta.fileName,
-            caption = caption
-        )
+        is Attachment.Meta.General -> if (meta.isAudio() && caption.isNullOrBlank()) {
+            ReplyPreview.Content.Voice
+        } else {
+            ReplyPreview.Content.File(fileName = meta.fileName, caption = caption)
+        }
 
         null -> ReplyPreview.Content.Text(caption.orEmpty())
     }

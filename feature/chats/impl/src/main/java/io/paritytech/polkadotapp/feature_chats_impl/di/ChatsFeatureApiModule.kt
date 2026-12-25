@@ -24,6 +24,7 @@ import io.paritytech.polkadotapp.feature_chats_api.domain.extension.ExternalExte
 import io.paritytech.polkadotapp.feature_chats_api.domain.interactors.AddContactUseCase
 import io.paritytech.polkadotapp.feature_chats_api.domain.interactors.ApplyRemoteChatMessageUseCase
 import io.paritytech.polkadotapp.feature_chats_api.domain.interactors.ApplySyncedChatStateUseCase
+import io.paritytech.polkadotapp.feature_chats_api.domain.interactors.ChatBackupContentUseCase
 import io.paritytech.polkadotapp.feature_chats_api.domain.interactors.ChatStateSyncUseCase
 import io.paritytech.polkadotapp.feature_chats_api.domain.interactors.GetLocalAttachmentFileUseCase
 import io.paritytech.polkadotapp.feature_chats_api.domain.interactors.MissingAttachmentFilesUseCase
@@ -82,6 +83,7 @@ import io.paritytech.polkadotapp.feature_chats_impl.data.repository.RealMessageR
 import io.paritytech.polkadotapp.feature_chats_impl.data.repository.RealProcessedChatMessageRepository
 import io.paritytech.polkadotapp.feature_chats_impl.data.repository.RealRemovedChatsRepository
 import io.paritytech.polkadotapp.feature_chats_impl.data.repository.RemovedChatsRepository
+import io.paritytech.polkadotapp.feature_chats_impl.data.connection.SayLoConnectionStarter
 import io.paritytech.polkadotapp.feature_chats_impl.data.worker.ChatRequestRenewalScheduler
 import io.paritytech.polkadotapp.feature_chats_impl.deeplink.RealChatDeeplinkMapper
 import io.paritytech.polkadotapp.feature_chats_impl.domain.ChatActiveTrackerInternal
@@ -114,6 +116,7 @@ import io.paritytech.polkadotapp.feature_chats_impl.domain.devices.ContactDevice
 import io.paritytech.polkadotapp.feature_chats_impl.domain.devices.RealBroadcastDeviceLifecycleUseCase
 import io.paritytech.polkadotapp.feature_chats_impl.domain.devices.RealContactDeviceProvider
 import io.paritytech.polkadotapp.feature_chats_impl.domain.devices.RealOurDevicesProvider
+import io.paritytech.polkadotapp.feature_chats_impl.domain.backup.RealChatBackupContentUseCase
 import io.paritytech.polkadotapp.feature_chats_impl.domain.interactors.ChatRequestsListInteractor
 import io.paritytech.polkadotapp.feature_chats_impl.domain.interactors.RealAddContactUseCase
 import io.paritytech.polkadotapp.feature_chats_impl.domain.interactors.RealApplyRemoteChatMessageUseCase
@@ -164,6 +167,9 @@ internal interface ChatsFeatureApiModule {
 
     @Binds
     fun bindRemoveContactUseCase(impl: RealRemoveContactUseCase): RemoveContactUseCase
+
+    @Binds
+    fun bindChatBackupContentUseCase(impl: RealChatBackupContentUseCase): ChatBackupContentUseCase
 
     @Binds
     fun bindApplyRemoteChatMessageUseCase(impl: RealApplyRemoteChatMessageUseCase): ApplyRemoteChatMessageUseCase
@@ -220,6 +226,10 @@ internal interface ChatsFeatureApiModule {
     @Binds
     @IntoSet
     fun bindChatRequestRenewalScheduler(impl: ChatRequestRenewalScheduler): AppInitializer
+
+    @Binds
+    @IntoSet
+    fun bindSayLoConnectionStarter(impl: SayLoConnectionStarter): AppInitializer
 
     @Binds
     fun bindChatBroadcastUseCase(impl: RealChatBroadcastUseCase): ChatBroadcastUseCase

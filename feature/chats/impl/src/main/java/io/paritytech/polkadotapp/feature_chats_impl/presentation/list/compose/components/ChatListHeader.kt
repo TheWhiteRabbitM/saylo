@@ -13,7 +13,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.paritytech.polkadotapp.common.R
 import io.paritytech.polkadotapp.design.components.icon.NovaIcons
-import io.paritytech.polkadotapp.design.components.icon.vectors.Add
+import io.paritytech.polkadotapp.design.components.icon.vectors.QrCode
+import io.paritytech.polkadotapp.design.components.icon.vectors.Search
 import io.paritytech.polkadotapp.design.components.progress.NovaCircularProgressIndicator
 import io.paritytech.polkadotapp.design.components.topbar.PolkadotTopBar
 import io.paritytech.polkadotapp.design.components.topbar.TopBarTitleSize
@@ -24,17 +25,22 @@ import kotlinx.collections.immutable.persistentListOf
 @Composable
 fun ChatListHeader(
     modifier: Modifier = Modifier,
-    onAddContactClick: () -> Unit,
+    onScanClick: () -> Unit,
+    onSearchClick: () -> Unit,
     isLoading: Boolean
 ) {
     Box(modifier = modifier) {
         PolkadotTopBar(
             modifier = Modifier.testTag(ChatTestTags.CHATS_TITLE),
-            title = stringResource(R.string.chats_toolbar_title),
+            title = stringResource(R.string.app_brand_name),
             actions = persistentListOf(
                 rememberTopBarAction(
-                    action = onAddContactClick,
-                    icon = NovaIcons.Add,
+                    action = onScanClick,
+                    icon = NovaIcons.QrCode,
+                ),
+                rememberTopBarAction(
+                    action = onSearchClick,
+                    icon = NovaIcons.Search,
                 ),
             ),
             titleSize = TopBarTitleSize.Large,

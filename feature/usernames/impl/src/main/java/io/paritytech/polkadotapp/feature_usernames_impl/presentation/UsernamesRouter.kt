@@ -21,4 +21,6 @@ interface UsernamesRouter : ReturnableRouter, InstallationCheckRouter {
     fun openPrivacyPolicy()
 
     fun openDownloadsPage()
+
+    fun openOfficialApp()
 }

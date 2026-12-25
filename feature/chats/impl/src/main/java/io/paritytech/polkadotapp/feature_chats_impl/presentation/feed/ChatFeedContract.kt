@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed
 
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.models.ChatMenuAction
 import io.paritytech.polkadotapp.common.presentation.loading.LoadingState
 import io.paritytech.polkadotapp.feature_chats_api.domain.middleware.bot.CustomChatFooterRenderer
 import io.paritytech.polkadotapp.feature_chats_api.domain.middleware.bot.CustomChatHeaderRenderer
@@ -16,6 +17,7 @@ import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.models.Cha
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.models.ChatMenuState
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.models.ChatMessagesState
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.models.ChatToolbarAction
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.voice.VoiceRecordingState
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharedFlow
@@ -57,6 +59,24 @@ interface ChatFeedContract {
     fun onMenuClick()
 
     fun onPrivacyWarningClick()
+
+    val canSendViewOnce: Boolean
+    fun onSayLoMenuAction(action: ChatMenuAction)
+    fun onDisappearingTimerSelected(seconds: Int)
+    fun onSecurityVerifiedChange(verified: Boolean)
+
+    fun onScanSecurityCode()
+    fun onMakeChatPrivateAgain()
+    fun onPollSubmit(question: String, options: List<String>)
+    fun onSendLongPress()
+
+    val voiceRecording: StateFlow<VoiceRecordingState?>
+    fun onVoiceStart()
+    fun onVoiceDiscard()
+    fun onVoiceSend()
+
+    fun onSendViewOnce()
+    fun onScheduleSend(delayMillis: Long)
     fun onCopyUsernameClick()
     fun onLeaveChatRequest()
     fun onLeaveChatConfirm()
@@ -68,6 +88,8 @@ interface ChatFeedContract {
 
     fun onDeclineIdentitySigningClick()
     fun onStartCallClick(withVideo: Boolean)
+
+    fun onCallNoticeAccepted(withVideo: Boolean)
     fun onCloseMenu()
 
     fun onClearEdit()

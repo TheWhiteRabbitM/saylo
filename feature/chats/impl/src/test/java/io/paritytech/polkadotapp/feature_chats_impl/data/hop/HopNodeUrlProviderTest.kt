@@ -75,6 +75,16 @@ class HopNodeUrlProviderTest {
         assertFailureOf<IllegalStateException>(result)
     }
 
+    @Test
+    fun `downloads are allowed from HOP servers and from the chain's own nodes only`() = runBlocking<Unit> {
+        withNoHopApiAndChainNodes(NODE_C)
+        withHopUrls(NODE_A)
+
+        assertTrue(provider.isAllowed(NODE_A))
+        assertTrue(provider.isAllowed(NODE_C))
+        assertTrue(!provider.isAllowed(NODE_B))
+    }
+
     private suspend fun repeatedRetryPicks(failed: String): List<String> {
         return List(RANDOM_PICK_REPETITIONS) { provider.pickForRetry(failedNodeUrl = failed) }
     }

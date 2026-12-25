@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.messages
 
+import io.paritytech.polkadotapp.design.theme.SayLoChatColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
@@ -18,13 +19,13 @@ internal val ChatMessageUiModel.Direction.defaultAlignment: Alignment
 internal val ChatMessageUiModel.Direction.defaultTextColor: Color
     @Composable get() = when (this) {
         ChatMessageUiModel.Direction.INCOMING -> PolkadotTheme.colors.fg.primary
-        ChatMessageUiModel.Direction.OUTGOING -> PolkadotTheme.colors.fg.primaryInverted
+        ChatMessageUiModel.Direction.OUTGOING -> SayLoChatColors.onOutgoing
     }
 
 internal val ChatMessageUiModel.Direction.subtitleTextColor: Color
     @Composable get() = when (this) {
         ChatMessageUiModel.Direction.INCOMING -> PolkadotTheme.colors.fg.secondary
-        ChatMessageUiModel.Direction.OUTGOING -> PolkadotTheme.colors.fg.secondaryInverted
+        ChatMessageUiModel.Direction.OUTGOING -> SayLoChatColors.onOutgoingSecondary
     }
 
 val LocalChatFeedTimestampAnchor = compositionLocalOf<Timestamp> {

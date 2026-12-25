@@ -10,7 +10,7 @@
 
     <string name="common_got_it">Got it</string>
 
-    <string name="login_title">Polkadot</string>
+    <string name="login_title">SayLo</string>
     <string name="login_default_action">Get started</string>
     <string name="login_restore_action">Other options</string>
     <string name="login_restoring_account_progress">Restoring your account</string>
@@ -90,7 +90,7 @@
     <string name="pick_username_action_clear">Clear</string>
     <string name="pick_username_action_claim">Get username</string>
 
-    <string name="username_error_verification_unavailable">Google Play services aren\'t available on this device, so it can\'t be verified. Get the version that works without them at %1$s.</string>
+    <string name="username_error_verification_unavailable">Google Play services aren\'t available on this device, so it can\'t be verified.</string>
     <string name="polkadot_downloads_address" translatable="false">polkadot.com/downloads</string>
     <string name="username_error_verification_rejected">We couldn\'t verify this device. Rooted devices and custom ROMs aren\'t supported.</string>
     <string name="username_error_verification_busy">Device verification is temporarily unavailable. Try again in a moment.</string>
@@ -98,7 +98,7 @@
 
     <string name="create_wallet_toolbar_title">Account recovery</string>
     <string name="create_wallet_intro_title">Only you can recover your account</string>
-    <string name="create_wallet_intro_description">Nobody else can get into it, not even Polkadot. If this phone is lost, a passkey gets you back in.</string>
+    <string name="create_wallet_intro_description">Nobody else can get into it, not even SayLo. If this phone is lost, a passkey gets you back in.</string>
     <string name="create_wallet_intro_action">Great, continue</string>
     <string name="create_wallet_waiting_title">Waiting for your phone</string>
     <string name="create_wallet_waiting_description">The passkey prompt is open. It takes a few seconds.</string>
@@ -113,7 +113,7 @@
     <string name="create_wallet_password_manager_locked_description">A Chrome sync passphrase locks your Google passwords. In Chrome, open Settings, tap your account and enter the passphrase. You\'ll come back here afterward.</string>
     <string name="create_wallet_open_chrome_action">I\'ll open Chrome</string>
     <string name="create_wallet_unavailable_title">Passkeys aren\'t supported</string>
-    <string name="create_wallet_unavailable_description">Password Manager on this phone can\'t make the passkeys Polkadot needs. You can keep your account safe with a recovery phrase you write down.</string>
+    <string name="create_wallet_unavailable_description">Password Manager on this phone can\'t make the passkeys SayLo needs. You can keep your account safe with a recovery phrase you write down.</string>
     <string name="create_wallet_try_again_action">I\'d like to try again</string>
     <string name="create_wallet_set_screen_lock_action">I\'ll set a screen lock</string>
     <string name="create_wallet_use_phrase_action">I\'ll use a recovery phrase instead</string>
@@ -136,15 +136,15 @@
     <string name="backup_error_wrong_mnemonic">Those words don\'t match your recovery phrase. Try again.</string>
 
     <string name="claim_username_creating_account">Creating your account</string>
-    <string name="claim_username_already_have_account">Already using Polkadot? %1$s</string>
+    <string name="claim_username_already_have_account">Already using SayLo? %1$s</string>
     <string name="claim_username_recover_here">Recover here</string>
     <string name="claim_username_terms_privacy_consent">By continuing, you agree to our %1$s and %2$s</string>
     <string name="claim_username_terms">Terms</string>
     <string name="claim_username_privacy_policy">Privacy Policy</string>
-    <string name="claim_username_welcome_header">Welcome to Polkadot</string>
+    <string name="claim_username_welcome_header">Welcome to SayLo</string>
     <string name="claim_username_onboarding_description">Choose a username to get started.</string>
     <string name="claim_username_recovered_header">Account restored</string>
-    <string name="claim_username_recovered_description">Claim a username. It\'s how people find, pay, and message you.</string>
+    <string name="claim_username_recovered_description">Claim a username. It\'s how people find and message you.</string>
 
     <string name="registration_queue_title">You\'re almost there</string>
     <string name="registration_queue_description">The line helps us keep out bots and fake sign-ups, so access stays safe and fair for everyone.</string>
@@ -156,8 +156,8 @@
     <string name="registration_queue_why_point_fair">Make access fair for real people</string>
     <string name="registration_queue_why_point_abuse">Prevent abuse and overload</string>
 
-    <string name="claim_unavailable_title">Device verification isn\'t available</string>
-    <string name="claim_unavailable_description">Getting a free username requires device verification, and this device doesn\'t support it.</string>
+    <string name="claim_unavailable_title">SayLo can\'t create new accounts</string>
+    <string name="claim_unavailable_description">Free usernames are registered by the official Polkadot app\'s server, which only accepts the official app. Create your account in the Polkadot app, then sign in here with its recovery phrase: chats work directly on the chain.</string>
 
     <string name="integrity_failed_title">App safety check failed</string>
     <string name="integrity_failed_description">We couldn\'t confirm that this app is safe to use on this device</string>
@@ -171,7 +171,7 @@
     <string name="bottom_nav_menu_explore">Browse</string>
     <string name="bottom_nav_menu_settings">Settings</string>
     <string name="bottom_nav_scanner_tooltip_title">Scan a QR code</string>
-    <string name="bottom_nav_scanner_tooltip_message">Scan to pay or add a contact.</string>
+    <string name="bottom_nav_scanner_tooltip_message">Scan to add a contact.</string>
     <string name="tab_bar_no_open_products">No open apps</string>
     <string name="tab_bar_close_tab">Close tab</string>
 
@@ -204,14 +204,14 @@
     <string name="recover_mnemonic_invalid_mnemonic_action">Got it</string>
 
     <string name="add_withdrawal_scan_invalid_code_error_title">Invalid QR code</string>
-    <string name="add_withdrawal_scan_invalid_code_error_message">Make sure you\'re scanning a Polkadot account address</string>
+    <string name="add_withdrawal_scan_invalid_code_error_message">Make sure you\'re scanning a valid account address</string>
     <string name="add_withdrawal_scan_invalid_code_error_action">Got it</string>
 
     <string name="coinage_recycling_worker_notification_title">Coin recycling</string>
     <string name="coinage_recycling_worker_notification_message">Recycling aged coins to keep your wallet healthy</string>
 
-    <string name="coinage_recovery_worker_notification_title">Confirming payments</string>
-    <string name="coinage_recovery_worker_notification_message">Waiting for your recent payments to settle</string>
+    <string name="coinage_recovery_worker_notification_title">Preparing private messages</string>
+    <string name="coinage_recovery_worker_notification_message">Waiting for the network to confirm</string>
 
     <string name="revoke_payments_toolbar_title">Revoke Payments</string>
     <string name="revoke_payments_title">Revoke pending payments?</string>
@@ -295,7 +295,7 @@
     <string name="spa_browser_menu_refresh">Refresh</string>
     <string name="spa_browser_menu_share">Share</string>
     <string name="spa_browser_page_no_app_surface">This app isn\'t available on this device.</string>
-    <string name="product_resolution_error_malformed_manifest">This app is set up in a way Polkadot can\'t read. Contact the app\'s developer.</string>
+    <string name="product_resolution_error_malformed_manifest">This app is set up in a way SayLo can\'t read. Contact the app\'s developer.</string>
     <string name="product_resolution_error_unknown">Couldn\'t load this app.</string>
     <string name="debug_menu_enable_retro_mode">Enable retro mode</string>
     <string name="debug_menu_disable_retro_mode">Disable retro mode</string>
@@ -313,7 +313,7 @@
     <string name="debug_spa_browser_open">Open</string>
 
     <string name="settings_mnemonic_reveal_title">Recovery phrase</string>
-    <string name="settings_mnemonic_reveal_description">Never share your recovery phrase. Anyone who has it gets full access to your account, cash, and collectibles.</string>
+    <string name="settings_mnemonic_reveal_description">Never share your recovery phrase. Anyone who has it gets full access to your account.</string>
     <string name="settings_mnemonic_reveal_copy_action">Copy To Clipboard</string>
 
     <plurals name="common_weeks_format">
@@ -346,7 +346,7 @@
     <string name="identity_card_top_bar_title">ID card</string>
     <string name="pocket_id_share_subtitle">Show this QR code to anyone who wants to add you as a contact or send you %1$s</string>
     <string name="pocket_id_share_scan_title">Scan with a camera</string>
-    <string name="pocket_id_share_message">Hey! I’m using the Polkadot app to chat. It’s private and easy to use. Download it at %1$s and add me. My username is %2$s.</string>
+    <string name="pocket_id_share_message">Hey! I’m using SayLo to chat. It’s private and easy to use. Add me, my username is %2$s.</string>
 
     <string name="send_payment_toolbar_title">Send payment</string>
     <string name="send_payment_search_placeholder">Enter a username</string>
@@ -382,7 +382,9 @@
     </plurals>
 
     <string name="sso_pair_request_failed_title">Couldn\'t load this request</string>
-    <string name="sso_pair_request_title">Polkadot sign in</string>
+    <string name="sso_pair_request_title">Sign-in request</string>
+    <string name="theme_name_saylo_night">SayLo Night</string>
+    <string name="theme_name_saylo_day">SayLo Day</string>
     <string name="sso_pair_request_subtitle">Sign in to %1$s\nusing %2$s</string>
     <string name="sso_pair_request_sign_in">Sign In</string>
     <string name="pair_request_confirm_title">Link a new device?</string>
@@ -449,8 +451,8 @@
     <string name="device_transfer_waiting_old_phone">Waiting for your old phone…</string>
     <string name="device_transfer_waiting_secure_connection">Setting up a secure connection…</string>
     <string name="device_transfer_receiver_title_start">Move your data to this phone</string>
-    <string name="device_transfer_receiver_body_start">Your account is active on another phone. Transfer chats, contacts and files to keep using Polkadot App here.</string>
-    <string name="device_transfer_receiver_title_waiting">Open Polkadot App on your old phone</string>
+    <string name="device_transfer_receiver_body_start">Your account is active on another phone. Transfer chats, contacts and files to keep using SayLo here.</string>
+    <string name="device_transfer_receiver_title_waiting">Open SayLo on your old phone</string>
     <string name="device_transfer_receiver_body_waiting">Keep the app open on both phones. Your old phone will ask you to confirm the transfer.</string>
     <string name="device_transfer_receiver_title_connecting">Connecting to your old phone</string>
     <string name="device_transfer_receiver_title_transferring">Transferring your data</string>
@@ -732,7 +734,9 @@
 
     <string name="app_not_found_error">Couldn\'t find an app to open this</string>
 
-    <string name="chats_toolbar_title" translatable="false">Chats</string>
+    <string name="chats_toolbar_title">Chats</string>
+    <string name="app_brand_name" translatable="false">SayLo</string>
+    <string name="chats_new_chat">New chat</string>
     <string name="chats_empty_state_title">Add your first contact</string>
     <string name="chats_empty_state_message">Find them by QR code or username.\nThe scan button below does both.</string>
 
@@ -867,7 +871,7 @@
     <string name="chat_notification_reaction_added">reacted with %1$s</string>
 
     <string name="chat_notification_contact_added">added you</string>
-    <string name="chat_notification_payment">is sending you %1$s. Open the app to receive it.</string>
+    <string name="chat_notification_payment">sent you a payment of %1$s. SayLo doesn\'t handle payments.</string>
     <string name="chat_notification_request_approved">accepted your chat request</string>
 
     <string name="pocket_toolbar_title">Pocket</string>
@@ -913,7 +917,7 @@
     <string name="fund_funding_completed">Complete</string>
     <string name="fund_funding_incomplete">Incomplete</string>
     <string name="fund_funding_warning">Keep the app open until this finishes, or you may lose funds.</string>
-    <string name="fund_funding_success">Funding is complete. Check your balance and start spending in the Polkadot app.</string>
+    <string name="fund_funding_success">Funding is complete. Check your balance and start spending in the SayLo app.</string>
     <string name="fund_funding_failure">Something went wrong and the funding didn\'t finish.</string>
     <string name="fund_exit_confirm_title">Are you done funding?</string>
     <string name="fund_exit_confirm_description">If any funds are still pending, closing this screen could mean losing them</string>
@@ -1005,12 +1009,12 @@
     <string name="blocked_users_unblock">Unblock</string>
     <string name="chat_leave_chat_question">Leave chat?</string>
     <string name="chat_privacy_disclaimer_title">This chat isn\'t fully private</string>
-    <string name="chat_privacy_disclaimer_body">You allowed this chat to use your username while no private slot was free. It\'s still end-to-end encrypted, but some activity, like when you send messages, may be linked to your username.</string>
+    <string name="chat_privacy_disclaimer_body">You allowed this chat to use your username while no private slot was free. It\'s still end-to-end encrypted, but some activity, like when you send messages, may be linked to your username. Tap \"Make private again\" to go back to a private slot: if none is free, the chat will ask before using your username again.</string>
     <string name="chat_identity_signing_consent_title">This chat can\'t be fully private right now</string>
-    <string name="chat_identity_signing_consent_body">All private slots are taken. You can send with your username instead: the chat stays end-to-end encrypted, but some activity, like when you send messages, may be linked to your username. If you don\'t, waiting messages won\'t be sent.</string>
+    <string name="chat_identity_signing_consent_body">Today\'s private slots are all used: they free up every day at midnight UTC. You can send now with your username: the chat stays end-to-end encrypted, but some activity, like when you send messages, may be linked to your username. If you don\'t, waiting messages won\'t be sent.</string>
     <string name="chat_identity_signing_consent_allow">Use username</string>
     <string name="chat_identity_signing_consent_decline">Don\'t send</string>
-    <string name="chat_leave_chat_confirmation">Are you sure you want to leave\nthe chat with %1$s?\nPayments you sent that haven\'t been claimed can\'t be reclaimed after you leave.</string>
+    <string name="chat_leave_chat_confirmation">Are you sure you want to leave\nthe chat with %1$s?</string>
     <string name="chat_leave_chat_confirm_button">Leave</string>
     <string name="chat_block_user_question">Block %1$s?</string>
     <string name="chat_block_user_confirmation">They won\'t be able to send you a message request or call you.</string>
@@ -1139,4 +1143,186 @@
     <string name="common_relative_time_just_now">Now</string>
 
     <!-- Keys removed on master but retained intentionally -->
+    <string name="bottom_nav_menu_calls">Calls</string>
+    <string name="calls_call_back">Call back</string>
+    <string name="calls_kind_audio">Voice</string>
+    <string name="calls_kind_video">Video</string>
+    <string name="calls_status_missed">Missed</string>
+    <string name="calls_status_ongoing">In progress</string>
+    <string name="calls_status_not_answered">No answer</string>
+    <string name="calls_status_declined">Declined</string>
+    <string name="calls_empty_title">No calls yet</string>
+    <string name="calls_empty_subtitle">Start a voice or video call from any chat. Calls are end-to-end encrypted.</string>
+    <string name="bottom_nav_menu_groups">Groups</string>
+    <string name="groups_new_group">New group</string>
+    <string name="groups_leave_title">Leave %1$s?</string>
+    <string name="groups_leave_message">You will stop receiving messages from this group and the chat will be removed from this device.</string>
+    <string name="groups_leave_confirm">Leave group</string>
+    <string name="groups_empty_title">No groups yet</string>
+    <string name="groups_empty_subtitle">Create a group with your SayLo contacts. Messages are end-to-end encrypted and sent to each member.</string>
+    <string name="groups_name_placeholder">Group name</string>
+    <string name="groups_members_section">Members · %1$d selected</string>
+    <string name="groups_no_contacts">You have no contacts yet. Start a chat with someone first, then add them to a group.</string>
+    <string name="groups_create_failed">The group could not be created. Try again.</string>
+    <string name="groups_saylo_only_hint">Groups work between SayLo users who are already in each other\'s contacts.</string>
+    <string name="groups_create">Create group</string>
+    <string name="new_chat_search_placeholder">Search name or username</string>
+    <string name="new_chat_scan_qr">Scan QR code</string>
+    <string name="new_chat_section_chats">Your chats</string>
+    <string name="new_chat_section_people">People on SayLo</string>
+    <string name="new_chat_no_results">No one found with this name.</string>
+    <string name="new_chat_search_error">Search is unavailable right now. Check your connection and try again.</string>
+    <plurals name="groups_member_count">
+        <item quantity="one">%1$d member</item>
+        <item quantity="other">%1$d members</item>
+    </plurals>
+    <string name="settings_section_profile">Profile</string>
+    <string name="settings_visible_name">Visible name</string>
+    <string name="settings_visible_name_not_set">Not set</string>
+    <string name="settings_visible_name_placeholder">e.g. Mike</string>
+    <string name="settings_visible_name_description">A short name your SayLo contacts see instead of your username. They receive it with your next message. Your username stays the same.</string>
+    <string name="privacy_section">Privacy</string>
+    <string name="privacy_on">On</string>
+    <string name="privacy_off">Off</string>
+    <string name="privacy_pin_set">Set</string>
+    <string name="privacy_screen_shield">Screen shield</string>
+    <string name="privacy_incognito_keyboard">Incognito keyboard</string>
+    <string name="privacy_app_lock">App lock</string>
+    <string name="privacy_lock_after">Lock after</string>
+    <string name="privacy_lock_immediately">Immediately</string>
+    <string name="privacy_lock_1_min">1 minute</string>
+    <string name="privacy_lock_5_min">5 minutes</string>
+    <string name="privacy_lock_30_min">30 minutes</string>
+    <string name="privacy_unlock_biometric">Unlock with fingerprint</string>
+    <string name="privacy_hidden_pin">Hidden chats PIN</string>
+    <string name="privacy_panic_pin">Panic PIN</string>
+    <string name="privacy_lock_now">Lock now</string>
+    <string name="privacy_lock_title">Enter your PIN</string>
+    <string name="privacy_pin_delete">Delete</string>
+    <string name="privacy_pin_confirm">Enter the same PIN again</string>
+    <string name="privacy_pin_mismatch">The PINs didn\'t match. Start again.</string>
+    <string name="privacy_pin_in_use">This PIN is already used for something else. Choose another one.</string>
+    <string name="privacy_main_pin_description">Choose a 6-digit PIN. You\'ll need it to open SayLo.</string>
+    <string name="privacy_hidden_pin_description">A second PIN. Opening SayLo with it also shows the chats you\'ve hidden.</string>
+    <string name="privacy_panic_pin_description">If someone forces you to open SayLo, use this PIN: the app opens looking empty and shows none of your chats.</string>
+    <string name="privacy_notification_masked">New message</string>
+    <string name="privacy_instant_notifications">Instant notifications</string>
+    <string name="instant_notifications_active_title">SayLo is connected</string>
+    <string name="instant_notifications_active_message">New messages arrive right away</string>
+    <string name="privacy_instant_notifications_description">Instant notifications keep SayLo connected while it\'s closed. They use more battery and show a permanent notification.</string>
+    <string name="view_once_label">View once</string>
+    <string name="view_once_notification">👁 View-once message</string>
+    <string name="disappearing_title">Disappearing messages</string>
+    <string name="disappearing_description">New messages in this chat are deleted after the chosen time. On your contact\'s phone too, if they use SayLo.</string>
+    <string name="disappearing_1_hour">1 hour</string>
+    <string name="disappearing_1_day">24 hours</string>
+    <string name="disappearing_1_week">7 days</string>
+    <string name="chat_hide">Hide chat</string>
+    <string name="chat_unhide">Show chat again</string>
+    <string name="security_check_title">Security check</string>
+    <string name="security_check_description">Compare this code with your contact, in person or on a call. If it matches on both phones, nobody is in the middle.</string>
+    <string name="security_check_verified">Verified ✓ (tap to undo)</string>
+    <string name="security_check_mark_verified">Mark as verified</string>
+    <string name="groups_poll_new">New poll</string>
+    <string name="groups_poll_question">Question</string>
+    <string name="groups_poll_option">Option %1$d</string>
+    <string name="groups_poll_send">Send poll</string>
+    <string name="groups_poll_vote_hint">To vote, reply to this message with the option number.</string>
+    <string name="send_options_title">Send options</string>
+    <string name="send_view_once">Send as view once (SayLo contacts)</string>
+    <string name="send_schedule_1h">Send in 1 hour</string>
+    <string name="send_schedule_3h">Send in 3 hours</string>
+    <string name="send_schedule_tomorrow">Send tomorrow at 9:00</string>
+    <string name="chat_privacy_make_private_again">Make private again</string>
+    <string name="no_push_info_title">Your contact won\'t get a notification</string>
+    <string name="no_push_info_description">SayLo can\'t send push notifications, so your contact sees new messages the next time they open their app. Messages are still delivered and end-to-end encrypted.</string>
+    <string name="sending_stuck_title">Messages can\'t be sent right now</string>
+    <string name="sending_stuck_description">SayLo couldn\'t get permission to write on the People Chain for this chat. It keeps trying in the background, but your messages will wait until it succeeds. Check your connection and keep the app open for a moment.</string>
+    <string name="bottom_nav_menu_network">Network</string>
+    <string name="add_contact_title">Add contact</string>
+    <string name="add_contact_scan_title">Scan a contact\'s QR code</string>
+    <string name="add_contact_scan_hint">Ask your contact to show you their QR code and frame it inside the square.</string>
+    <string name="add_contact_search_by_username">Search by username</string>
+    <string name="claim_unavailable_use_existing">Sign in with an existing account</string>
+    <string name="schedule_send_confirmed">Message scheduled: it will be sent at the chosen time while SayLo is running</string>
+    <string name="schedule_send_title">Schedule message</string>
+    <string name="saylo_group_invite_line">👥 %1$s — group invite from SayLo</string>
+    <string name="debug_menu_bulletin_test">Test: store on Bulletin</string>
+    <string name="drop_section">Secret drop</string>
+    <string name="drop_leave_title">Leave a secret message</string>
+    <string name="drop_pick_up_title">Pick up a message</string>
+    <string name="drop_leave_description">SayLo gives you 6 words. Tell them to the person who should read the message: the message carries no sender or recipient name. It stays available for 24 hours, and anyone who has the words can read it.</string>
+    <string name="drop_leave_placeholder">Write your message</string>
+    <string name="drop_leave_action">Leave message</string>
+    <string name="drop_left_description">Message left. Pass on these 6 words, in this order, preferably by voice. You will not see them again after you tap Done.</string>
+    <string name="drop_pick_up_description">Enter the 6 words you were given, in English and in the same order. Never enter an account recovery phrase here.</string>
+    <string name="drop_pick_up_placeholder">The 6 words</string>
+    <string name="drop_pick_up_action">Pick up</string>
+    <string name="drop_picked_up_description">This message is not saved on your phone. It disappears when you close this page.</string>
+    <string name="drop_pick_up_onboarding">Got 6 words? Pick up a message without an account</string>
+    <string name="drop_error_six_words">The phrase must have exactly 6 words.</string>
+    <string name="drop_error_not_found">Nothing here. Check the words and their order, or the message may have expired.</string>
+    <string name="drop_error_network">The network did not answer. Try again.</string>
+    <string name="drop_error_no_slots">You have used all of today’s sending slots. Try again tomorrow.</string>
+    <string name="drop_error_leave_failed">The message was not left. You need a registered account and a connection.</string>
+    <string name="share_app_title">Pass SayLo to a friend</string>
+    <string name="share_app_preparing">Preparing…</string>
+    <string name="share_app_failed">The app could not be shared from this phone.</string>
+    <string name="chat_backup_section">Backup</string>
+    <string name="chat_backup_save">Save chats</string>
+    <string name="chat_backup_restore">Restore chats</string>
+    <string name="chat_backup_save_text">Messages, contacts and groups go into one file protected by a password of at least %1$d characters. Photos and files are not included. If you forget the password, nobody can open the file.</string>
+    <string name="chat_backup_hidden_note">Hidden chats are left out. To include them, open SayLo with the hidden-chats PIN.</string>
+    <string name="chat_backup_password">Password</string>
+    <string name="chat_backup_password_repeat">Repeat the password</string>
+    <string name="chat_backup_password_mismatch">The two passwords are different.</string>
+    <string name="chat_backup_restore_text">Enter the password you chose when you saved this file. You need an internet connection.</string>
+    <string name="chat_backup_saving">Saving chats…</string>
+    <string name="chat_backup_restoring">Restoring chats…</string>
+    <string name="chat_backup_keep_open">Keep SayLo open until it finishes.</string>
+    <string name="chat_backup_saved_title">Chats saved</string>
+    <string name="chat_backup_saved_text">Contacts: %1$d. Messages: %2$d. Keep the file somewhere other than this phone.</string>
+    <string name="chat_backup_restored_title">Chats restored</string>
+    <string name="chat_backup_restored_text">Contacts from the file now on this phone: %1$d. Messages in the file: %2$d. Anything already on this phone was left as it was.</string>
+    <string name="chat_backup_reconnect">This phone already had chats, so it kept its own key. To write to contacts that came from the file you may have to add them again.</string>
+    <string name="chat_backup_nothing">There are no chats to save.</string>
+    <string name="chat_backup_save_failed">Chats not saved</string>
+    <string name="chat_backup_restore_failed">Chats not restored</string>
+    <string name="chat_backup_error_not_backup">This file is not a SayLo backup.</string>
+    <string name="chat_backup_error_newer">This backup was made with a newer SayLo. Update the app and try again.</string>
+    <string name="chat_backup_error_password">The password is wrong, or the file is damaged.</string>
+    <string name="chat_backup_error_damaged">The file is damaged or incomplete. Nothing on this phone was changed.</string>
+    <string name="chat_backup_error_account">This backup belongs to another account.</string>
+    <string name="chat_backup_error_network">The contacts could not be checked online. Check the connection and try again with the same file.</string>
+    <string name="chat_backup_error_read">The file could not be restored. You can try again with the same file.</string>
+    <string name="chat_backup_error_write">The file could not be written. Check the free space or choose another folder.</string>
+    <string name="guide_title">Get your name once, then chat here</string>
+    <string name="guide_description">New names are registered by the official Polkadot app. You only need it once.</string>
+    <string name="guide_step_register">Install the Polkadot app and choose your name.</string>
+    <string name="guide_step_phrase">In its settings, open Backup and view your recovery phrase. Write it on paper.</string>
+    <string name="guide_step_return">Come back to SayLo and type the phrase in.</string>
+    <string name="guide_step_activate">If SayLo says your account is active on another phone, tap “%1$s”, then “%2$s”.</string>
+    <string name="guide_trust_note">SayLo is an independent app, not made by the makers of the Polkadot app. Your phrase stays on this phone. Never send it to anyone, not even to us. Once SayLo works and the phrase is safe on paper, you can remove the Polkadot app.</string>
+    <string name="guide_get_official_app">Get the Polkadot app</string>
+    <string name="guide_have_phrase">I have my recovery phrase</string>
+    <string name="guide_no_name_title">This account has no name yet</string>
+    <string name="guide_no_name_description">Finish choosing your name in the Polkadot app with this same account, then check again. Did you type a different phrase? Reinstall SayLo and start over.</string>
+    <string name="guide_check_again">Check again</string>
+    <string name="chat_payment_notice_title">Payment</string>
+    <string name="chat_payment_notice_incoming">SayLo is chat only and doesn\'t collect payments. If it hasn\'t been collected in another app, ask the sender to take it back.</string>
+    <string name="chat_payment_notice_outgoing">Sent from another app. Open it there to follow it or take it back.</string>
+    <string name="polkadot_app_store_address" translatable="false">https://play.google.com/store/apps/details?id=io.pcf.polkadotapp</string>
+    <string name="instant_notifications_limited_message">Android may pause them. Tap and allow SayLo to run without battery limits</string>
+    <string name="call_notice_title">Calls show your internet address</string>
+    <string name="call_notice_description">Calls go straight from phone to phone, so this contact’s phone will see your internet address, which can hint at where you are. The same happens when you answer. A VPN hides it. We’ll only ask once for this contact.</string>
+    <string name="call_notice_accept">Call</string>
+    <string name="security_check_scan">Scan their code</string>
+    <string name="security_check_scan_match">The codes match. This contact is verified.</string>
+    <string name="security_check_scan_mismatch">The code matches none of your contacts. Make sure both of you opened the security check of this chat, then try again. If it still fails, don’t share anything private here.</string>
+    <string name="voice_message">Voice message</string>
+    <string name="voice_record">Record a voice message</string>
+    <string name="voice_discard">Discard the recording</string>
+    <string name="voice_play">Play</string>
+    <string name="voice_pause">Pause</string>
+    <string name="chat_attachment_emoji_voice">🎤</string>
 </resources>

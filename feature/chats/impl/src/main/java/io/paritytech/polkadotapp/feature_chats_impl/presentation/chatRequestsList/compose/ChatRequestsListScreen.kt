@@ -2,6 +2,7 @@
 
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.chatRequestsList.compose
 
+import io.paritytech.polkadotapp.common.presentation.privacy.SayLoProtectedWindow
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -57,6 +58,7 @@ fun ChatRequestsListScreen(contract: ChatRequestsListContract) {
         isVisible = declineConfirmation.isVisible,
         onDismissRequest = contract::onCancelDeclineClick
     ) {
+        SayLoProtectedWindow(onLocked = contract::onCancelDeclineClick)
         DeclineConfirmationContent(
             onCancel = contract::onCancelDeclineClick,
             onConfirm = contract::onConfirmDeclineClick,

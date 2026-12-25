@@ -27,7 +27,7 @@ internal fun ChatUserInputState.toChatInputUiState(
             ChatInputUiState.SendMessage(
                 messageState = messageInputState,
                 isChatRequest = false,
-                showPayButton = paymentState is ChatUserInputState.SendMessage.Payment.Available,
+                showPayButton = false, // SayLo: payments are not offered in chat
                 showAttachButton = attachmentsSupported
             )
         }

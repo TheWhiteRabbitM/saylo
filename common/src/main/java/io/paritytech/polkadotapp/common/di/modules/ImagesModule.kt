@@ -2,6 +2,7 @@ package io.paritytech.polkadotapp.common.di.modules
 
 import android.content.Context
 import coil.ImageLoader
+import coil.decode.ImageDecoderDecoder
 import coil.decode.SvgDecoder
 import coil.decode.VideoFrameDecoder
 import dagger.Module
@@ -44,6 +45,8 @@ class ImagesModule {
 
                 componentRegistrars.forEach { it.register(this) }
 
+                // Plays GIFs and animated WebP; it steps aside for still images.
+                add(ImageDecoderDecoder.Factory())
                 add(SvgDecoder.Factory())
                 add(VideoFrameDecoder.Factory())
             }

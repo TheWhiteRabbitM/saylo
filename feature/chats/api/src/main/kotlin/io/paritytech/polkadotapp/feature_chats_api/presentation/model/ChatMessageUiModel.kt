@@ -122,6 +122,17 @@ sealed interface ChatMessageUiModel {
         fun isOpenable(): Boolean = uri != null && uri.scheme != ContentResolver.SCHEME_ANDROID_RESOURCE
     }
 
+    data class Voice(
+        override val id: ChatMessageId,
+        override val timestamp: Timestamp,
+        override val direction: Direction,
+        override val status: Status,
+        override val origin: ChatMessageOrigin,
+        val uri: Uri?,
+        val replyPreview: ReplyPreview?,
+        val reactions: ImmutableList<Reaction>,
+    ) : ChatMessageUiModel
+
     data class File(
         override val id: ChatMessageId,
         override val timestamp: Timestamp,
@@ -221,6 +232,7 @@ data class ReplyPreview(
         data class Image(val thumbnailUri: Uri?, val caption: String?) : Content
         data class Video(val thumbnailUri: Uri?, val caption: String?) : Content
         data class File(val fileName: String, val caption: String?) : Content
+        data object Voice : Content
         data class Payment(val amount: TokenAmountModel, val direction: ChatMessageUiModel.Direction) : Content
     }
 }

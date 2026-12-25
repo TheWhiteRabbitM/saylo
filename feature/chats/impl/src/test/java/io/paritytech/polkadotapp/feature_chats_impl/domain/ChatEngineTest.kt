@@ -1,5 +1,10 @@
 package io.paritytech.polkadotapp.feature_chats_impl.domain
 
+import io.paritytech.polkadotapp.feature_chats_impl.domain.security.SayLoSecurityCheck
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.flow
 import io.mockk.every
 import io.mockk.mockk
 import io.paritytech.polkadotapp.common.domain.model.intoAccountId
@@ -24,8 +29,12 @@ class ChatEngineTest {
     private val contactsRepository: ContactsRepository = mockk()
     private val chatDisplayGenerator: ChatDisplayGenerator = mockk()
 
+    private val securityCheck: SayLoSecurityCheck = mockk()
+
     private val chatEngine = ChatEngine(
         chatMessageRepository = mockk(),
+        messageLifecycle = mockk(relaxed = true),
+        securityCheck = securityCheck,
         chatMessageProcessingRepository = mockk(),
         chatExtensionRegistry = mockk(),
         accountRepository = mockk(),
@@ -54,10 +63,18 @@ class ChatEngineTest {
 
     @Test
     fun `contact removed while the chat is observed emits a failure instead of throwing`() = runTest {
-        every { contactsRepository.subscribeContact(contactAccountId) } returns flowOf(contact, null)
+        every { contactsRepository.subscribeContact(contactAccountId) } returns flow {
+            emit(contact)
+            // Lets the combined display be computed before the contact goes away.
+            delay(1)
+            emit(null)
+        }
+        every { securityCheck.observeVerified() } returns MutableStateFlow(emptyMap())
+        every { securityCheck.isVerified(contact) } returns false
+        every { chatDisplayGenerator.observeNicknames() } returns MutableStateFlow(emptyMap())
         every { chatDisplayGenerator.generateAccountChatDisplay(contactAccountId, "alice", null) } returns contactDisplay
 
-        val emissions = chatEngine.observeChatDisplay(ChatId.fromContact(contactAccountId)).toList()
+        val emissions = chatEngine.observeChatDisplay(ChatId.fromContact(contactAccountId)).take(2).toList()
 
         assertEquals(2, emissions.size)
         assertSame(contactDisplay, emissions[0].getOrNull())

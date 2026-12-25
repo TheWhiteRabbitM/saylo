@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_usernames_impl.presentation.integrityFailed.compose
 
+import io.paritytech.polkadotapp.feature_usernames_impl.presentation.common.PickUpDropLink
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
@@ -59,6 +60,10 @@ private fun IntegrityFailedScreenInternal() {
             )
 
             FillerSpacer()
+
+            PickUpDropLink()
+
+            VerticalSpacer { large }
         }
     }
 }

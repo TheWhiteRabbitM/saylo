@@ -2,6 +2,8 @@
 
 package io.paritytech.polkadotapp.feature_statement_store_api.domain.slotAllocator
 
+import kotlin.random.asKotlinRandom
+import java.security.SecureRandom
 import io.paritytech.polkadotapp.common.domain.model.AccountId
 import io.paritytech.polkadotapp.feature_people_api.domain.PeopleCollection
 import kotlin.time.ExperimentalTime
@@ -45,11 +47,17 @@ fun StatementStoreSlots.hasSlotFor(accountId: AccountId): Boolean {
     }
 }
 
-/** Free seqs pooled across all collections, each tagged with its owning collection. */
+private val slotRandom = SecureRandom().asKotlinRandom()
+
+/**
+ * Free seqs pooled across all collections, each tagged with its owning collection. The order within a collection is
+ * random: always taking the lowest seq would reveal how many slots a person used that day and tie their requests together.
+ */
 fun StatementStoreSlots.freeSlots(): List<CollectionSlot<StatementStoreSlot.Free>> {
     return perCollection.flatMap { forCollection ->
         forCollection.slots
             .filterIsInstance<StatementStoreSlot.Free>()
+            .shuffled(slotRandom)
             .map { CollectionSlot(forCollection.collection, it) }
     }
 }

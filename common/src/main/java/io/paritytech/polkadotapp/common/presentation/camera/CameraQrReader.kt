@@ -37,10 +37,9 @@ class RealCameraQrReader @Inject constructor(
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
             .setResolutionSelector(resolutionSelector)
             .build()
-        val camera = processCameraProvider.bindToLifecycle(
+        processCameraProvider.bindToLifecycle(
             lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, imageAnalysis, preview
         )
-        qrCodeAnalyzer.attachCamera(camera)
 
         val analysisExecutor = Executors.newSingleThreadExecutor()
         imageAnalysis.setAnalyzer(analysisExecutor, qrCodeAnalyzer)
@@ -50,7 +49,6 @@ class RealCameraQrReader @Inject constructor(
         } finally {
             imageAnalysis.clearAnalyzer()
             processCameraProvider.unbind(imageAnalysis, preview)
-            analysisExecutor.execute(qrCodeAnalyzer::close)
             analysisExecutor.shutdown()
         }
     }

@@ -39,6 +39,7 @@ dependencies {
     implementation(project(":feature:coinage:api"))
     implementation(project(":feature:sso:api"))
     implementation(project(":feature:transaction-storage:api"))
+    implementation(project(":feature:transactions:api"))
     implementation(project(":feature:scan:api"))
     implementation(project(":feature:device-sync:api"))
 

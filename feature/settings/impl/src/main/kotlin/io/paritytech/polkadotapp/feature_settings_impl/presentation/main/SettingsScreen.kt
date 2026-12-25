@@ -1,5 +1,11 @@
 package io.paritytech.polkadotapp.feature_settings_impl.presentation.main
 
+import io.paritytech.polkadotapp.feature_settings_impl.presentation.backup.ChatBackupSection
+import io.paritytech.polkadotapp.feature_settings_impl.presentation.share.SayLoShareSection
+import io.paritytech.polkadotapp.feature_settings_impl.presentation.privacy.PrivacySettingsSection
+import io.paritytech.polkadotapp.feature_settings_impl.presentation.profile.VisibleNameViewModel
+import io.paritytech.polkadotapp.feature_settings_impl.presentation.profile.VisibleNameDialog
+import io.paritytech.polkadotapp.design.components.icon.vectors.Edit
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -46,6 +52,7 @@ import io.paritytech.polkadotapp.feature_settings_impl.presentation.common.Payme
 import io.paritytech.polkadotapp.feature_settings_impl.presentation.common.SettingsMenuItem
 import io.paritytech.polkadotapp.feature_settings_impl.presentation.main.components.AppDeviceInfoSection
 import io.paritytech.polkadotapp.feature_settings_impl.presentation.main.components.privacyMode.CoinQualityInfoBottomSheet
+import io.paritytech.polkadotapp.feature_settings_impl.presentation.theme.displayName
 import io.paritytech.polkadotapp.feature_settings_impl.presentation.main.components.privacyMode.PaymentPrivacyModeSelector
 import io.paritytech.polkadotapp.common.R as RCommon
 
@@ -54,9 +61,14 @@ fun SettingsScreen() {
     val viewModel = hiltViewModel<SettingsViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
     var isCoinQualityInfoVisible by remember { mutableStateOf(false) }
+    val visibleNameViewModel = hiltViewModel<VisibleNameViewModel>()
+    val visibleName by visibleNameViewModel.nickname.collectAsStateWithLifecycle()
+    var isVisibleNameDialogOpen by remember { mutableStateOf(false) }
 
     SettingsScreenInternal(
         state = state,
+        visibleName = visibleName,
+        onVisibleNameClick = { isVisibleNameDialogOpen = true },
         onNotificationsClick = viewModel::onNotificationsClick,
         onLanguageClick = viewModel::onLanguageClick,
         onThemeClick = viewModel::onThemeClick,
@@ -74,11 +86,21 @@ fun SettingsScreen() {
         isVisible = isCoinQualityInfoVisible,
         onDismissRequest = { isCoinQualityInfoVisible = false }
     )
+
+    if (isVisibleNameDialogOpen) {
+        VisibleNameDialog(
+            current = visibleName,
+            onSave = visibleNameViewModel::onSave,
+            onDismiss = { isVisibleNameDialogOpen = false },
+        )
+    }
 }
 
 @Composable
 private fun SettingsScreenInternal(
     state: SettingsUiState,
+    visibleName: String?,
+    onVisibleNameClick: () -> Unit,
     onNotificationsClick: () -> Unit,
     onLanguageClick: () -> Unit,
     onThemeClick: () -> Unit,
@@ -112,12 +134,37 @@ private fun SettingsScreenInternal(
                     .padding(horizontal = PolkadotTheme.spacings.large)
             ) {
                 PolkadotMenuList(
+                    headerText = stringResource(RCommon.string.settings_section_profile)
+                ) {
+                    SettingsMenuItem(
+                        icon = NovaIcons.Edit,
+                        title = stringResource(RCommon.string.settings_visible_name),
+                        label = visibleName ?: stringResource(RCommon.string.settings_visible_name_not_set),
+                        onClick = onVisibleNameClick
+                    )
+                }
+
+                VerticalSpacer { large }
+
+                PrivacySettingsSection()
+
+                VerticalSpacer { large }
+
+                ChatBackupSection()
+
+                VerticalSpacer { large }
+
+                SayLoShareSection()
+
+                VerticalSpacer { large }
+
+                PolkadotMenuList(
                     headerText = stringResource(RCommon.string.settings_section_general)
                 ) {
                     SettingsMenuItem(
                         icon = NovaIcons.PaletteOutlined,
                         title = stringResource(RCommon.string.settings_theme),
-                        label = state.selectedTheme.id,
+                        label = state.selectedTheme.displayName(),
                         onClick = onThemeClick
                     )
                     SettingsMenuItem(
@@ -231,6 +278,8 @@ private fun SettingsScreenPreview() = CompositionLocalProvider(
                 backupRow = BackupRowUiState.BACKED_UP_WITH_PASSKEY,
                 hasBlockedUsers = false
             ),
+            visibleName = null,
+            onVisibleNameClick = {},
             onNotificationsClick = {},
             onLanguageClick = {},
             onThemeClick = {},

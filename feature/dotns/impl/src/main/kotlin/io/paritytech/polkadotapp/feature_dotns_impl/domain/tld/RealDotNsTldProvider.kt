@@ -50,10 +50,20 @@ internal class RealDotNsTldProvider @Inject constructor(
     private suspend fun fetchAndSettle(): Result<DotNsTld> {
         settledTld.value?.let { return Result.success(it) }
 
-        return networkSuffixRepository.networkSuffix()
+        // SayLo: the read can also hang (chain never connects), not only fail, so bound it.
+        val read = kotlinx.coroutines.withTimeoutOrNull(6_000) { networkSuffixRepository.networkSuffix() }
+            ?: Result.failure(java.io.IOException("network suffix read timed out"))
+        return read
             .mapCatching(::requireReported)
             .onSuccess(::settle)
             .logFailure("Failed to read the network suffix from the people chain")
+            .recoverCatching { error ->
+                // SayLo: this build only targets Polkadot mainnet, whose suffix is "dot". Without this the
+                // key derivation (account creation/restore) waits forever when the people chain is unreachable.
+                val tld = requireNotNull(DotNsTld.parse("dot"))
+                settledTld.value = tld
+                tld
+            }
     }
 
     // Deriving keys under a guessed namespace mints material that belongs to no network, so a

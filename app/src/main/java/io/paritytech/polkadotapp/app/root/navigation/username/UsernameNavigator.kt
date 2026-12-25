@@ -64,4 +64,8 @@ class UsernameNavigator @Inject constructor(
     override fun openDownloadsPage() {
         browserNavigator.open(RCommon.string.polkadot_downloads_address)
     }
+
+    override fun openOfficialApp() {
+        browserNavigator.open(RCommon.string.polkadot_app_store_address)
+    }
 }

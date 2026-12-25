@@ -5,9 +5,9 @@ import io.paritytech.polkadotapp.common.utils.InformationSize.Companion.bytes
 import io.paritytech.polkadotapp.common.utils.stateMachine.StateMachine
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.EncodedMessage
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.StatementLifetime
+import io.paritytech.polkadotapp.feature_statement_store_impl.domain.sessions.PaddedRequestId
 import io.paritytech.polkadotapp.feature_statement_store_impl.domain.sessions.stateMachine.CommunicationSideEffect
 import io.paritytech.polkadotapp.feature_statement_store_impl.domain.sessions.stateMachine.CommunicationStateEvent
-import java.util.UUID
 
 // topic size (32 byte) + channel size (32 byte) + expiry (8 byte) + proof (64 byte) + signer (32 byte)
 private val STATEMENT_OVERHEAD = (32 + 32 + 8 + 64 + 32).bytes
@@ -40,7 +40,8 @@ sealed class CommunicationState : StateMachine.State<CommunicationState, Communi
         return MessagesSplit(fitsInRequest, emptyList())
     }
 
-    protected fun generateNewRequestId(): String = UUID.randomUUID().toString()
+    protected fun generateNewRequestId(messages: List<EncodedMessage>): String =
+        PaddedRequestId.generate(messages, maxRequestSizeBytes)
 
     protected fun checkSizeLimitExceeded(message: EncodedMessage): Boolean {
         return message.size > maxRequestSizeBytes

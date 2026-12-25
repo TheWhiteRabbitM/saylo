@@ -1,6 +1,7 @@
 package io.paritytech.polkadotapp.chains.multiNetwork.connection
 
 import io.novasama.substrate_sdk_android.wsrpc.SocketService
+import io.novasama.substrate_sdk_android.wsrpc.executeAsync
 import io.novasama.substrate_sdk_android.wsrpc.interceptor.WebSocketResponseInterceptor
 import io.novasama.substrate_sdk_android.wsrpc.interceptor.WebSocketResponseInterceptor.ResponseDelivery
 import io.novasama.substrate_sdk_android.wsrpc.networkStateFlow
@@ -8,7 +9,9 @@ import io.novasama.substrate_sdk_android.wsrpc.response.RpcResponse
 import io.novasama.substrate_sdk_android.wsrpc.state.SocketStateMachine.State
 import io.paritytech.polkadotapp.chains.multiNetwork.chain.model.Chain
 import io.paritytech.polkadotapp.chains.multiNetwork.connection.autobalance.NodeAutobalancer
+import io.paritytech.polkadotapp.chains.network.rpc.StateRuntimeVersionRequest
 import io.paritytech.polkadotapp.common.utils.network.NetworkStateService
+import io.paritytech.polkadotapp.common.utils.runCancellableCatching
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -24,6 +27,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
@@ -129,6 +133,7 @@ class ChainConnection internal constructor(
         }
 
         observeNetworkForReconnect()
+        observeDeadSocket()
     }
 
     private fun observeNetworkForReconnect() {
@@ -138,6 +143,26 @@ class ChainConnection internal constructor(
             .filter { isAvailable -> isAvailable }
             .onEach { (state.value as? State.WaitingForReconnect)?.let { socketService.switchUrl(it.url) } }
             .launchIn(this)
+    }
+
+    private fun observeDeadSocket() {
+        DeadSocketDetector().deadSocketEvents(
+            isConnected = state.map { it is State.Connected },
+            activeNetwork = networkStateService.activeNetwork,
+            probe = ::awaitAnyAnswer,
+        )
+            .onEach {
+                (state.value as? State.Connected)?.let {
+                    Timber.i("${chain.name}: the socket went silent, replacing it")
+                    socketService.switchUrl(it.url)
+                }
+            }
+            .launchIn(this)
+    }
+
+    // An error is an answer too; a dropped socket is already handled by the reconnector.
+    private suspend fun awaitAnyAnswer() {
+        runCancellableCatching { socketService.executeAsync(StateRuntimeVersionRequest()) }
     }
 
     private suspend fun observeCurrentNode() {

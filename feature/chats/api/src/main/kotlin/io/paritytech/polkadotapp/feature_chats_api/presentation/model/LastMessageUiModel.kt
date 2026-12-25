@@ -23,7 +23,7 @@ data class DraftPreviewUiModel(
 ) : ChatPreviewUiModel
 
 enum class MessageAttachmentType {
-    IMAGE, VIDEO, FILE
+    IMAGE, VIDEO, FILE, VOICE
 }
 
 @Immutable

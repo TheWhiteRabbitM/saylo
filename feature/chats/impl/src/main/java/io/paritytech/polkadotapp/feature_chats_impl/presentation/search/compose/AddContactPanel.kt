@@ -1,5 +1,29 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.search.compose
 
+import io.paritytech.polkadotapp.design.components.text.NovaText
+import io.paritytech.polkadotapp.design.components.icon.vectors.Close
+import io.paritytech.polkadotapp.design.components.icon.NovaIcon
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.clip
+import androidx.compose.material3.IconButton
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -70,10 +94,12 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlin.random.Random
 import io.paritytech.polkadotapp.common.R as RCommon
 
-private val ScanTileSize = 110.dp
-private val ScanTileTop = 19.dp
-private val ScanTileRadius = 24.dp
-private val SearchButtonGap = 9.dp
+private val ViewfinderRadius = 32.dp
+private val ViewfinderMaxWidth = 340.dp
+private val CornerLength = 34.dp
+private val CornerStroke = 4.dp
+private val CornerInset = 14.dp
+private const val ScanLineMillis = 2200
 
 enum class AddContactStep { Scan, Search }
 
@@ -163,20 +189,107 @@ private fun AddContactScanStep(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        VerticalSpacer { ScanTileTop }
-        PolkadotSurface(
-            modifier = Modifier.size(ScanTileSize),
-            shape = RoundedCornerShape(ScanTileRadius),
-            color = PolkadotTheme.colors.bg.surface.container,
-        ) {
-            scanner(Modifier.fillMaxSize())
+        Box(modifier = Modifier.fillMaxWidth().padding(top = PolkadotTheme.spacings.small)) {
+            IconButton(modifier = Modifier.align(Alignment.CenterStart), onClick = actions.onClose) {
+                NovaIcon(
+                    imageVector = NovaIcons.Close,
+                    contentDescription = stringResource(RCommon.string.common_close),
+                    tint = PolkadotTheme.colors.fg.primary,
+                )
+            }
+            NovaText(
+                modifier = Modifier.align(Alignment.Center),
+                text = stringResource(RCommon.string.add_contact_title),
+                style = PolkadotTheme.typography.title.medium,
+                color = PolkadotTheme.colors.fg.primary,
+            )
         }
-        VerticalSpacer { SearchButtonGap }
+
+        Spacer(modifier = Modifier.weight(1f))
+
+        ScanViewfinder(
+            modifier = Modifier
+                .widthIn(max = ViewfinderMaxWidth)
+                .fillMaxWidth(0.86f)
+                .aspectRatio(1f),
+            scanner = scanner,
+        )
+
+        VerticalSpacer { large }
+        NovaText(
+            text = stringResource(RCommon.string.add_contact_scan_title),
+            style = PolkadotTheme.typography.title.small,
+            color = PolkadotTheme.colors.fg.primary,
+            textAlign = TextAlign.Center,
+        )
+        VerticalSpacer { tiny }
+        NovaText(
+            modifier = Modifier.padding(horizontal = PolkadotTheme.spacings.large),
+            text = stringResource(RCommon.string.add_contact_scan_hint),
+            style = PolkadotTheme.typography.body.small,
+            color = PolkadotTheme.colors.fg.secondary,
+            textAlign = TextAlign.Center,
+        )
+
+        Spacer(modifier = Modifier.weight(1f))
+
         DockletSearchButton(
             modifier = Modifier.fillMaxWidth(),
-            text = stringResource(RCommon.string.common_search),
+            text = stringResource(RCommon.string.add_contact_search_by_username),
             onClick = actions.onSearchFieldClick,
         )
+        VerticalSpacer { medium }
+    }
+}
+
+@Composable
+private fun ScanViewfinder(
+    modifier: Modifier,
+    scanner: @Composable (modifier: Modifier) -> Unit,
+) {
+    val accent = PolkadotTheme.colors.bg.accent
+    val transition = rememberInfiniteTransition(label = "scanLine")
+    val sweep by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(ScanLineMillis, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "scanLineSweep",
+    )
+
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(ViewfinderRadius))
+            .background(PolkadotTheme.colors.bg.surface.container),
+    ) {
+        scanner(Modifier.fillMaxSize())
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val inset = CornerInset.toPx()
+            val len = CornerLength.toPx()
+            val stroke = Stroke(width = CornerStroke.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+            val r = len * 0.45f
+            val right = size.width - inset
+            val bottom = size.height - inset
+            listOf(
+                Path().apply { moveTo(inset, inset + len); lineTo(inset, inset + r); quadraticTo(inset, inset, inset + r, inset); lineTo(inset + len, inset) },
+                Path().apply { moveTo(right - len, inset); lineTo(right - r, inset); quadraticTo(right, inset, right, inset + r); lineTo(right, inset + len) },
+                Path().apply { moveTo(right, bottom - len); lineTo(right, bottom - r); quadraticTo(right, bottom, right - r, bottom); lineTo(right - len, bottom) },
+                Path().apply { moveTo(inset + len, bottom); lineTo(inset + r, bottom); quadraticTo(inset, bottom, inset, bottom - r); lineTo(inset, bottom - len) },
+            ).forEach { drawPath(it, accent, style = stroke) }
+
+            val lineInset = inset + len * 0.4f
+            val y = inset + len * 0.5f + (size.height - 2 * inset - len) * sweep
+            drawRect(
+                brush = Brush.horizontalGradient(
+                    0f to accent.copy(alpha = 0f),
+                    0.5f to accent.copy(alpha = 0.9f),
+                    1f to accent.copy(alpha = 0f),
+                    startX = lineInset,
+                    endX = size.width - lineInset,
+                ),
+                topLeft = Offset(lineInset, y - 1.dp.toPx()),
+                size = Size(size.width - 2 * lineInset, 2.dp.toPx()),
+            )
+        }
     }
 }
 

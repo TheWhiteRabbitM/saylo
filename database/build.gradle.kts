@@ -22,6 +22,10 @@ dependencies {
     ksp(libs.androidx.room.compiler)
 
     implementation(libs.google.gson)
+    // Its newer androidx.sqlite is only for Room 3; Room 2 brings the one it was built with.
+    implementation(libs.sqlcipher) { isTransitive = false }
+
+    testImplementation(libs.junit)
 
     androidTestImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)

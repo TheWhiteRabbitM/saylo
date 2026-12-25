@@ -42,7 +42,8 @@ class NotificationSeqPickerTest {
 
         val free = picker.freeSlots(contextOf(PeopleCollection.LitePeople, PeopleCollection.People), forTarget = null).getOrThrow()
 
-        assertEquals(listOf(people(0u), people(1u), lite(0u)), free)
+        assertEquals(setOf(people(0u), people(1u)), free.take(2).toSet())
+        assertEquals(listOf(lite(0u)), free.drop(2))
     }
 
     @Test
@@ -62,7 +63,7 @@ class NotificationSeqPickerTest {
 
         val free = picker.freeSlots(contextOf(PeopleCollection.People), forTarget = target).getOrThrow()
 
-        assertEquals(listOf(people(0u), people(1u)), free)
+        assertEquals(setOf(people(0u), people(1u)), free.toSet())
     }
 
     private fun withSlots(collection: PeopleCollection, highestSeq: UByte, registeredSeqs: Set<UByte> = emptySet()) {

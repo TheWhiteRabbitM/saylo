@@ -23,6 +23,7 @@ import io.paritytech.polkadotapp.common.R as RCommon
 
 @Composable
 fun PrivacyDisclaimerContent(
+    onMakePrivateAgain: () -> Unit,
     onDismiss: () -> Unit
 ) {
     Column(
@@ -59,6 +60,15 @@ fun PrivacyDisclaimerContent(
 
         PolkadotTextButton(
             modifier = Modifier.fillMaxWidth(),
+            text = stringResource(RCommon.string.chat_privacy_make_private_again),
+            style = PolkadotButtonStyle.primary(),
+            onClick = onMakePrivateAgain
+        )
+
+        VerticalSpacer { medium }
+
+        PolkadotTextButton(
+            modifier = Modifier.fillMaxWidth(),
             text = stringResource(RCommon.string.common_got_it),
             style = PolkadotButtonStyle.secondary(),
             onClick = onDismiss
@@ -70,6 +80,6 @@ fun PrivacyDisclaimerContent(
 @Composable
 private fun PrivacyDisclaimerContentPreview() {
     PolkadotTheme {
-        PrivacyDisclaimerContent(onDismiss = {})
+        PrivacyDisclaimerContent(onMakePrivateAgain = {}, onDismiss = {})
     }
 }

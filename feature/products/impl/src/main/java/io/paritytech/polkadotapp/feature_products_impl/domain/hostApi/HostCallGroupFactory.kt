@@ -12,7 +12,6 @@ import io.paritytech.polkadotapp.feature_products_impl.domain.hostApi.handlerGro
 import io.paritytech.polkadotapp.feature_products_impl.domain.hostApi.handlerGroups.LocaleHostCalls
 import io.paritytech.polkadotapp.feature_products_impl.domain.hostApi.handlerGroups.NavigationHostCalls
 import io.paritytech.polkadotapp.feature_products_impl.domain.hostApi.handlerGroups.NotificationHostCalls
-import io.paritytech.polkadotapp.feature_products_impl.domain.hostApi.handlerGroups.PaymentHostCalls
 import io.paritytech.polkadotapp.feature_products_impl.domain.hostApi.handlerGroups.PermissionHostCalls
 import io.paritytech.polkadotapp.feature_products_impl.domain.hostApi.handlerGroups.PreimageHostCalls
 import io.paritytech.polkadotapp.feature_products_impl.domain.hostApi.handlerGroups.RingVrfKeyHostCalls
@@ -60,7 +59,6 @@ class HostCallGroupFactory @Inject constructor(
         PermissionHostCalls(botApi, productIdProvider),
         NotificationHostCalls(botApi, productIdProvider),
         EntropyHostCalls(botApi, productIdProvider),
-        PaymentHostCalls(botApi, productIdProvider),
         UserIdHostCalls(botApi, productIdProvider),
         AllowanceHostCalls(botApi, productIdProvider),
         ThemeHostCalls(botApi),

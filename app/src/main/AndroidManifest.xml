@@ -18,6 +18,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_PHONE_CALL" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.MANAGE_OWN_CALLS" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -68,20 +70,6 @@
 
                 <data
                     android:host="pair"
-                    android:scheme="polkadotapp" />
-            </intent-filter>
-
-            <!-- Pay deep links (host "pay"):
-                 - polkadotapp://pay?address=SS58_ADDRESS&amount=PLANKS[&lockAmount=true|false] (unload to address)
-                 - polkadotapp://pay/cheque?id=ID&amount=DECIMAL&key=BASE64URL_X25519[&name=URL_ENCODED] (W3S coinage cheque) -->
-            <intent-filter android:autoVerify="false">
-                <action android:name="android.intent.action.VIEW" />
-
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-
-                <data
-                    android:host="pay"
                     android:scheme="polkadotapp" />
             </intent-filter>
 
@@ -182,6 +170,24 @@
             </intent-filter>
         </receiver>
 
+        <receiver
+            android:name="io.paritytech.polkadotapp.feature_chats_impl.data.connection.SayLoConnectionBootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <service
+            android:name="io.paritytech.polkadotapp.feature_chats_impl.data.connection.SayLoConnectionService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps the end-to-end encrypted chats connected so new messages arrive at once without a push server. Off unless the user turns it on." />
+        </service>
+
         <!-- This fully disables androidx-startup to make custom Worker Initializer work -->
         <!-- https://developer.android.com/jetpack/androidx/releases/work#2.6.0-alpha01 -->
         <provider
@@ -205,5 +211,6 @@
             android:foregroundServiceType="dataSync"
             tools:node="merge" />
 
+        <activity android:name=".crash.CrashActivity" android:process=":crash" android:exported="false" android:theme="@android:style/Theme.DeviceDefault.Light" />
     </application>
 </manifest>

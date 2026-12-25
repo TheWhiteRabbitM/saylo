@@ -101,7 +101,12 @@ internal fun ChatInputRow(
                             VerticalSpacer { small }
                         }
 
-                        SendMessageInput(
+                        val voice = LocalVoiceInput.current.takeIf { inputState.showAttachButton }
+                        val recording = voice?.recording
+
+                        if (voice != null && recording != null) {
+                            VoiceRecordingBar(recording, voice)
+                        } else SendMessageInput(
                             messageState = inputState.messageState,
                             characterLimit = MAX_WELCOME_MESSAGE_LENGTH.takeIf { inputState.isChatRequest },
                             showPayButton = inputState.showPayButton,
@@ -165,12 +170,7 @@ internal fun ChatInputRow(
 
 @Composable
 private fun footerBackgroundBrush(state: ChatInputUiState): Brush = when (state) {
-    is ChatInputUiState.SendMessage -> Brush.verticalGradient(
-        listOf(
-            PolkadotTheme.colors.gradient.navigationOverlayEnd,
-            PolkadotTheme.colors.gradient.navigationOverlayStart
-        )
-    )
+    is ChatInputUiState.SendMessage -> SolidColor(PolkadotTheme.colors.bg.surface.main)
 
     is ChatInputUiState.AcceptChatRequest,
     is ChatInputUiState.WaitChatRequestApproval,
@@ -197,7 +197,7 @@ private fun SendMessageInput(
 ) {
     val bubbleShape =
         if (messageState.relation is InputMessageRelation.None)
-            PolkadotTheme.shapes.large
+            PolkadotTheme.shapes.full
         else RoundedCornerShape(
             topStart = PolkadotTheme.radii.mediumIncreased,
             topEnd = PolkadotTheme.radii.mediumIncreased,
@@ -224,7 +224,7 @@ private fun SendMessageInput(
             modifier = Modifier
                 .weight(1f)
                 .heightIn(min = ChatInputMinHeight),
-            color = PolkadotTheme.colors.bg.action.secondary,
+            color = PolkadotTheme.colors.bg.surface.container,
             shape = bubbleShape
         ) {
             Column {
@@ -239,7 +239,8 @@ private fun SendMessageInput(
                     text = messageState.inputMessage,
                     characterLimit = characterLimit,
                     onTextChanged = onMessageChange,
-                    onSendAction = onSendMessageClick
+                    onSendAction = onSendMessageClick,
+                    onVoiceStart = LocalVoiceInput.current?.onStart.takeIf { showAttachmentButton },
                 )
             }
         }
@@ -295,6 +296,7 @@ private fun ReplyBanner(
             AnnotatedString(content.caption ?: stringResource(RCommon.string.chat_attachment_name_image))
         is ReplyPreview.Content.Video ->
             AnnotatedString(content.caption ?: stringResource(RCommon.string.chat_attachment_name_video))
+        is ReplyPreview.Content.Voice -> AnnotatedString(stringResource(RCommon.string.voice_message))
         is ReplyPreview.Content.File -> AnnotatedString(content.caption ?: content.fileName)
         is ReplyPreview.Content.Payment -> content.paymentSubtitle(PolkadotTheme.typography.body.smallEmphasized)
     }

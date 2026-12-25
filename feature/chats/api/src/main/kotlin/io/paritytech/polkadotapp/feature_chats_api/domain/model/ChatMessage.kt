@@ -274,7 +274,8 @@ fun Content.isInternal(): Boolean {
         this is Content.DataChannelClosed ||
         this is Content.DeviceAdded ||
         this is Content.DeviceRemoved ||
-        this is Content.CompactionCommit
+        this is Content.CompactionCommit ||
+        (this is Content.Text && isSayLoGroupEnvelope(text))
 }
 
 inline fun <reified T> ChatMessage.customContentOrNull(): T? {

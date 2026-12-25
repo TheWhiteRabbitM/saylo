@@ -27,7 +27,8 @@ internal const val UPLOADS_DIRECTORY = "uploads"
 class AttachmentFileStorage @Inject constructor(
     private val contentResolver: ContentResolver,
     private val fileProvider: FileProvider,
-    private val coroutineDispatchers: CoroutineDispatchers
+    private val coroutineDispatchers: CoroutineDispatchers,
+    private val videoMetadataCleaner: VideoMetadataCleaner,
 ) {
     suspend fun copyToLocalStorage(contentUri: Uri, mimeType: String): Uri = withContext(coroutineDispatchers.io) {
         val extension = MimeTypeMap.getSingleton().getExtensionFromMimeType(mimeType)
@@ -38,6 +39,12 @@ class AttachmentFileStorage @Inject constructor(
                 input.copyTo(output)
             }
         } ?: throw FileNotFoundException("Cannot open file: $contentUri")
+
+        if (mimeType.startsWith("video/")) {
+            runCatching { videoMetadataCleaner.clean(localFile) }
+                .onFailure { localFile.delete() }
+                .getOrElse { throw it }
+        }
 
         fileProvider.uriOf(localFile)
     }

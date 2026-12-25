@@ -41,6 +41,7 @@ class RealRecoverUsernameUseCaseTest {
         localUsernameStorage = localUsernameStorage,
         dotNsGatewayRepository = dotNsGatewayRepository,
         accountRepository = accountRepository,
+        context = mockk(relaxed = true),
     )
 
     @Test

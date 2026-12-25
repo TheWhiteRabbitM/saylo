@@ -57,6 +57,14 @@ class IdentitySigningConsentUseCase @Inject constructor(
         sessionRestarter.restartSession(contactAccountId)
     }
 
+    /** SayLo: back to an anonymous slot now; if none is free the chat asks again before signing with the username. */
+    suspend fun makePrivateAgain(contactAccountId: AccountId): Result<Unit> = runCancellableCatching {
+        Timber.i("identitySigning: the user withdrew the identity signer for $contactAccountId")
+        consentRepository.clear(contactAccountId)
+        chatSigners.release(contactAccountId)
+        sessionRestarter.restartSession(contactAccountId)
+    }
+
     /** Forgets the user's answer, so the chat asks again before its next identity signature. */
     suspend fun revoke(contactAccountId: AccountId) {
         consentRepository.clear(contactAccountId)

@@ -1,5 +1,10 @@
 package io.paritytech.polkadotapp.feature_chats_impl.domain.sessions.signer
 
+import io.paritytech.polkadotapp.feature_chats_impl.domain.identitySigning.isAwaitingIdentitySigningConsent
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import io.novasama.substrate_sdk_android.encrypt.keypair.substrate.Sr25519Keypair
 import io.paritytech.polkadotapp.common.domain.model.AccountId
 import io.paritytech.polkadotapp.common.domain.model.toDataByteArray
@@ -47,6 +52,11 @@ class RealContactChatSigners @Inject constructor(
 
     private val retryDelay = exponentialRetryDelay(initialDelay = 2.seconds, maxDelay = 5.minutes)
     private val resolutions = ConcurrentHashMap<AccountId, Deferred<ContactChatSigner>>()
+    private val stuck = MutableStateFlow<Set<AccountId>>(emptySet())
+
+    // SayLo: a signer that keeps failing for a reason other than the consent prompt otherwise leaves messages pending
+    // without any sign in the chat.
+    fun observeStuck(): StateFlow<Set<AccountId>> = stuck.asStateFlow()
 
     override suspend fun keypairFor(contact: Contact): Sr25519Keypair {
         awaitActiveChat(contact.accountId)
@@ -97,12 +107,25 @@ class RealContactChatSigners @Inject constructor(
     }
 
     private suspend fun resolveUntilSuccess(contact: Contact): ContactChatSigner {
-        val signer = retryUntilSuccess(
+        var failures = 0
+        val signer = try {
+            retryUntilSuccess(
             retryDelay = retryDelay,
-            awaitRetry = { error, retryIn -> identitySigningGate.awaitRetry(contact.accountId, error, retryIn) },
-        ) { resolver.resolve(contact) }
+            awaitRetry = { error, retryIn ->
+                if (!error.isAwaitingIdentitySigningConsent()) {
+                    failures++
+                    if (failures >= STUCK_AFTER_FAILURES) stuck.update { it + contact.accountId }
+                }
+                identitySigningGate.awaitRetry(contact.accountId, error, retryIn)
+            },
+            ) { resolver.resolve(contact) }
+        } finally {
+            stuck.update { it - contact.accountId }
+        }
 
         Timber.i("ContactChatSigners: chat with ${contact.username} resolved to ${signer.kind}")
         return signer
     }
 }
+
+private const val STUCK_AFTER_FAILURES = 4

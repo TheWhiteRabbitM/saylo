@@ -114,8 +114,14 @@ internal fun Window.releaseOverlayHiding() = release(R.id.overlay_hiding_count) 
 internal fun Window.retainCaptureProtection() =
     retain(R.id.capture_protection_count) { addFlags(WindowManager.LayoutParams.FLAG_SECURE) }
 
+/** SayLo: when true the whole app window stays FLAG_SECURE, so per-screen release must not clear it. */
+object CaptureProtection {
+    @Volatile
+    var alwaysOn: Boolean = false
+}
+
 internal fun Window.releaseCaptureProtection() =
-    release(R.id.capture_protection_count) { clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
+    release(R.id.capture_protection_count) { if (!CaptureProtection.alwaysOn) clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
 
 // Fragments share the activity window, so restoring a saved value would clear it under the next screen.
 private inline fun Window.retain(@IdRes countTag: Int, onFirst: () -> Unit) {

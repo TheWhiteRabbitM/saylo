@@ -1,5 +1,12 @@
 package io.paritytech.polkadotapp.feature_chats_impl.domain.sessions
 
+import io.paritytech.polkadotapp.feature_chats_impl.data.notifications.ChatPushNotificationHandler
+import dagger.Lazy
+import io.paritytech.polkadotapp.feature_chats_impl.domain.lifecycle.SayLoMessageLifecycle
+import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoMessageMeta
+import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoNicknameStore
+import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.SayLoGroupService
+import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.SayLoGroupEnvelope
 import io.paritytech.polkadotapp.common.domain.model.AccountId
 import io.paritytech.polkadotapp.common.domain.model.Timestamp
 import io.paritytech.polkadotapp.common.utils.logFailure
@@ -37,7 +44,7 @@ import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.Encod
 import timber.log.Timber
 import javax.inject.Inject
 
-class IncomingChatMessageProcessor @Inject constructor(
+class IncomingChatMessageProcessor @Inject internal constructor(
     private val chatEngine: ChatEngine,
     private val processedChatMessageRepository: ProcessedChatMessageRepository,
     private val contactsRepository: ContactsRepository,
@@ -49,6 +56,10 @@ class IncomingChatMessageProcessor @Inject constructor(
     private val fallbackUsernameGenerator: FallbackUsernameGenerator,
     private val chatSigners: ContactChatSigners,
     private val transientMessageProcessor: TransientMessageProcessor,
+    private val groupService: SayLoGroupService,
+    private val nicknameStore: SayLoNicknameStore,
+    private val messageLifecycle: SayLoMessageLifecycle,
+    private val incomingNotifier: Lazy<ChatPushNotificationHandler>,
 ) {
     suspend fun processRaw(
         contactAccountId: AccountId,
@@ -75,6 +86,7 @@ class IncomingChatMessageProcessor @Inject constructor(
         }
 
         val messageIds = parsedMessages.map { it.id }
+        val alreadyStored = chatMessageRepository.getMessageStatuses(messageIds).keys
 
         chatEngine.saveMessages(parsedMessages, ChatMessageSaveConflictStrategy.IGNORE, placement)
 
@@ -92,6 +104,10 @@ class IncomingChatMessageProcessor @Inject constructor(
                 Timber.i("Skipping ${message.id} (${message.content::class.simpleName}) - already processed")
             }
         }
+
+        val newlyReceived = parsedMessages.filter { it.id in claimedIds && it.id !in alreadyStored }
+        runCatching { incomingNotifier.get().notifyReceivedInSession(contact, newlyReceived) }
+            .onFailure { Timber.w(it, "Failed to notify session messages") }
     }
 
     suspend fun processParsed(contactAccountId: AccountId, message: ChatMessage) {
@@ -111,6 +127,19 @@ class IncomingChatMessageProcessor @Inject constructor(
     private suspend fun dispatch(contact: Contact, chatMessage: ChatMessage) = runCatching {
         val contactAccountId = contact.accountId
         val chatId = ChatId.fromContact(contactAccountId)
+
+        val incomingText = (chatMessage.content as? ChatMessage.Content.Text)
+            ?.takeIf { chatMessage.origin is ChatMessageOrigin.Contact }
+            ?.text
+        val incomingCaption = (chatMessage.content as? ChatMessage.Content.RichText)
+            ?.takeIf { chatMessage.origin is ChatMessageOrigin.Contact }
+            ?.text
+        (incomingText ?: incomingCaption)?.let(SayLoMessageMeta::extract)?.let { meta ->
+            meta[SayLoMessageMeta.NICKNAME]?.let { nicknameStore.onNicknameReceived(contactAccountId, it) }
+            messageLifecycle.track(chatMessage, meta, incoming = true)
+        }
+        incomingText?.let(SayLoGroupEnvelope::parse)
+            ?.let { envelope -> groupService.onEnvelopeReceived(contact, chatMessage, envelope) }
 
         chatMessage.onTokenContent { content ->
             Timber.d("dispatch: received Token message from ${contact.username}, isVoIP=${content.isVoIP}, os=${content.operatingSystem}")

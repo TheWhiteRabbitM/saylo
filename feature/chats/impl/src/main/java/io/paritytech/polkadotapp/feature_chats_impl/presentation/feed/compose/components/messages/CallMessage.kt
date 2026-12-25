@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.messages
 
+import io.paritytech.polkadotapp.design.theme.SayLoChatColors
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -128,8 +129,8 @@ private fun CallAvatar(
             backgroundColor = PolkadotTheme.colors.bg.surface.nested
         }
         ChatMessageUiModel.Direction.OUTGOING -> {
-            iconColor = PolkadotTheme.colors.fg.primaryInverted
-            backgroundColor = PolkadotTheme.colors.bg.surface.nestedInverted
+            iconColor = SayLoChatColors.onOutgoing
+            backgroundColor = SayLoChatColors.outgoingNested
         }
     }
 

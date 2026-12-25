@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_settings_impl.presentation.theme
 
+import kotlinx.collections.immutable.persistentListOf
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.paritytech.polkadotapp.common.presentation.screens.BaseViewModel
 import io.paritytech.polkadotapp.design.theme.AppThemeSelector
@@ -18,9 +19,8 @@ class ThemeViewModel @Inject constructor(
     private val router: SettingsRouter,
     private val appThemeSelector: AppThemeSelector
 ) : BaseViewModel() {
-    private val availableThemes = PolkadotAppTheme.entries
-        .sortedByDescending { it == PolkadotAppTheme.DEFAULT }
-        .toImmutableList()
+    // Only the SayLo palettes: the other library themes still carry the upstream colours.
+    private val availableThemes = persistentListOf(PolkadotAppTheme.BerlinNight, PolkadotAppTheme.BerlinDay)
 
     val state: StateFlow<ThemeUiState> = appThemeSelector.selectedTheme
         .map { selected ->

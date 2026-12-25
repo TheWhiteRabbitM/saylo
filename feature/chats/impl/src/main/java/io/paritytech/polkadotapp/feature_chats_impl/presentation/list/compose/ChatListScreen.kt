@@ -1,5 +1,28 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.list.compose
 
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.newChat.NewChatDialog
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.groups.compose.NewGroupDialog
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.groups.GroupsViewModel
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import io.paritytech.polkadotapp.common.R
+import io.paritytech.polkadotapp.design.components.icon.NovaIcons
+import io.paritytech.polkadotapp.design.components.navigationbar.LocalAppNavigationBarInsets
+import io.paritytech.polkadotapp.design.components.icon.vectors.NewMessage
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.draw.clip
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,20 +53,50 @@ import kotlin.math.roundToInt
 fun ChatListScreen() {
     val viewModel = hiltViewModel<ChatListViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val groupsViewModel = hiltViewModel<GroupsViewModel>()
+    val groupsState by groupsViewModel.state.collectAsStateWithLifecycle()
+    var newChatOpen by remember { mutableStateOf(false) }
+    var newGroupOpen by remember { mutableStateOf(false) }
 
     ChatListScreenInternal(
         loadingState = state,
         onAddContactClick = viewModel::onAddContactClick,
+        onNewChatClick = { newChatOpen = true },
         onChatClick = viewModel::onChatClick,
         onNewRequestsClick = viewModel::onNewRequestsClick,
         onSearchBarClick = viewModel::onSearchBarClick,
     )
+
+    if (newChatOpen) {
+        NewChatDialog(
+            onDismiss = { newChatOpen = false },
+            onNewGroupClick = {
+                newChatOpen = false
+                groupsViewModel.onResetSelection()
+                newGroupOpen = true
+            },
+            onScanQrClick = {
+                newChatOpen = false
+                viewModel.onAddContactClick()
+            },
+        )
+    }
+
+    if (newGroupOpen) {
+        NewGroupDialog(
+            state = groupsState,
+            onToggleContact = { groupsViewModel.onToggleContact(it.accountId) },
+            onCreate = { name -> groupsViewModel.onCreateGroup(name) { newGroupOpen = false } },
+            onDismiss = { newGroupOpen = false },
+        )
+    }
 }
 
 @Composable
 private fun ChatListScreenInternal(
     loadingState: LoadingState<ChatListUiState>,
     onAddContactClick: () -> Unit,
+    onNewChatClick: () -> Unit,
     onChatClick: (ChatListUiState.ChatItem) -> Unit,
     onNewRequestsClick: () -> Unit,
     onSearchBarClick: () -> Unit,
@@ -52,12 +105,14 @@ private fun ChatListScreenInternal(
     val statusBars = WindowInsets.statusBars
 
     PolkadotSurface {
+        Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier.fillMaxSize()
         ) {
             ChatListHeader(
                 modifier = Modifier.collapseForSearch(revealState, statusBars),
-                onAddContactClick = onAddContactClick,
+                onScanClick = onAddContactClick,
+                onSearchClick = onSearchBarClick,
                 isLoading = loadingState is LoadingState.Loading
             )
 
@@ -83,6 +138,36 @@ private fun ChatListScreenInternal(
                 else -> ChatListLoading()
             }
         }
+
+        NewChatFab(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .windowInsetsPadding(LocalAppNavigationBarInsets.current)
+                .padding(PolkadotTheme.spacings.large),
+            onClick = onNewChatClick,
+        )
+        }
+    }
+}
+
+@Composable
+private fun NewChatFab(modifier: Modifier, onClick: () -> Unit) {
+    val description = stringResource(R.string.chats_new_chat)
+    Box(
+        modifier = modifier
+            .size(56.dp)
+            .clip(PolkadotTheme.shapes.mediumIncreased)
+            .background(PolkadotTheme.colors.bg.action.primary)
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            modifier = Modifier.size(26.dp),
+            imageVector = NovaIcons.NewMessage,
+            contentDescription = null,
+            tint = PolkadotTheme.colors.fg.primaryInverted,
+        )
     }
 }
 
@@ -108,6 +193,7 @@ private fun ChatListScreenPreview() {
                 )
             ),
             onAddContactClick = {},
+            onNewChatClick = {},
             onChatClick = {},
             onNewRequestsClick = {},
             onSearchBarClick = {},

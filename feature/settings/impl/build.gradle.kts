@@ -21,6 +21,7 @@ dependencies {
     implementation(project(":feature:chats:api"))
     implementation(project(":feature:backup:api"))
     implementation(project(":feature:coinage:api"))
+    implementation(project(":feature:device-sync:api"))
     implementation(project(":feature:prices:api"))
     implementation(project(":feature:sso:api"))
     implementation(project(":feature:tokens:api"))

@@ -1,5 +1,10 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.menu
 
+import io.paritytech.polkadotapp.design.components.icon.vectors.PollOutlined
+import io.paritytech.polkadotapp.design.components.icon.vectors.ShieldCheck
+import io.paritytech.polkadotapp.design.components.icon.vectors.LockUnlocked
+import io.paritytech.polkadotapp.design.components.icon.vectors.Lock
+import io.paritytech.polkadotapp.design.components.icon.vectors.Clock
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -28,7 +33,8 @@ fun MainMenuContent(
     onDismiss: () -> Unit,
     onCopyUsernameClick: () -> Unit,
     onLeaveChatClick: () -> Unit,
-    onBlockUserClick: () -> Unit
+    onBlockUserClick: () -> Unit,
+    onSayLoAction: (ChatMenuAction) -> Unit = {},
 ) {
     Column(
         modifier = Modifier
@@ -54,6 +60,36 @@ fun MainMenuContent(
                         onClick = onLeaveChatClick
                     )
                 }
+
+                ChatMenuAction.DISAPPEARING -> NovaMenuOption(
+                    text = stringResource(RCommon.string.disappearing_title),
+                    icon = NovaIcons.Clock,
+                    onClick = { onSayLoAction(action) }
+                )
+
+                ChatMenuAction.HIDE_CHAT -> NovaMenuOption(
+                    text = stringResource(RCommon.string.chat_hide),
+                    icon = NovaIcons.Lock,
+                    onClick = { onSayLoAction(action) }
+                )
+
+                ChatMenuAction.UNHIDE_CHAT -> NovaMenuOption(
+                    text = stringResource(RCommon.string.chat_unhide),
+                    icon = NovaIcons.LockUnlocked,
+                    onClick = { onSayLoAction(action) }
+                )
+
+                ChatMenuAction.SECURITY_CHECK -> NovaMenuOption(
+                    text = stringResource(RCommon.string.security_check_title),
+                    icon = NovaIcons.ShieldCheck,
+                    onClick = { onSayLoAction(action) }
+                )
+
+                ChatMenuAction.NEW_POLL -> NovaMenuOption(
+                    text = stringResource(RCommon.string.groups_poll_new),
+                    icon = NovaIcons.PollOutlined,
+                    onClick = { onSayLoAction(action) }
+                )
 
                 ChatMenuAction.BLOCK_USER -> {
                     NovaMenuOption(

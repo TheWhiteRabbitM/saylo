@@ -10,6 +10,8 @@ import io.paritytech.polkadotapp.common.presentation.AppInitializer
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.DeviceSyncCoordinator
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.SiblingFileFetcher
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.ActiveInstallationManager
+import io.paritytech.polkadotapp.feature_device_sync_api.domain.backup.ChatBackupUseCase
+import io.paritytech.polkadotapp.feature_device_sync_impl.domain.backup.RealChatBackupUseCase
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.ActiveInstallationStateProvider
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.transfer.DeviceTransferReceiverCoordinator
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.transfer.DeviceTransferRequestListener
@@ -51,6 +53,9 @@ import io.paritytech.polkadotapp.feature_device_sync_impl.presentation.initializ
 internal interface DeviceSyncModule {
     @Binds
     fun bindDeviceSyncCoordinator(impl: RealDeviceSyncCoordinator): DeviceSyncCoordinator
+
+    @Binds
+    fun bindChatBackupUseCase(impl: RealChatBackupUseCase): ChatBackupUseCase
 
     @Binds
     fun bindSiblingFileFetcher(impl: RealSiblingFileFetcher): SiblingFileFetcher

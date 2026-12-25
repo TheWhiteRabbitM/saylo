@@ -1,5 +1,11 @@
 package io.paritytech.polkadotapp.feature_chats_impl.utils
 
+import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoPhotoLink
+import io.paritytech.polkadotapp.common.R as RCommon
+import dagger.hilt.android.qualifiers.ApplicationContext
+import android.content.Context
+import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoMessageMeta
+import io.paritytech.polkadotapp.feature_chats_impl.domain.lifecycle.SayLoMessageLifecycle
 import io.paritytech.polkadotapp.chains.multiNetwork.chain.model.withAmount
 import io.paritytech.polkadotapp.chains.network.binding.Balance
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessage
@@ -13,7 +19,17 @@ import javax.inject.Inject
 class ChatMessageMappingHelper @Inject constructor(
     @param:DigitalDollarChainAssetProvider private val dollarAssetProvider: ChainAssetProvider,
     private val tokenAmountMapper: TokenAmountMapper,
+    private val messageLifecycle: SayLoMessageLifecycle,
+    @param:ApplicationContext private val appContext: Context,
 ) {
+    /** Text to show for a message: without the invisible SayLo block, and flagged when it can be viewed once. */
+    fun displayText(message: ChatMessage, text: String): String {
+        val clean = SayLoPhotoLink.strip(SayLoMessageMeta.strip(text))
+        if (!messageLifecycle.isViewOnce(message.id)) return clean
+        messageLifecycle.markViewed(message.id)
+        return "\uD83D\uDC41 " + appContext.getString(RCommon.string.view_once_label) + "\n" + clean
+    }
+
     suspend fun extractTokenAmount(paymentContent: ChatMessage.Content.CoinagePayment): TokenAmountModel {
         return extractTokenAmount(paymentContent.totalValue)
     }

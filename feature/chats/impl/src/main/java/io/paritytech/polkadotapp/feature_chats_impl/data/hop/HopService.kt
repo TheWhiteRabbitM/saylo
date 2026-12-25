@@ -211,7 +211,8 @@ class HopService @Inject constructor(
                 Timber.d("hop_claim error (code=${it.code}, message=${it.message})")
 
                 return when (it.code) {
-                    CLAIM_NOT_FOUND_CODE -> ClaimOutcome.NotFound
+                    // A plain Bulletin RPC has no HOP pool: the entry can only be on chain.
+                    CLAIM_NOT_FOUND_CODE, METHOD_NOT_FOUND_CODE -> ClaimOutcome.NotFound
                     else -> ClaimOutcome.Retryable(it.code, it.message)
                 }
             }
@@ -285,6 +286,7 @@ class HopService @Inject constructor(
 }
 
 private const val CLAIM_NOT_FOUND_CODE = 1004
+private const val METHOD_NOT_FOUND_CODE = -32601
 private const val CLAIM_TRANSPORT_FAILURE_CODE = -1
 private const val BITSWAP_INVALID_CID_CODE = -32602
 private const val BITSWAP_NOT_FOUND_CODE = -32810

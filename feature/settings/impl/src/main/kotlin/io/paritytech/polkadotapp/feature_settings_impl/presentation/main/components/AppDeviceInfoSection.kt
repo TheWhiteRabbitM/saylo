@@ -14,7 +14,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import io.paritytech.polkadotapp.design.components.text.NovaText
 import io.paritytech.polkadotapp.design.theme.PolkadotTheme
-import io.paritytech.polkadotapp.feature_settings_impl.presentation.main.components.icons.PolkadotLogo
+import io.paritytech.polkadotapp.design.components.brand.SayLoLogo
+import androidx.compose.ui.unit.dp
 import io.paritytech.polkadotapp.common.R as RCommon
 
 @Composable
@@ -32,11 +33,7 @@ fun AppDeviceInfoSection(isDebug: Boolean) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(PolkadotTheme.spacings.mediumIncreased)
     ) {
-        Image(
-            imageVector = PolkadotLogo,
-            contentDescription = "polkadot_logo",
-            colorFilter = ColorFilter.tint(PolkadotTheme.colors.fg.primary)
-        )
+        SayLoLogo(markHeight = 28.dp)
         if (isDebug) {
             InfoText(stringResource(RCommon.string.settings_app_version, packageInfo.versionName.orEmpty(), packageInfo.longVersionCode))
 

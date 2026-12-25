@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.domain.chatDisplay
 
+import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoNicknameStore
 import io.paritytech.polkadotapp.common.domain.model.AccountId
 import io.paritytech.polkadotapp.feature_chats_api.domain.extension.RoomMetadata
 import io.paritytech.polkadotapp.feature_chats_api.domain.username.FallbackUsernameGenerator
@@ -11,18 +12,26 @@ import javax.inject.Singleton
 @Singleton
 class ChatDisplayGenerator @Inject constructor(
     private val fallbackUsernameGenerator: FallbackUsernameGenerator,
+    private val nicknameStore: SayLoNicknameStore,
 ) {
+    fun observeNicknames() = nicknameStore.observeContactNicknames()
+
     fun generateAccountChatDisplay(
         accountId: AccountId,
         username: String?,
         avatarUrl: String?,
+        verified: Boolean = false,
     ): ChatDisplay {
-        val username = username ?: fallbackUsernameGenerator.generateFromAccountId(accountId)
+        val onChainName = username ?: fallbackUsernameGenerator.generateFromAccountId(accountId)
+        val nickname = nicknameStore.nicknameOf(accountId)?.takeIf { it != onChainName }
+        // The on-chain name stays visible next to a self-chosen nickname so nobody can pose as someone else.
+        val shownName = if (nickname != null) "$nickname · $onChainName" else onChainName
+        val username = if (verified) "$shownName ✓" else shownName
 
         val avatar = if (avatarUrl != null) {
             ChatAvatar.Url(avatarUrl)
         } else {
-            ChatAvatar.Account(username, themeSeed = accountId.value)
+            ChatAvatar.Account(nickname ?: onChainName, themeSeed = accountId.value)
         }
 
         return ChatDisplay(username, avatar)

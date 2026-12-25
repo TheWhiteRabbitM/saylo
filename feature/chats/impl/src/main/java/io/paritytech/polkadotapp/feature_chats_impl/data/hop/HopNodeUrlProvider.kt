@@ -19,6 +19,11 @@ class HopNodeUrlProvider @Inject constructor(
         return listOfNotNull(bulletIn.nodes.nodes.firstOrNull()?.unformattedUrl)
     }
 
+    /** Only a configured Hop server can take uploads; the Bulletin RPC fallback has no hop_* methods. */
+    suspend fun hasHopServers(): Boolean {
+        return chainRegistry.bulletInChain().externalApi<Chain.ExternalApi.Hop>()?.urls.orEmpty().isNotEmpty()
+    }
+
     suspend fun pickForSending(): String {
         return availableUrls().pickRandom()
     }
@@ -28,8 +33,10 @@ class HopNodeUrlProvider @Inject constructor(
         return urls.filter { it != failedNodeUrl }.randomOrNull() ?: urls.pickRandom()
     }
 
+    /** The chain's own nodes stay readable: attachments kept on chain name one of them. */
     suspend fun isAllowed(nodeUrl: String): Boolean {
-        return availableUrls().any { it == nodeUrl }
+        return availableUrls().any { it == nodeUrl } ||
+            chainRegistry.bulletInChain().nodes.nodes.any { it.unformattedUrl == nodeUrl }
     }
 
     suspend fun allWithSenderPriority(senderNodeUrl: String): List<String> {

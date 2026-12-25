@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.di
 
+import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.SayLoGroupsExtension
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -7,7 +8,6 @@ import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
 import io.paritytech.polkadotapp.feature_chats_api.domain.extension.ChatExtension
 import io.paritytech.polkadotapp.feature_chats_api.domain.middleware.bot.ChatBotStateController
-import io.paritytech.polkadotapp.feature_chats_impl.domain.extension.CoinagePaymentProcessingExtension
 import io.paritytech.polkadotapp.feature_chats_impl.domain.middleware.bot.RealChatBotStateController
 import io.paritytech.polkadotapp.feature_chats_impl.domain.middleware.bot.sample.SampleBot
 import javax.inject.Singleton
@@ -16,9 +16,8 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 internal interface ChatBotsModule {
     @Binds
-    @Singleton
     @IntoSet
-    fun bindCoinagePaymentProcessingExtension(impl: CoinagePaymentProcessingExtension): ChatExtension
+    fun bindSayLoGroupsExtension(impl: SayLoGroupsExtension): ChatExtension
 
     @Binds
     @Singleton

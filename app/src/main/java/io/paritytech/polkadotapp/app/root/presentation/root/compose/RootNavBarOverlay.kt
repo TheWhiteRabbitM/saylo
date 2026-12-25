@@ -1,5 +1,30 @@
 package io.paritytech.polkadotapp.app.root.presentation.root.compose
 
+import io.paritytech.polkadotapp.design.components.docklet.DockletGlassTheme
+import androidx.compose.ui.Alignment
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.expandVertically
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.BorderStroke
+import io.paritytech.polkadotapp.design.components.surface.PolkadotSurface
+import io.paritytech.polkadotapp.feature_connection_status_api.presentation.ChainHealthPanel
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.search.compose.AddContactStep
+import io.paritytech.polkadotapp.design.components.icon.vectors.NetworkStatus
+import io.paritytech.polkadotapp.design.components.icon.NovaIcons
+import io.paritytech.polkadotapp.common.R as RCommon
+import io.paritytech.polkadotapp.app.root.presentation.root.compose.components.ScanPanel
+import io.paritytech.polkadotapp.app.root.presentation.main.compose.title
+import io.paritytech.polkadotapp.app.root.presentation.main.compose.icon
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.slideInVertically
 import android.app.Activity
 import android.os.Build
 import android.view.View
@@ -79,10 +104,9 @@ private val FLING_VELOCITY_THRESHOLD = 125.dp
 private const val BEHIND_CARD_DIM = 1f - DockletMaterials.BehindCardBrightness
 
 /**
- * Hosts the global navigation bar as a right-edge pull-out. The bar sits off-screen with only a [NUB_WIDTH]
- * nub showing; dragging it left reveals it, and it springs into place on release. Tapping outside collapses
- * it. Its current intrusion (dp) is reported via [onOffset] so screens can shift aside. When [hidden] it is
- * not shown at all. On each screen entry ([screenKey] changes) the bar snaps back to its default posture.
+ * SayLo: hosts the full-width bottom bar on the main tabs only (hidden on every other screen, like
+ * WhatsApp and Telegram) and the add-contact panel (scan or search people) as a full-screen layer opened
+ * through [openScanPanelRequests]. The bar never intrudes sideways, so [onOffset] is always 0.
  */
 @Composable
 fun RootNavBarOverlay(
@@ -103,154 +127,123 @@ fun RootNavBarOverlay(
     onOffset: (Dp) -> Unit,
     onBarHeight: (Dp) -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
     val density = LocalDensity.current
-    val nubPx = with(density) { NUB_WIDTH.toPx() }
-    val flingVelocityPx = with(density) { FLING_VELOCITY_THRESHOLD.toPx() }
-    val pull = remember(scope, nubPx, flingVelocityPx) { TabBarPullState(scope, nubPx, flingVelocityPx) }
-    val cardState = rememberDockletCardState()
-    val backdrop = rememberDockletBackdrop(backdropSource)
     val focusManager = LocalFocusManager.current
+    val barVisible = !hidden && forceShown
+    var scanOpen by remember { mutableStateOf(false) }
+    var scanStep by remember { mutableStateOf(AddContactStep.Scan) }
     var keyboardRequested by remember { mutableStateOf(false) }
+    var networkStatusExpanded by remember { mutableStateOf(false) }
 
-    // Snap to the screen's default posture on first measure, on force toggle, and on every screen entry, so
-    // a screen never inherits the previous one's pulled-out position.
-    LaunchedEffect(pull.maxOffset, forceShown, screenKey) {
-        pull.snapToDefault(forceShown)
-    }
-    // Report the bar's visible width off snapshots, so the per-frame drag doesn't recompose the overlay.
-    LaunchedEffect(Unit) {
-        snapshotFlow { pull.visibleWidthPx }.collect { onOffset(with(density) { it.toDp() }) }
-    }
-    // Both intrusions have to be surrendered on hide, not just the horizontal one: the height is only ever
-    // measured while the bar is composed, so without this screens keep reserving the band it used to
-    // occupy — and ChatExtensionOverlayHost reads a non-zero height as "a bar is there" and drops its own
-    // navigation-bar padding.
-    LaunchedEffect(hidden) {
-        if (hidden) {
-            onOffset(0.dp)
-            onBarHeight(0.dp)
-        }
+    val closeScan = {
+        scanOpen = false
+        keyboardRequested = false
+        focusManager.clearFocus()
     }
 
-    val openCard: (DockletStep) -> Unit = { step ->
+    LaunchedEffect(Unit) { onOffset(0.dp) }
+    LaunchedEffect(barVisible) { if (!barVisible) onBarHeight(0.dp) }
+    LaunchedEffect(screenKey) { networkStatusExpanded = false }
+
+    openScanPanelRequests.collectAsEffect { _, _ ->
         onScannerTooltipDismiss()
-        cardState.open(step)
-        pull.openScan()
+        scanStep = AddContactStep.Scan
+        scanOpen = true
     }
 
-    openScanPanelRequests.collectAsEffect { _, _ -> openCard(DockletStep.Step1) }
+    // Opening a chat from the panel navigates away without closing it; leaving it open would swallow Back there.
+    LaunchedEffect(hidden) { if (hidden) closeScan() }
 
-    LaunchedEffect(pull.scanExpanded) {
-        if (pull.scanExpanded) {
-            cardState.open(DockletStep.Step1)
-        } else {
-            keyboardRequested = false
-            focusManager.clearFocus()
-            cardState.close()
-        }
+    if (scanOpen && !hidden) {
+        BackHandler { closeScan() }
+        OverlayBackCallback { closeScan() }
     }
 
-    val cardOpen = !hidden && pull.scanExpanded
-    // Composed only while open, so it registers after the screens' own BackHandlers and runs before them.
-    if (cardOpen) {
-        BackHandler { pull.collapsePanels() }
-        OverlayBackCallback { pull.collapsePanels() }
-    }
-
-    val scrimVisible by remember(hidden, forceShown) {
-        derivedStateOf { !hidden && (pull.panelExpanded || (pull.isOpen && !forceShown)) }
-    }
-
-    val tooltipVisible by remember(hidden, scannerTooltipVisible) {
-        derivedStateOf { !hidden && scannerTooltipVisible && pull.isFullyOpen }
-    }
-
-    val shade = PolkadotTheme.colors.bg.surface.overlay
     Box(modifier = Modifier.fillMaxSize()) {
-        if (!hidden) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .dockletBackdrop(
-                        backdrop = backdrop,
-                        shape = RectangleShape,
-                        sigma = { DockletMaterials.BehindCardBlurSigma * cardState.clampedProgress },
-                    )
-                    .drawBehind {
-                        drawRect(shade.copy(alpha = BEHIND_CARD_DIM * cardState.clampedProgress))
+        if (barVisible) {
+            val tabItems = BottomTab.availableEntries.map { tab ->
+                SayLoTabItem(
+                    key = tab,
+                    icon = tab.icon(),
+                    title = tab.title(),
+                    selected = tab == currentTab && !networkStatusExpanded,
+                    warning = tabWarnings[tab] == true,
+                    onClick = {
+                        networkStatusExpanded = false
+                        onTabSelected(tab)
                     },
-            )
-        }
-
-        if (scrimVisible) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                    ) {
-                        if (pull.panelExpanded) pull.collapsePanels() else pull.collapse()
-                    },
-            )
-        }
-
-        val edgeOffset: (Int) -> Int = { -it }
-        AnimatedVisibility(
-            visible = !hidden,
-            enter = slideInHorizontally(initialOffsetX = edgeOffset) + fadeIn(),
-            exit = slideOutHorizontally(targetOffsetX = edgeOffset) + fadeOut(),
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { translationX = -pull.offset },
-            ) {
-                RootNavBar(
-                    cardState = cardState,
-                    backdrop = backdrop,
-                    currentTab = currentTab,
-                    tabWarnings = tabWarnings,
-                    apps = openApps,
-                    appsExpanded = pull.appsExpanded,
-                    chainsHealth = chainsHealth,
-                    networkStatusExpanded = pull.networkStatusExpanded,
-                    scannerTooltipVisible = tooltipVisible,
-                    keyboardRequested = keyboardRequested,
-                    pullState = pull,
-                    forceShown = forceShown,
-                    onSlotClick = { target ->
-                        when (val action = dockletSlotTap(target = target, currentTab = currentTab, onMain = forceShown, cardOpen = pull.scanExpanded)) {
-                            DockletSlotAction.CloseCard -> pull.collapsePanels()
-                            DockletSlotAction.ToggleApps -> pull.toggleApps()
-                            DockletSlotAction.ToggleNetworkStatus -> pull.toggleNetworkStatus()
-                            // Selecting the tab you are already on adds no back-stack entry, so the
-                            // panel would otherwise stay up with its tab deselected.
-                            is DockletSlotAction.SelectTab -> {
-                                pull.collapsePanels()
-                                onTabSelected(action.tab)
-                            }
-                        }
-                    },
-                    onOpenCard = openCard,
-                    onCloseCard = {
-                        pull.collapsePanels()
-                        cardState.close()
-                    },
-                    onCardStepChange = { step ->
-                        cardState.changeStep(step)
-                        keyboardRequested = step == DockletStep.Step2
-                        if (step == DockletStep.Step1) focusManager.clearFocus()
-                    },
-                    onKeyboardRequest = { keyboardRequested = true },
-                    onAppClick = onAppClick,
-                    onAppClose = onAppClose,
-                    onScanHandled = { navigate -> pull.collapsePanels(); navigate?.invoke() },
-                    onScannerTooltipDismiss = onScannerTooltipDismiss,
-                    onRestingHeightChange = { if (!hidden) onBarHeight(it) },
-                    onBarWidthChange = pull::setBarWidth,
                 )
+            }
+            val networkTitle = stringResource(RCommon.string.bottom_nav_menu_network)
+            val items = run {
+                val network = SayLoTabItem(
+                    key = "network",
+                    icon = NovaIcons.NetworkStatus,
+                    title = networkTitle,
+                    selected = networkStatusExpanded,
+                    warning = false,
+                    onClick = { networkStatusExpanded = !networkStatusExpanded },
+                )
+                tabItems + network
+            }
+
+            Column(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+                AnimatedVisibility(
+                    visible = networkStatusExpanded,
+                    enter = expandVertically(expandFrom = Alignment.Bottom) + fadeIn(),
+                    exit = shrinkVertically(shrinkTowards = Alignment.Bottom) + fadeOut(),
+                ) {
+                    PolkadotSurface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = PolkadotTheme.spacings.medium, vertical = PolkadotTheme.spacings.small),
+                        shape = RoundedCornerShape(PolkadotTheme.radii.large),
+                        color = PolkadotTheme.colors.bg.surface.container,
+                        border = BorderStroke(PolkadotTheme.borders.default, PolkadotTheme.colors.stroke.primary),
+                    ) {
+                        ChainHealthPanel(model = chainsHealth)
+                    }
+                }
+                SayLoTabBar(
+                    modifier = Modifier.onSizeChanged { size -> onBarHeight(with(density) { size.height.toDp() }) },
+                    items = items,
+                )
+            }
+        }
+
+        AnimatedVisibility(
+            visible = !hidden && scanOpen,
+            enter = fadeIn() + slideInVertically(initialOffsetY = { it / 6 }),
+            exit = fadeOut() + slideOutVertically(targetOffsetY = { it / 6 }),
+        ) {
+            PolkadotSurface(
+                modifier = Modifier.fillMaxSize(),
+                color = PolkadotTheme.colors.bg.surface.main,
+            ) {
+                DockletGlassTheme {
+                    ScanPanel(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .windowInsetsPadding(WindowInsets.safeDrawing),
+                        step = scanStep,
+                        cameraActive = scanOpen && scanStep == AddContactStep.Scan,
+                        keyboardRequested = keyboardRequested,
+                        onSearchFieldClick = {
+                            scanStep = AddContactStep.Search
+                            keyboardRequested = true
+                        },
+                        onScanClick = {
+                            scanStep = AddContactStep.Scan
+                            keyboardRequested = false
+                            focusManager.clearFocus()
+                        },
+                        onClose = closeScan,
+                        onScanHandled = { navigate ->
+                            closeScan()
+                            navigate?.invoke()
+                        },
+                    )
+                }
             }
         }
     }

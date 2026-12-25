@@ -1,9 +1,12 @@
 package io.paritytech.polkadotapp.design.components.badge
 
+import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -27,16 +30,15 @@ fun IconBadge(
     PolkadotSurface(
         modifier = modifier,
         shape = PolkadotTheme.shapes.full,
-        color = PolkadotTheme.colors.bg.illustration.dark
+        color = PolkadotTheme.colors.bg.accent.copy(alpha = 0.16f)
     ) {
-        NovaIcon(
-            modifier = Modifier
-                .defaultMinSize(minWidth = 20.dp, minHeight = 20.dp)
-                .padding(PolkadotTheme.spacings.extraTiny)
-                .size(16.dp),
-            imageVector = icon,
-            tint = PolkadotTheme.colors.fg.primaryInverted
-        )
+        Box(modifier = Modifier.size(BadgeHeight), contentAlignment = Alignment.Center) {
+            NovaIcon(
+                modifier = Modifier.size(12.dp),
+                imageVector = icon,
+                tint = PolkadotTheme.colors.bg.accent
+            )
+        }
     }
 }
 
@@ -48,20 +50,23 @@ fun NumberBadge(
     PolkadotSurface(
         modifier = modifier,
         shape = PolkadotTheme.shapes.full,
-        color = PolkadotTheme.colors.bg.illustration.dark
+        color = PolkadotTheme.colors.bg.accent
     ) {
         Box(
             modifier = Modifier
-                .defaultMinSize(minWidth = 20.dp, minHeight = 20.dp)
-                .padding(
-                    vertical = PolkadotTheme.spacings.extraTiny,
-                    horizontal = PolkadotTheme.spacings.tiny
-                ),
+                .height(BadgeHeight)
+                .widthIn(min = BadgeHeight)
+                .padding(horizontal = 6.dp),
             contentAlignment = Alignment.Center
         ) {
+            // primaryInverted keeps the count readable on the light night-theme accent, where white falls to ~3:1.
             NovaText(
-                text = number.toString(),
-                style = PolkadotTheme.typography.caption.medium,
+                text = if (number > MAX_BADGE_NUMBER) "$MAX_BADGE_NUMBER+" else number.toString(),
+                style = PolkadotTheme.typography.caption.medium.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontFeatureSettings = "tnum",
+                    lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both)
+                ),
                 color = PolkadotTheme.colors.fg.primaryInverted,
                 maxLines = 1
             )
@@ -85,3 +90,6 @@ private fun NumberBadgePreview() {
         }
     }
 }
+
+private val BadgeHeight = 20.dp
+private const val MAX_BADGE_NUMBER = 99

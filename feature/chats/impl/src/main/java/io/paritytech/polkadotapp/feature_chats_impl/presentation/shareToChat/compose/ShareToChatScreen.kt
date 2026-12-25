@@ -2,6 +2,7 @@
 
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.shareToChat.compose
 
+import io.paritytech.polkadotapp.common.presentation.privacy.SayLoProtectedWindow
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -59,6 +60,7 @@ fun ShareToChatScreen(contract: ShareToChatContract) {
         shouldDismissOnBackPress = !state.isSending,
         shouldDismissOnClickOutside = !state.isSending,
     ) {
+        SayLoProtectedWindow(onLocked = contract::onDismissConfirmation)
         state.confirmation?.let { confirmation ->
             ShareConfirmationContent(
                 state = confirmation,

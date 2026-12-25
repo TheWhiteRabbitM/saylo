@@ -1,0 +1,214 @@
+package io.paritytech.polkadotapp.common.domain.privacy
+
+import android.content.Context
+import android.util.Base64
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import java.security.MessageDigest
+import java.security.SecureRandom
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
+import javax.inject.Inject
+import javax.inject.Singleton
+
+data class SayLoPrivacySettings(
+    val screenShield: Boolean,
+    val incognitoKeyboard: Boolean,
+    val appLock: Boolean,
+    val lockAfterSeconds: Int,
+    val biometricUnlock: Boolean,
+    val hasPin: Boolean,
+    val hasHiddenPin: Boolean,
+    val hasPanicPin: Boolean,
+    val instantNotifications: Boolean,
+)
+
+/** What the current unlocked session may show. */
+enum class SayLoSessionMode {
+    /** The lock screen covers the app. */
+    LOCKED,
+
+    /** Everything except hidden chats. */
+    NORMAL,
+
+    /** Everything, hidden chats included (opened with the hidden-chats PIN). */
+    REVEALED,
+
+    /** Opened with the panic PIN: the app looks freshly installed, no chat is shown. */
+    DECOY,
+}
+
+enum class SayLoPinKind(val key: String) { MAIN("pin_main"), HIDDEN("pin_hidden"), PANIC("pin_panic") }
+
+/**
+ * SayLo privacy switches, PINs (salted PBKDF2, never stored in clear), the per-session visibility mode
+ * and the set of hidden chats. Chat keys are the hex form of the chat id.
+ */
+@Singleton
+class SayLoPrivacy @Inject constructor(
+    @ApplicationContext context: Context,
+) {
+    private val prefs = context.getSharedPreferences("saylo_privacy", Context.MODE_PRIVATE)
+
+    private val settingsState = MutableStateFlow(readSettings())
+    private val modeState = MutableStateFlow(if (settingsState.value.appLock && settingsState.value.hasPin) SayLoSessionMode.LOCKED else SayLoSessionMode.NORMAL)
+    private val hiddenState = MutableStateFlow(prefs.getStringSet(KEY_HIDDEN, emptySet())!!.toSet())
+    private var backgroundedAt: Long? = null
+
+    val settings: StateFlow<SayLoPrivacySettings> = settingsState.asStateFlow()
+    val mode: StateFlow<SayLoSessionMode> = modeState.asStateFlow()
+    val hiddenChats: StateFlow<Set<String>> = hiddenState.asStateFlow()
+
+    fun isChatVisible(chatKey: String, mode: SayLoSessionMode = modeState.value, hidden: Set<String> = hiddenState.value): Boolean {
+        return when (mode) {
+            SayLoSessionMode.NORMAL -> chatKey !in hidden
+            SayLoSessionMode.REVEALED -> true
+            SayLoSessionMode.LOCKED, SayLoSessionMode.DECOY -> false
+        }
+    }
+
+    /** Notifications must not reveal the sender or text of hidden chats, nor anything while the decoy is open. */
+    fun shouldMaskNotification(chatKey: String): Boolean {
+        return chatKey in hiddenState.value || modeState.value == SayLoSessionMode.DECOY
+    }
+
+    fun setHidden(chatKey: String, hidden: Boolean) {
+        hiddenState.update { if (hidden) it + chatKey else it - chatKey }
+        prefs.edit().putStringSet(KEY_HIDDEN, hiddenState.value).apply()
+    }
+
+    fun setScreenShield(enabled: Boolean) = putBoolean(KEY_SCREEN_SHIELD, enabled)
+
+    fun setIncognitoKeyboard(enabled: Boolean) = putBoolean(KEY_INCOGNITO_KEYBOARD, enabled)
+
+    fun setInstantNotifications(enabled: Boolean) = putBoolean(KEY_INSTANT_NOTIFICATIONS, enabled)
+
+    fun setBiometricUnlock(enabled: Boolean) = putBoolean(KEY_BIOMETRIC, enabled)
+
+    fun setLockAfterSeconds(seconds: Int) {
+        prefs.edit().putInt(KEY_LOCK_AFTER, seconds).apply()
+        settingsState.value = readSettings()
+    }
+
+    /** App lock needs a main PIN; turning it off also clears the hidden-chats and panic PINs that rely on it. */
+    fun setAppLock(enabled: Boolean) {
+        if (enabled && !settingsState.value.hasPin) return
+        val editor = prefs.edit().putBoolean(KEY_APP_LOCK, enabled)
+        if (!enabled) {
+            SayLoPinKind.entries.forEach { editor.remove(it.key) }
+            // Without the hidden-chats PIN nothing can reveal them again, so they return to the list.
+            editor.putStringSet(KEY_HIDDEN, emptySet())
+            hiddenState.value = emptySet()
+        }
+        editor.apply()
+        settingsState.value = readSettings()
+        if (!enabled) modeState.value = SayLoSessionMode.NORMAL
+    }
+
+    /** Returns false when [pin] is already used by another kind, so each PIN opens exactly one mode. */
+    fun setPin(kind: SayLoPinKind, pin: String?): Boolean {
+        if (pin == null) {
+            val editor = prefs.edit().remove(kind.key)
+            if (kind == SayLoPinKind.HIDDEN) {
+                editor.putStringSet(KEY_HIDDEN, emptySet())
+                hiddenState.value = emptySet()
+            }
+            editor.apply()
+            settingsState.value = readSettings()
+            return true
+        }
+        val clash = SayLoPinKind.entries.any { it != kind && matches(it, pin) }
+        if (clash) return false
+
+        val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
+        val value = encode(salt) + ":" + encode(hash(pin, salt))
+        prefs.edit().putString(kind.key, value).apply()
+        settingsState.value = readSettings()
+        return true
+    }
+
+    fun unlockWithPin(pin: String): Boolean {
+        val mode = when {
+            matches(SayLoPinKind.MAIN, pin) -> SayLoSessionMode.NORMAL
+            matches(SayLoPinKind.HIDDEN, pin) -> SayLoSessionMode.REVEALED
+            matches(SayLoPinKind.PANIC, pin) -> SayLoSessionMode.DECOY
+            else -> return false
+        }
+        modeState.value = mode
+        return true
+    }
+
+    fun unlockWithBiometrics() {
+        modeState.value = SayLoSessionMode.NORMAL
+    }
+
+    fun lockNow() {
+        if (settingsState.value.appLock && settingsState.value.hasPin) {
+            modeState.value = SayLoSessionMode.LOCKED
+        } else {
+            modeState.value = SayLoSessionMode.NORMAL
+        }
+    }
+
+    fun onAppBackgrounded() {
+        backgroundedAt = System.currentTimeMillis()
+    }
+
+    fun onAppForegrounded() {
+        val since = backgroundedAt ?: return
+        backgroundedAt = null
+        val settings = settingsState.value
+        if (!settings.appLock || !settings.hasPin) return
+        if (System.currentTimeMillis() - since >= settings.lockAfterSeconds * 1000L) {
+            modeState.value = SayLoSessionMode.LOCKED
+        }
+    }
+
+    private fun matches(kind: SayLoPinKind, pin: String): Boolean {
+        val stored = prefs.getString(kind.key, null) ?: return false
+        val parts = stored.split(":")
+        if (parts.size != 2) return false
+        val salt = decode(parts[0])
+        return MessageDigest.isEqual(hash(pin, salt), decode(parts[1]))
+    }
+
+    private fun hash(pin: String, salt: ByteArray): ByteArray {
+        val spec = PBEKeySpec(pin.toCharArray(), salt, PBKDF2_ITERATIONS, 256)
+        return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+    }
+
+    private fun putBoolean(key: String, value: Boolean) {
+        prefs.edit().putBoolean(key, value).apply()
+        settingsState.value = readSettings()
+    }
+
+    private fun readSettings() = SayLoPrivacySettings(
+        screenShield = prefs.getBoolean(KEY_SCREEN_SHIELD, true),
+        incognitoKeyboard = prefs.getBoolean(KEY_INCOGNITO_KEYBOARD, true),
+        appLock = prefs.getBoolean(KEY_APP_LOCK, false),
+        lockAfterSeconds = prefs.getInt(KEY_LOCK_AFTER, 60),
+        biometricUnlock = prefs.getBoolean(KEY_BIOMETRIC, false),
+        hasPin = prefs.contains(SayLoPinKind.MAIN.key),
+        hasHiddenPin = prefs.contains(SayLoPinKind.HIDDEN.key),
+        hasPanicPin = prefs.contains(SayLoPinKind.PANIC.key),
+        instantNotifications = prefs.getBoolean(KEY_INSTANT_NOTIFICATIONS, false),
+    )
+
+    private fun encode(bytes: ByteArray) = Base64.encodeToString(bytes, Base64.NO_WRAP)
+
+    private fun decode(value: String) = Base64.decode(value, Base64.NO_WRAP)
+
+    private companion object {
+        const val PBKDF2_ITERATIONS = 60_000
+        const val KEY_SCREEN_SHIELD = "screen_shield"
+        const val KEY_INCOGNITO_KEYBOARD = "incognito_keyboard"
+        const val KEY_APP_LOCK = "app_lock"
+        const val KEY_LOCK_AFTER = "lock_after"
+        const val KEY_BIOMETRIC = "biometric_unlock"
+        const val KEY_INSTANT_NOTIFICATIONS = "instant_notifications"
+        const val KEY_HIDDEN = "hidden_chats"
+    }
+}

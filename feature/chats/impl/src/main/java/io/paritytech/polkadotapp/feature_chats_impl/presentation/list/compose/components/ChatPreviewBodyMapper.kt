@@ -1,5 +1,7 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.list.compose.components
 
+import io.paritytech.polkadotapp.design.components.icon.vectors.MicOutlined
+import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoMessageMeta
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -80,9 +82,14 @@ private fun LastMessageUiModel.toPreviewBody(username: String): ChatPreviewBody 
             username
         ).asPlainBody()
 
-        is LastMessageUiModel.Text -> (
-            if (isIncoming) message else stringResource(R.string.chat_message_last_outgoing, message)
-            ).asPlainBody()
+        is LastMessageUiModel.Text -> {
+            val shown = if (SayLoMessageMeta.extract(message)?.containsKey(SayLoMessageMeta.VIEW_ONCE) == true) {
+                stringResource(R.string.view_once_notification)
+            } else {
+                SayLoMessageMeta.strip(message)
+            }
+            (if (isIncoming) shown else stringResource(R.string.chat_message_last_outgoing, shown)).asPlainBody()
+        }
 
         is LastMessageUiModel.Token -> stringResource(
             if (isIncoming) R.string.chat_last_message_token_incoming else R.string.chat_last_message_token_outgoing,
@@ -200,12 +207,14 @@ private fun MessageAttachmentType.icon(): ImageVector = when (this) {
     MessageAttachmentType.IMAGE -> NovaIcons.PhotoSolid
     MessageAttachmentType.VIDEO -> NovaIcons.VideoOutlined
     MessageAttachmentType.FILE -> NovaIcons.FileOutlined
+    MessageAttachmentType.VOICE -> NovaIcons.MicOutlined
 }
 
 private fun MessageAttachmentType.collectionPluralRes(): Int = when (this) {
     MessageAttachmentType.IMAGE -> R.plurals.chat_last_message_media_collection_photos
     MessageAttachmentType.VIDEO -> R.plurals.chat_last_message_media_collection_videos
-    MessageAttachmentType.FILE -> R.plurals.chat_last_message_media_collection_files
+    MessageAttachmentType.FILE,
+    MessageAttachmentType.VOICE -> R.plurals.chat_last_message_media_collection_files
 }
 
 private fun CharSequence.asPlainBody(): ChatPreviewBody = ChatPreviewBody(text = ensureAnnotatedString())

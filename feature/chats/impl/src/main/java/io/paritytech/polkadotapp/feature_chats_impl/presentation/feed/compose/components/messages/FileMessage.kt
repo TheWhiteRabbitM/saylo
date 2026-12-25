@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.messages
 
+import io.paritytech.polkadotapp.design.theme.SayLoChatColors
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
@@ -153,8 +154,8 @@ private fun FileIcon(direction: ChatMessageUiModel.Direction) {
         }
 
         ChatMessageUiModel.Direction.OUTGOING -> {
-            iconColor = PolkadotTheme.colors.fg.primaryInverted
-            backgroundColor = PolkadotTheme.colors.bg.surface.nestedInverted
+            iconColor = SayLoChatColors.onOutgoing
+            backgroundColor = SayLoChatColors.outgoingNested
         }
     }
 

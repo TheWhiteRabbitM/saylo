@@ -1,5 +1,10 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose
 
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.input.LocalVoiceInput
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.input.VoiceInput
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.menu.SayLoMenuCallbacks
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.LocalSendLongPress
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +49,8 @@ import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.co
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.messages.LocalChatFeedTimestampAnchor
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.models.*
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.utils.LocalChatFooterHeight
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.voice.LocalVoicePlayer
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.voice.rememberVoicePlayer
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.formatter.ChatMessageTimeFormatter
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.formatter.LocalChatMessageTimeFormatter
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.compose.chatMediaFeedFooter
@@ -89,6 +96,19 @@ fun ChatFeedScreen(contract: ChatFeedContract) {
         }
     }
 
+    val voiceRecording by contract.voiceRecording.collectAsStateWithLifecycle()
+    val voiceInput = VoiceInput(
+        recording = voiceRecording,
+        onStart = contract::onVoiceStart,
+        onDiscard = contract::onVoiceDiscard,
+        onSend = contract::onVoiceSend,
+    )
+
+    CompositionLocalProvider(
+        LocalSendLongPress provides contract::onSendLongPress,
+        LocalVoiceInput provides voiceInput,
+        LocalVoicePlayer provides rememberVoicePlayer(),
+    ) {
     ChatFeedScreenInternal(
         displayState = displayState,
         config = config,
@@ -127,6 +147,7 @@ fun ChatFeedScreen(contract: ChatFeedContract) {
             contract.onMessageAction(MessageAction.LongPress(message))
         }
     )
+    }
 
     ChatFeedMenu(
         state = menuState,
@@ -137,7 +158,19 @@ fun ChatFeedScreen(contract: ChatFeedContract) {
         onBlockUserRequest = contract::onBlockUserRequest,
         onBlockUserConfirm = contract::onBlockUserConfirm,
         onDeclineChatRequestConfirm = contract::onDeclineChatRequestConfirm,
-        onCancelChatRequestConfirm = contract::onCancelChatRequestConfirm
+        onCancelChatRequestConfirm = contract::onCancelChatRequestConfirm,
+        sayLoCallbacks = SayLoMenuCallbacks(
+            canViewOnce = contract.canSendViewOnce,
+            onAction = contract::onSayLoMenuAction,
+            onTimerSelected = contract::onDisappearingTimerSelected,
+            onVerifiedChange = contract::onSecurityVerifiedChange,
+            onScanSecurityCode = contract::onScanSecurityCode,
+            onCallNoticeAccepted = contract::onCallNoticeAccepted,
+            onPollSubmit = contract::onPollSubmit,
+            onSendViewOnce = contract::onSendViewOnce,
+            onScheduleSend = contract::onScheduleSend,
+            onMakePrivateAgain = contract::onMakeChatPrivateAgain,
+        ),
     )
 
     when (popupState) {

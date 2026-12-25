@@ -197,7 +197,7 @@ data class Active(
 
         val newExpiry = StatementExpiry.nextAfter(expiry)
         val newRequest = StatementTransportEvent.Request(
-            requestId = generateNewRequestId(),
+            requestId = generateNewRequestId(newRequestMessages),
             expiry = newExpiry,
             messages = newRequestMessages
         )
@@ -268,7 +268,7 @@ data class Active(
         val newExpiry = StatementExpiry.nextAfter(expiry, statementLifetime)
 
         val request = StatementTransportEvent.Request(
-            requestId = generateNewRequestId(),
+            requestId = generateNewRequestId(split.fitsInRequest),
             expiry = newExpiry,
             messages = split.fitsInRequest
         )
@@ -292,7 +292,7 @@ data class Active(
         val newExpiry = StatementExpiry.nextAfter(expiry, statementLifetime)
 
         val request = StatementTransportEvent.Request(
-            requestId = generateNewRequestId(),
+            requestId = generateNewRequestId(split.fitsInRequest),
             expiry = newExpiry,
             messages = split.fitsInRequest
         )

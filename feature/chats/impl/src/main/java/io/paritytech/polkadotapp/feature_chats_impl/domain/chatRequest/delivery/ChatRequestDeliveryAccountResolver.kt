@@ -38,11 +38,9 @@ class ChatRequestDeliveryAccountResolver @Inject constructor(
         return identitySigningGate.ensureConsent(contact.accountId).flatMap { signers.usernameSigner(contact, period) }
     }
 
-    /** Our own account when the user already allowed it for this chat; null otherwise. Never asks. */
+    /** Always null in SayLo: a copy signed by our own account is never re-sent. */
     suspend fun consentedUsernameSigner(contact: Contact, period: UInt): Result<ChatRequestDeliverySigner?> {
-        if (!identitySigningGate.hasConsent(contact.accountId)) return Result.success(null)
-
-        return signers.usernameSigner(contact, period)
+        return Result.success(null)
     }
 
     private suspend fun resolve(
@@ -52,7 +50,7 @@ class ChatRequestDeliveryAccountResolver @Inject constructor(
     ): Result<ChatRequestDeliverySigner> {
         val period = allocator.currentPeriod()
 
-        return anonymousSigner(requestId, period, deriveAccount).flatRecover { error -> fallBackIfNoSlot(contact, period, error) }
+        return anonymousSigner(requestId, period, deriveAccount).flatRecover { error -> fallBackIfNoSlot(period, error) }
     }
 
     private suspend fun anonymousSigner(
@@ -66,10 +64,12 @@ class ChatRequestDeliveryAccountResolver @Inject constructor(
         }
     }
 
-    private suspend fun fallBackIfNoSlot(contact: Contact, period: UInt, error: Throwable): Result<ChatRequestDeliverySigner> {
+    private suspend fun fallBackIfNoSlot(period: UInt, error: Throwable): Result<ChatRequestDeliverySigner> {
         if (error !is NotificationAllocationError.NoFreeSlotInPeriod) return Result.failure(error)
 
-        Timber.i("chatRequestDelivery: no notification slot this period; our own account needs the user's consent")
-        return usernameSignerIfAllowed(contact, period)
+        // SayLo never signs a request with the username account: anyone reading the chain would see who wrote to whom.
+        // The request waits and is retried until a notification slot is free again.
+        Timber.i("chatRequestDelivery: no notification slot in period $period; waiting instead of signing with our own account")
+        return Result.failure(error)
     }
 }

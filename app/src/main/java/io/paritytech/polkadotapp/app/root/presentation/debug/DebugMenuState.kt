@@ -5,6 +5,7 @@ import androidx.compose.runtime.Immutable
 @Immutable
 data class DebugMenuState(
     val isSharingLogs: Boolean = false,
+    val isTestingBulletin: Boolean = false,
     val showSpaBrowserDialog: Boolean = false,
     val hasJWTToken: Boolean = false,
     val coinageDebugWidgetsEnabled: Boolean = true,

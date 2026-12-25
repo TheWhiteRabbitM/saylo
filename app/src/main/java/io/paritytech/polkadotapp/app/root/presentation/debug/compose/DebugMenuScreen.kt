@@ -47,6 +47,7 @@ fun DebugMenuScreen(contract: DebugMenuContract) {
         state = state,
         onBackClick = contract::onBackClick,
         onShareLogsClick = contract::onShareLogsClick,
+        onBulletinTestClick = contract::onBulletinTestClick,
         onCopyWalletAccountClick = contract::onCopyWalletAccountClick,
         onCopyWalletMnemonicClick = contract::onCopyWalletMnemonicClick,
         onProductBotsClick = contract::onProductBotsClick,
@@ -67,6 +68,7 @@ private fun DebugMenuScreenInternal(
     onCopyWalletAccountClick: () -> Unit,
     onCopyWalletMnemonicClick: () -> Unit,
     onShareLogsClick: () -> Unit,
+    onBulletinTestClick: () -> Unit,
     onProductBotsClick: () -> Unit,
     onOpenSpaBrowserClick: () -> Unit,
     onSpaBrowserUrlEntered: (String) -> Unit,
@@ -121,6 +123,14 @@ private fun DebugMenuScreenInternal(
                 title = stringResource(RCommon.string.debug_menu_share_logs),
                 enabled = !state.isSharingLogs,
                 onClick = onShareLogsClick
+            )
+
+            VerticalSpacer { mediumIncreased }
+
+            DebugMenuItem(
+                title = stringResource(RCommon.string.debug_menu_bulletin_test),
+                enabled = !state.isTestingBulletin,
+                onClick = onBulletinTestClick
             )
 
             VerticalSpacer { mediumIncreased }
@@ -274,6 +284,7 @@ private fun DebugMenuScreenPreview() {
             onCopyWalletAccountClick = {},
             onCopyWalletMnemonicClick = {},
             onShareLogsClick = {},
+            onBulletinTestClick = {},
             onProductBotsClick = {},
             onOpenSpaBrowserClick = {},
             onSpaBrowserUrlEntered = {},

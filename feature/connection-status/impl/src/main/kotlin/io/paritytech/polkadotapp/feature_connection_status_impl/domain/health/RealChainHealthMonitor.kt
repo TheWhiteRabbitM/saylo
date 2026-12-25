@@ -51,8 +51,13 @@ class RealChainHealthMonitor @Inject constructor(
     private val networkStateService: NetworkStateService,
     private val probes: Set<@JvmSuppressWildcards ChainHealthProbe>,
 ) : ChainHealthMonitor {
+    // A build may ship without some known chain (e.g. no public Bulletin endpoint): watch only configured ones,
+    // since getChain() on a missing id throws and would take the combined flow down for every chain.
     override fun observeChainsHealth(): Flow<List<ChainHealth>> =
-        monitoredChainIds().map(::observeChainHealth).combine()
+        chainRegistry.chainsById
+            .map { chainsById -> monitoredChainIds().filter { it in chainsById } }
+            .distinctUntilChanged()
+            .flatMapLatest { chainIds -> chainIds.map(::observeChainHealth).combine() }
 
     private fun monitoredChainIds(): List<ChainId> = listOf(
         knownChains.people,

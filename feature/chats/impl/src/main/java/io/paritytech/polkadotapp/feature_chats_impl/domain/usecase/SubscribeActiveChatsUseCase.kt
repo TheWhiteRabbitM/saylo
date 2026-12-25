@@ -1,5 +1,8 @@
 package io.paritytech.polkadotapp.feature_chats_impl.domain.usecase
 
+import io.paritytech.polkadotapp.feature_chats_api.domain.model.privacyKey
+import kotlinx.coroutines.flow.combine
+import io.paritytech.polkadotapp.common.domain.privacy.SayLoPrivacy
 import io.paritytech.polkadotapp.common.data.memory.ComputationalScope
 import io.paritytech.polkadotapp.common.domain.model.AccountId
 import io.paritytech.polkadotapp.common.utils.combineToPair
@@ -29,6 +32,7 @@ class SubscribeActiveChatsUseCase @Inject constructor(
     private val contactsRepository: ContactsRepository,
     private val chatExtensionRegistry: ChatExtensionRegistry,
     private val chatDisplayGenerator: ChatDisplayGenerator,
+    private val privacy: SayLoPrivacy,
 ) {
     context(scope: ComputationalScope)
     operator fun invoke(): Flow<List<Chat>> = combineToPair(
@@ -37,11 +41,11 @@ class SubscribeActiveChatsUseCase @Inject constructor(
     ).flatMapLatest { (activeExtensions, contacts) ->
         val context = buildActiveChatsContext(activeExtensions, contacts)
 
-        chatEngine.subscribeChatSummaries()
-            .map { summaries ->
+        combine(chatEngine.subscribeChatSummaries(), privacy.mode, privacy.hiddenChats) { summaries, mode, hidden ->
                 summaries.mapNotNull { summary ->
                     val chatId = summary.chatId
                     if (!context.isChatActive(chatId)) return@mapNotNull null
+                    if (!privacy.isChatVisible(chatId.privacyKey(), mode, hidden)) return@mapNotNull null
 
                     val display = constructChatDisplay(chatId, summary, context.activeContactsById) ?: return@mapNotNull null
 

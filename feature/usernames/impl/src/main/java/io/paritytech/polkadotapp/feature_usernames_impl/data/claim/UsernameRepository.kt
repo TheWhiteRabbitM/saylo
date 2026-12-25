@@ -14,6 +14,7 @@ import io.paritytech.polkadotapp.feature_usernames_impl.data.claim.network.api.m
 import io.paritytech.polkadotapp.feature_usernames_impl.data.claim.network.api.model.UsernameClaimRequest
 import io.paritytech.polkadotapp.feature_usernames_impl.data.claim.network.api.model.UsernameClaimResponse
 import io.paritytech.polkadotapp.feature_usernames_impl.data.claim.network.api.model.toDomain
+import io.paritytech.polkadotapp.feature_usernames_impl.data.search.OnChainUsernameDirectory
 import io.paritytech.polkadotapp.feature_usernames_impl.domain.UsernamesChainProvider
 import io.paritytech.polkadotapp.feature_usernames_impl.domain.model.ClaimUsernameParams
 import io.paritytech.polkadotapp.feature_usernames_impl.domain.model.RegistrationQueueStatus
@@ -37,7 +38,8 @@ interface UsernameRepository {
 
 class RealUsernameRepository @Inject constructor(
     private val api: UsernameApi,
-    private val usernamesChainProvider: UsernamesChainProvider
+    private val usernamesChainProvider: UsernamesChainProvider,
+    private val onChainUsernameDirectory: OnChainUsernameDirectory,
 ) : UsernameRepository {
     override suspend fun getVerifier(): Result<String> = runCancellableCatching {
         api.getAttester().attester
@@ -57,12 +59,9 @@ class RealUsernameRepository @Inject constructor(
         .flatten()
         .mapError(Throwable::toBackendRequestError)
 
-    override suspend fun searchUsernames(query: String): Result<List<FoundUser>> = runCatching {
-        val chain = usernamesChainProvider.chain()
-        val usernames = api.searchUsernames(query).usernames
-        usernames
-            .filterNot { it.accountId.isNullOrEmpty() }
-            .mapNotNull { it.toDomain(chain) }
+    // SayLo: search reads DotnsGateway.AccountNames on Asset Hub instead of the Parity backend.
+    override suspend fun searchUsernames(query: String): Result<List<FoundUser>> {
+        return onChainUsernameDirectory.search(query)
     }
 
     override suspend fun claimUsername(params: ClaimUsernameParams): Result<UsernameClaimResult> = runCancellableCatching {

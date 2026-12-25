@@ -41,7 +41,6 @@ fun ChatMessageSurface(
 ) {
     val shape = when {
         style == ChatMessageSurfaceStyle.Transparent -> PolkadotTheme.shapes.zero
-        !grouping.isTopAttached && !grouping.isBottomAttached -> PolkadotTheme.shapes.mediumIncreased
         else -> chatBubbleCorners(direction = direction, grouping = grouping, style = style).toShape()
     }
 
@@ -98,10 +97,11 @@ internal fun chatBubbleCorners(
     style: ChatMessageSurfaceStyle
 ): ChatBubbleCorners {
     val full = PolkadotTheme.radii.mediumIncreased
-    val tail = PolkadotTheme.radii.small
+    val tail = 4.dp
 
     val topInside = if (grouping.isTopAttached) tail else full
-    val bottomInside = if (grouping.isBottomAttached) tail else full
+    // SayLo: the last bubble of a group keeps a small "tail" corner on the sender's side.
+    val bottomInside = tail
 
     return when {
         style == ChatMessageSurfaceStyle.Transparent -> ChatBubbleCorners(0.dp, 0.dp, 0.dp, 0.dp)

@@ -56,6 +56,7 @@ import io.paritytech.polkadotapp.database.dao.StorageDao
 import io.paritytech.polkadotapp.database.dao.TokenBalanceDao
 import io.paritytech.polkadotapp.database.dao.TokenPriceDao
 import io.paritytech.polkadotapp.database.dao.TrackedExtrinsicDao
+import io.paritytech.polkadotapp.database.encryption.EncryptedOpenHelperFactory
 import io.paritytech.polkadotapp.database.migrations.ChatMessageContentMigration
 import io.paritytech.polkadotapp.database.migrations.Migration10To11
 import io.paritytech.polkadotapp.database.migrations.Migration12To13
@@ -316,6 +317,7 @@ abstract class AppDatabase : RoomDatabase() {
         ): AppDatabase {
             return Room
                 .databaseBuilder(context.applicationContext, AppDatabase::class.java, "app_v2.db")
+                .openHelperFactory(EncryptedOpenHelperFactory(context.applicationContext))
                 .addAppMigrations(preferences, chatMessageContentMigrations)
                 .build()
         }

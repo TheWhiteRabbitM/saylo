@@ -1,4 +1,4 @@
-# Contributing to Polkadot Android
+# Contributing to SayLo
 
 Thanks for your interest in contributing! This project welcomes issues and pull
 requests. This guide explains how to get set up, what we expect in a
@@ -12,9 +12,8 @@ contribution, and how changes get reviewed and merged.
   before investing in a PR, so we can align on direction.
 - **Submit a fix or improvement** — open a pull request (see below).
 
-For **security vulnerabilities, do not open a public issue.** Follow the
-reporting process described in
-[Parity's security policy](https://github.com/paritytech/.github/blob/main/SECURITY.md).
+For **security vulnerabilities, do not post the details in a public issue.** Use
+"Report a vulnerability" in this repository's Security tab.
 
 ## Getting Set Up
 

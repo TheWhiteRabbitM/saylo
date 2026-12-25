@@ -1,5 +1,7 @@
 package io.paritytech.polkadotapp.feature_chats_impl.domain.chatRequest.renewal
 
+import io.paritytech.polkadotapp.common.utils.logFailure
+import timber.log.Timber
 import io.paritytech.polkadotapp.common.domain.model.AccountId
 import io.paritytech.polkadotapp.common.utils.flatMap
 import io.paritytech.polkadotapp.common.utils.runCancellableCatching
@@ -26,8 +28,21 @@ class ChatRequestRenewer @Inject constructor(
     private val renewer: OneShotDeliveryRenewer,
 ) {
     suspend fun renew(): Result<Unit> = runCancellableCatching {
-        contactsRepository.getContactsWithRenewablePendingRequests().mapNotNull(::toCandidate)
+        val pending = contactsRepository.getContactsWithRenewablePendingRequests()
+        val (expired, live) = pending.partition { it.isPastRenewalLimit() }
+        // SayLo: a lite person gets 16 anonymous notification slots a day, so an unanswered request stops after a week.
+        expired.forEach { entry ->
+            val request = entry.pendingChatRequest ?: return@forEach
+            Timber.i("chatRequestRenewal: request ${request.id} unanswered for $MAX_RENEWAL_DAYS days; not renewing")
+            publisher.markFailed(request).logFailure("Failed to mark expired request ${request.id}")
+        }
+        live.mapNotNull(::toCandidate)
     }.flatMap { candidates -> renewer.renew(candidates) }
+
+    private fun ContactWithChatRequest.isPastRenewalLimit(): Boolean {
+        val request = pendingChatRequest ?: return false
+        return System.currentTimeMillis() - request.timestamp > MAX_RENEWAL_DAYS * DAY_MS
+    }
 
     private fun toCandidate(entry: ContactWithChatRequest): RenewableDelivery? {
         val request = entry.pendingChatRequest ?: return null
@@ -62,3 +77,6 @@ class ChatRequestRenewer @Inject constructor(
         }
     }
 }
+
+private const val MAX_RENEWAL_DAYS = 7L
+private const val DAY_MS = 24L * 60 * 60 * 1000

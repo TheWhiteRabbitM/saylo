@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_usernames_impl.presentation.claim.compose
 
+import io.paritytech.polkadotapp.feature_usernames_impl.presentation.common.PickUpDropLink
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -165,7 +166,9 @@ fun PickUsernameScreen(contract: ClaimUsernameContract) {
         ClaimUsernameProgress.CREATING,
         ClaimUsernameProgress.RECOVERING -> FullScreenLoadingContent(state.progress)
         ClaimUsernameProgress.NONE,
-        ClaimUsernameProgress.CLAIMING -> PickUsernameScreenInternal(
+        ClaimUsernameProgress.CLAIMING -> if (!state.isRegistrationAvailable) {
+            RegistrationGuide(state = state, contract = contract)
+        } else PickUsernameScreenInternal(
             username = state.username,
             onUsernameChanged = contract::onUsernameChanged,
             onDigitsChanged = contract::onDigitsChanged,
@@ -299,6 +302,10 @@ private fun PickUsernameScreenInternal(
                         style = PolkadotTheme.typography.body.medium,
                     )
                 }
+
+                VerticalSpacer { large }
+
+                PickUpDropLink()
 
                 VerticalSpacer { large }
             }

@@ -23,6 +23,7 @@ import io.paritytech.polkadotapp.test_shared.eq
 import io.paritytech.polkadotapp.test_shared.eqUInt
 import io.paritytech.polkadotapp.test_shared.whenever
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -111,7 +112,7 @@ class RealStatementStoreSlotRenewerTest {
     // -- End-to-end renewer tests --
 
     @Test
-    fun `renewer - no priority - full capacity - mixed results - mark successes, delete failures`() = runBlocking<Unit> {
+    fun `renewer - no priority - full capacity - mixed results - mark successes, delete failures`() = runTest {
         val rows = listOf(
             row(id = 10, accountId = accountA, since = 300, priority = SlotPriority.Normal),
             row(id = 20, accountId = accountA, since = 200, priority = SlotPriority.Normal),
@@ -125,13 +126,14 @@ class RealStatementStoreSlotRenewerTest {
         val result = renewer.renew(context, priorityAccount = null)
 
         assertSuccess(result)
+        // The first row always goes first; the other two follow in random order, so either may be the rejected one.
         verifyMarkedRenewed(id = 10)
-        verifyDeletedById(id = 20)
-        verifyMarkedRenewed(id = 30)
+        verify(allocationRepository, times(2)).markRenewed(anyLong(), anyUInt(), any(), anyUInt(), any())
+        verify(allocationRepository, times(1)).deleteById(anyLong())
     }
 
     @Test
-    fun `renewer - no priority - overflow - newest renewed, oldest deleted`() = runBlocking<Unit> {
+    fun `renewer - no priority - overflow - newest renewed, oldest deleted`() = runTest {
         val rows = listOf(
             row(id = 10, accountId = accountA, since = 100, priority = SlotPriority.Normal), // oldest
             row(id = 20, accountId = accountA, since = 200, priority = SlotPriority.Normal),
@@ -150,7 +152,7 @@ class RealStatementStoreSlotRenewerTest {
     }
 
     @Test
-    fun `renewer - with priority - overflow - target's older row beats other's newer row`() = runBlocking<Unit> {
+    fun `renewer - with priority - overflow - target's older row beats other's newer row`() = runTest {
         val rows = listOf(
             row(id = 10, accountId = accountA, since = 100, priority = SlotPriority.Normal), // t_old
             row(id = 20, accountId = accountB, since = 500, priority = SlotPriority.Normal), // b_newest
@@ -167,7 +169,7 @@ class RealStatementStoreSlotRenewerTest {
     }
 
     @Test
-    fun `renewer - with priority - ample capacity - all renewed regardless of account`() = runBlocking<Unit> {
+    fun `renewer - with priority - ample capacity - all renewed regardless of account`() = runTest {
         val rows = listOf(
             row(id = 10, accountId = accountA, since = 100, priority = SlotPriority.Normal),
             row(id = 20, accountId = accountB, since = 200, priority = SlotPriority.Normal),
@@ -185,7 +187,7 @@ class RealStatementStoreSlotRenewerTest {
     }
 
     @Test
-    fun `renewer - submit failure - failing row deleted, succeeding row renewed`() = runBlocking<Unit> {
+    fun `renewer - submit failure - failing row deleted, succeeding row renewed`() = runTest {
         val rows = listOf(
             row(id = 10, accountId = accountA, since = 200, priority = SlotPriority.Normal),
             row(id = 20, accountId = accountA, since = 100, priority = SlotPriority.Normal),
@@ -202,7 +204,25 @@ class RealStatementStoreSlotRenewerTest {
     }
 
     @Test
-    fun `renewer - no stale rows - skips load and submit`() = runBlocking<Unit> {
+    fun `renewer - network failure - unsent row kept for the next run, sent row renewed`() = runTest {
+        val rows = listOf(
+            row(id = 10, accountId = accountA, since = 200, priority = SlotPriority.Normal),
+            row(id = 20, accountId = accountA, since = 100, priority = SlotPriority.Normal),
+        )
+        withStaleRows(rows)
+        withFreeSeqs(listOf(0u, 1u))
+        whenever(extrinsicService.submitExtrinsicsAndAwaitInBlock(any(), any(), any(), any()))
+            .thenReturn(Result.success(listOf(success())), Result.failure(RuntimeException("no network")))
+
+        val result = renewer.renew(context, priorityAccount = null)
+
+        assertTrue(result.isFailure)
+        verifyMarkedRenewed(id = 10)
+        verify(allocationRepository, never()).deleteById(anyLong())
+    }
+
+    @Test
+    fun `renewer - no stale rows - skips load and submit`() = runTest {
         withStaleRows(emptyList())
 
         val result = renewer.renew(context, priorityAccount = null)
@@ -213,7 +233,7 @@ class RealStatementStoreSlotRenewerTest {
     }
 
     @Test
-    fun `renewer - composite sort with priority + priority-account - high target beats normal target newest`() = runBlocking<Unit> {
+    fun `renewer - composite sort with priority + priority-account - high target beats normal target newest`() = runTest {
         val rows = listOf(
             row(id = 10, accountId = accountA, since = 100, priority = SlotPriority.High), // t_High (oldest)
             row(id = 20, accountId = accountA, since = 500, priority = SlotPriority.Normal), // t_Normal (newest of A)
@@ -236,7 +256,7 @@ class RealStatementStoreSlotRenewerTest {
     // -- multi-collection tests --
 
     @Test
-    fun `renewer - migrates lite row into People seq when lite has no free seq`() = runBlocking<Unit> {
+    fun `renewer - migrates lite row into People seq when lite has no free seq`() = runTest {
         withStaleRows(
             listOf(row(id = 10, accountId = accountA, since = 100, priority = SlotPriority.Normal))
         )
@@ -253,7 +273,7 @@ class RealStatementStoreSlotRenewerTest {
     }
 
     @Test
-    fun `renewer - renews stale rows from both collections in one pass`() = runBlocking<Unit> {
+    fun `renewer - renews stale rows from both collections in one pass`() = runTest {
         withStaleRows(
             listOf(
                 row(id = 10, accountId = accountA, since = 200, priority = SlotPriority.Normal),
@@ -275,7 +295,7 @@ class RealStatementStoreSlotRenewerTest {
     }
 
     @Test
-    fun `renewer - global priority pooling - High lite row beats Normal people row for scarce seq`() = runBlocking<Unit> {
+    fun `renewer - global priority pooling - High lite row beats Normal people row for scarce seq`() = runTest {
         withStaleRows(
             listOf(
                 row(id = 10, accountId = accountA, since = 100, priority = SlotPriority.High),
@@ -297,7 +317,7 @@ class RealStatementStoreSlotRenewerTest {
     }
 
     @Test
-    fun `renewer - overflow counted against summed pool across collections`() = runBlocking<Unit> {
+    fun `renewer - overflow counted against summed pool across collections`() = runTest {
         withStaleRows(
             listOf(
                 row(id = 10, accountId = accountA, since = 300, priority = SlotPriority.Normal),
@@ -340,7 +360,7 @@ class RealStatementStoreSlotRenewerTest {
 
     private suspend fun withBatchResults(results: List<Result<ExtrinsicStatus.InBlock>>) {
         whenever(extrinsicService.submitExtrinsicsAndAwaitInBlock(any(), any(), any(), any()))
-            .thenReturn(Result.success(results))
+            .thenReturn(Result.success(listOf(results.first())), *results.drop(1).map { Result.success(listOf(it)) }.toTypedArray())
     }
 
     // -- verification helpers --

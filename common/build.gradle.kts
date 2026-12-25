@@ -15,7 +15,7 @@ android {
         buildConfigString("CURRENCY_SYMBOL", localProperties.readSecretOrThrow("CURRENCY_SYMBOL"))
         buildConfigString("FIAT_SYMBOL", localProperties.readSecretOrThrow("FIAT_SYMBOL"))
 
-        buildConfigField("String", "TESTNET_ENVIRONMENT", "\"TESTNET\"")
+        buildConfigField("String", "TESTNET_ENVIRONMENT", "\"PRODUCTION\"")
         buildConfigField("boolean", "COINAGE_DEBUG_FEATURES", "true")
         buildConfigField("boolean", "COINAGE_DEBUG_TOOLS", "true")
         buildConfigField("boolean", "TESTNET_FUND_ENABLED", "true")
@@ -72,7 +72,7 @@ dependencies {
     api(libs.bundles.androidx.lifecycle)
 
     api(libs.bundles.androidx.camera)
-    compileOnly(libs.google.play.services.mlkit)
+    implementation(libs.zxing.core)
 
     api(libs.kotlinx.collections.immutable)
 
@@ -88,6 +88,7 @@ dependencies {
     implementation(libs.bundles.androidx.media3)
 
     api(libs.coil.kt)
+    implementation(libs.coil.gif)
     implementation(libs.coil.svg)
     implementation(libs.coil.video)
 

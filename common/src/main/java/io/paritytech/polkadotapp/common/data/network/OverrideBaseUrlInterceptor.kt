@@ -4,7 +4,7 @@ import io.paritytech.polkadotapp.common.data.memory.SingleValueCache
 import io.paritytech.polkadotapp.common.utils.mapError
 import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl
-import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.Response
 import java.io.IOException
@@ -24,10 +24,11 @@ class OverrideBaseUrlInterceptor(
     private val resolveUrl: suspend () -> String,
 ) : Interceptor {
     private val baseUrlCache = SingleValueCache {
-        runCatching { resolveUrl() }
+        val url = runCatching { resolveUrl() }
             .mapError { IOException("Failed to resolve base URL for $placeholderUrlName", it) }
             .getOrThrow()
-            .toHttpUrl()
+        // SayLo: an empty/invalid configured URL must surface as a failed request, not crash the app.
+        url.toHttpUrlOrNull() ?: throw IOException("Invalid base URL for $placeholderUrlName: '$url'")
     }
 
     override fun intercept(chain: Interceptor.Chain): Response {

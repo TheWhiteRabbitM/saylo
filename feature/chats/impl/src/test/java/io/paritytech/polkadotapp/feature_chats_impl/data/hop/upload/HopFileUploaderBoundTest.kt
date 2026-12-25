@@ -2,6 +2,7 @@
 
 package io.paritytech.polkadotapp.feature_chats_impl.data.hop.upload
 
+import io.mockk.mockk
 import android.net.Uri
 import io.paritytech.polkadotapp.common.data.storage.file.ContentResolver
 import io.paritytech.polkadotapp.common.data.storage.file.FileProvider
@@ -19,6 +20,7 @@ import io.paritytech.polkadotapp.feature_chats_impl.data.hop.transfer.RetryableT
 import io.paritytech.polkadotapp.feature_chats_impl.data.hop.transfer.TransferQueueProcessor
 import io.paritytech.polkadotapp.feature_chats_impl.data.repository.FileUploadRepository
 import io.paritytech.polkadotapp.feature_chats_impl.data.storage.AttachmentFileStorage
+import io.paritytech.polkadotapp.feature_chats_impl.data.storage.VideoMetadataCleaner
 import io.paritytech.polkadotapp.feature_chats_impl.domain.hop.FileUpload
 import io.paritytech.polkadotapp.test_shared.FakeTimeProvider
 import io.paritytech.polkadotapp.test_shared.any
@@ -224,7 +226,9 @@ class HopFileUploaderBoundTest {
         fileUploadRepository = fileUploadRepository,
         messageAttachmentUpdater = messageAttachmentUpdater,
         attachmentMetaBuilder = attachmentMetaBuilder,
-        preProcessors = setOf(preProcessor)
+        preProcessors = setOf(preProcessor),
+        hopNodeUrlProvider = hopServersConfigured(),
+        bulletinBlobStore = mockk(),
     )
 
     private fun uploaderOverMockedSession(): HopFileUploader = HopFileUploader(
@@ -234,7 +238,9 @@ class HopFileUploaderBoundTest {
         fileUploadRepository = fileUploadRepository,
         messageAttachmentUpdater = messageAttachmentUpdater,
         attachmentMetaBuilder = attachmentMetaBuilder,
-        preProcessors = setOf(preProcessor)
+        preProcessors = setOf(preProcessor),
+        hopNodeUrlProvider = hopServersConfigured(),
+        bulletinBlobStore = mockk(),
     )
 
     private suspend fun TestScope.withSessionAnsweringFirst(submits: Int, after: Duration = Duration.ZERO) {
@@ -275,7 +281,7 @@ class HopFileUploaderBoundTest {
     }
 
     private fun TestScope.realAttachmentStorage(): AttachmentFileStorage {
-        return AttachmentFileStorage(contentResolver, fileProvider, testDispatchers())
+        return AttachmentFileStorage(contentResolver, fileProvider, testDispatchers(), VideoMetadataCleaner())
     }
 
     private fun withImagePreProcessor() {

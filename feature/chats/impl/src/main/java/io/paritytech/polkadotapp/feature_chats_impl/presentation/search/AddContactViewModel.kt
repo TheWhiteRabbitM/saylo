@@ -1,5 +1,7 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.search
 
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.paritytech.polkadotapp.common.domain.model.AccountId
 import io.paritytech.polkadotapp.common.presentation.screens.BaseViewModel
@@ -74,6 +76,9 @@ internal class AddContactViewModel @Inject constructor(
         .inBackground()
 
     private val loadingContactId = MutableStateFlow<AccountId?>(null)
+    private val chatOpenedEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    val chatOpened: SharedFlow<Unit> = chatOpenedEvents
 
     private val recents = recentChats
         .map { chats -> chats.take(MAX_RECENT_CHATS).map { it.toRecentUi(isMenuOpen = false) }.toImmutableList() }
@@ -128,6 +133,7 @@ internal class AddContactViewModel @Inject constructor(
 
             is ChatVariant.Extension -> {
                 router.openChatFeed(ChatFeedPayload.existingChat(chatId))
+                chatOpenedEvents.tryEmit(Unit)
             }
         }
     }
@@ -158,6 +164,7 @@ internal class AddContactViewModel @Inject constructor(
 
     private fun openChatFeed(startChatData: StartChatData) {
         router.openChatFeed(startChatData.toChatFeedPayload())
+        chatOpenedEvents.tryEmit(Unit)
     }
 }
 

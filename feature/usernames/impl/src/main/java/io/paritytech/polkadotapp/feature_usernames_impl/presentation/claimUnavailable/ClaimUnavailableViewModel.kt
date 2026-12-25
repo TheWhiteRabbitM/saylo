@@ -12,4 +12,8 @@ class ClaimUnavailableViewModel @Inject constructor(
     fun backPressed() {
         router.back()
     }
+
+    fun useExistingAccount() {
+        router.openRecoverOptions()
+    }
 }

@@ -1,0 +1,3 @@
+Plus Jakarta Sans, Copyright 2020 The Plus Jakarta Sans Project Authors (https://github.com/tokotype/PlusJakartaSans).
+Licensed under the SIL Open Font License, Version 1.1 (https://openfontlicense.org).
+File: PlusJakartaSans-latin.woff2 = sottoinsieme latino (U+0000-00FF e punteggiatura) del font variabile, pesi 200-800, come servito da Google Fonts (v12). Si usano 700 e 800 solo per i titoli.

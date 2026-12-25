@@ -33,6 +33,7 @@ class SharedMediaStorageTest {
         fileProvider = fileProvider,
         coroutineDispatchers = RealCoroutineDispatchers(),
         ownContentAuthorities = ownContentAuthorities,
+        videoMetadataCleaner = VideoMetadataCleaner(),
     )
 
     init {

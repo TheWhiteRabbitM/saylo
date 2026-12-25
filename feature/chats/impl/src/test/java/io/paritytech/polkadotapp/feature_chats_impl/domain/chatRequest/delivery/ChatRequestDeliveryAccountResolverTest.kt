@@ -7,7 +7,6 @@ import io.mockk.mockk
 import io.paritytech.polkadotapp.common.domain.model.toDataByteArray
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatRequest
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.Contact
-import io.paritytech.polkadotapp.feature_chats_impl.domain.identitySigning.IdentitySigningConsentRequired
 import io.paritytech.polkadotapp.feature_chats_impl.domain.identitySigning.IdentitySigningGate
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.notificationAllocator.NotificationAllocationError
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.notificationAllocator.NotificationStatementAccountAllocator
@@ -53,21 +52,13 @@ class ChatRequestDeliveryAccountResolverTest {
     }
 
     @Test
-    fun `falls back to our own account when no slot is free and the user allowed it`() = runBlocking<Unit> {
+    fun `waits for a slot instead of signing with our own account even when the user allowed it`() = runBlocking<Unit> {
         withAllocation(Result.failure(NotificationAllocationError.NoFreeSlotInPeriod(accountId)))
         withConsent(Result.success(Unit))
 
-        assertSame(usernameSigner, resolver.resolveFirstDelivery(contact, request).getOrThrow())
-    }
-
-    @Test
-    fun `waits for the user instead of signing with our own account without consent`() = runBlocking<Unit> {
-        withAllocation(Result.failure(NotificationAllocationError.NoFreeSlotInPeriod(accountId)))
-        withConsent(Result.failure(IdentitySigningConsentRequired(contactAccountId)))
-
         val error = resolver.resolveFirstDelivery(contact, request).exceptionOrNull()
 
-        assertTrue(error is IdentitySigningConsentRequired)
+        assertTrue(error is NotificationAllocationError.NoFreeSlotInPeriod)
         coVerify(exactly = 0) { signers.usernameSigner(any(), any()) }
     }
 

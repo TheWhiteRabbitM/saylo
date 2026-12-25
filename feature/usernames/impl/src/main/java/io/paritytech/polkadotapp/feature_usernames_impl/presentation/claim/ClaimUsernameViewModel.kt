@@ -41,7 +41,12 @@ class ClaimUsernameViewModel @Inject constructor(
     private val router: UsernamesRouter,
     private val interactor: UsernamesClaimInteractor,
 ) : BaseViewModel(), ClaimUsernameContract {
-    override val state = MutableStateFlow(ClaimUsernameState())
+    override val state = MutableStateFlow(
+        ClaimUsernameState(isRegistrationAvailable = interactor.isRegistrationAvailable())
+    )
+
+    // The restore result can arrive after the name lookup has already ended: it must not bring the loader back.
+    private var isNameLookupFinished = false
 
     private val _messageEvents = MutableSharedFlow<Int>(extraBufferCapacity = 1)
     override val messageEvents: SharedFlow<Int> = _messageEvents
@@ -82,9 +87,13 @@ class ClaimUsernameViewModel @Inject constructor(
             .onSuccess { usernameFound ->
                 if (!usernameFound) {
                     interactor.saveIsNewAccount()
+                    state.update {
+                        it.copy(progress = ClaimUsernameProgress.NONE, fieldState = ClaimUsernameFieldState.Neutral)
+                    }
                 }
             }
             .onFailure { error -> applyFieldError(error) }
+        isNameLookupFinished = true
     }
 
     private fun meetsMinimumLength(name: String) = name.length >= MIN_USERNAME_LENGTH
@@ -305,6 +314,20 @@ class ClaimUsernameViewModel @Inject constructor(
         router.openDownloadsPage()
     }
 
+    override fun onOfficialAppClicked() {
+        router.openOfficialApp()
+    }
+
+    override fun onCheckNameClicked() {
+        if (state.value.isCheckingName) return
+        state.update { it.copy(isCheckingName = true) }
+
+        launch {
+            tryRecoverUsername()
+            state.update { it.copy(isCheckingName = false) }
+        }
+    }
+
     override fun onWalletCreated() {
         if (meetsMinimumLength(state.value.username)) {
             claimUsername()
@@ -312,6 +335,8 @@ class ClaimUsernameViewModel @Inject constructor(
     }
 
     override fun onWalletRestored() {
+        if (isNameLookupFinished) return
+
         state.update { it.copy(progress = ClaimUsernameProgress.RECOVERING) }
     }
 }

@@ -33,6 +33,7 @@ class SharedMediaStorage @Inject constructor(
     private val fileProvider: FileProvider,
     private val coroutineDispatchers: CoroutineDispatchers,
     private val ownContentAuthorities: OwnContentAuthorities,
+    private val videoMetadataCleaner: VideoMetadataCleaner,
 ) {
     suspend fun stage(
         sessionId: ShareSessionId,
@@ -70,7 +71,7 @@ class SharedMediaStorage @Inject constructor(
                 SharedMedia.Rejected(source, SharedMedia.RejectionReason.TooLarge(MAX_ATTACHMENT_SIZE))
             }
 
-            copiedSize == InformationSize.ZERO || !stagedUri.isDecodable(mimeType) -> {
+            copiedSize == InformationSize.ZERO || !stagedUri.isDecodable(mimeType) || !target.withoutHiddenData(mimeType) -> {
                 target.delete()
                 SharedMedia.Rejected(source, SharedMedia.RejectionReason.Unreadable)
             }
@@ -171,6 +172,11 @@ class SharedMediaStorage @Inject constructor(
 
     private fun String.fileExtension(): String {
         return MimeTypeMap.getSingleton().getExtensionFromMimeType(this) ?: FALLBACK_EXTENSION
+    }
+
+    private fun File.withoutHiddenData(mimeType: String): Boolean {
+        if (!mimeType.startsWith("video/")) return true
+        return runCatching { videoMetadataCleaner.clean(this) }.logFailure("SharedMediaStorage.withoutHiddenData").isSuccess
     }
 
     // An image that cannot be decoded would still be sent, as an empty message.

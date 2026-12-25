@@ -27,13 +27,15 @@ class InitWalletUseCase @Inject constructor(
     private val timeProvider: TimeProvider,
 ) {
     // The record goes first: accounts without it would read as an imported phrase and never warn.
-    suspend operator fun invoke(wallet: NewWallet): Result<Unit> {
+    suspend operator fun invoke(wallet: NewWallet, onStage: (String) -> Unit = {}): Result<Unit> {
         val now = timeProvider.now()
         val backup = wallet.toWalletBackup(now)
+        onStage("controllo wallet esistente")
 
         return requireNoWallet(wallet)
-            .flatMap { walletBackupStore.save(backup) }
-            .flatMap { initAccounts(wallet.entropy) }
+            .flatMap { onStage("salvataggio backup"); walletBackupStore.save(backup) }
+            .flatMap { onStage("creazione account"); initAccounts(wallet.entropy) }
+            .also { onStage("fine") }
     }
 
     // A second wallet would be stored beside the active one while its record replaced the active wallet's record.

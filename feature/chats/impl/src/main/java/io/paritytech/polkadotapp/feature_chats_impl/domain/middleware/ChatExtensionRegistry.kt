@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.domain.middleware
 
+import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.SayLoGroupsExtension
 import io.paritytech.polkadotapp.common.utils.FeatureOption
 import io.paritytech.polkadotapp.common.utils.isEnabled
 import io.paritytech.polkadotapp.common.utils.shareInBackground
@@ -10,7 +11,6 @@ import io.paritytech.polkadotapp.feature_chats_api.domain.middleware.bot.ChatBot
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatExtensionId
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatId
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatVariant
-import io.paritytech.polkadotapp.feature_chats_impl.domain.extension.CoinagePaymentProcessingExtension
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -28,13 +28,16 @@ typealias ChatExtensionsById = Map<ChatExtensionId, ChatExtension>
 @Singleton
 class ChatExtensionRegistry @Inject constructor(
     private val staticExtensions: Set<@JvmSuppressWildcards ChatExtension>,
-    private val paymentProcessingExtension: CoinagePaymentProcessingExtension,
     private val externalExtensionProvider: ExternalExtensionProvider,
     private val botStateController: ChatBotStateController,
 ) : CoroutineScope by CoroutineScope(SupervisorJob() + Dispatchers.Default) {
     private val extensionsEnabled = FeatureOption.ALL_CHAT_EXTENSIONS.isEnabled
 
-    private val enabledStaticExtensions = if (extensionsEnabled) staticExtensions else setOf(paymentProcessingExtension)
+    private val enabledStaticExtensions = if (extensionsEnabled) {
+        staticExtensions
+    } else {
+        staticExtensions.filterIsInstance<SayLoGroupsExtension>().toSet()
+    }
 
     private val externalExtensions: SharedFlow<List<ExternalExtension>> = if (extensionsEnabled) {
         externalExtensionProvider.observeExtensions()

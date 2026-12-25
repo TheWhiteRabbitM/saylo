@@ -36,7 +36,8 @@ class AttachmentFileStorageTest {
     private val storage = AttachmentFileStorage(
         contentResolver = contentResolver,
         fileProvider = fileProvider,
-        coroutineDispatchers = RealCoroutineDispatchers()
+        coroutineDispatchers = RealCoroutineDispatchers(),
+        videoMetadataCleaner = VideoMetadataCleaner(),
     )
 
     @Test

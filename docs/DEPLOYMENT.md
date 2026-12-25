@@ -1,3 +1,6 @@
+> [!NOTE]
+> This guide comes from the original project and covers its Firebase and Play Store setup. To build SayLo, follow the [README](../README.md).
+
 # Deployment Guide
 
 This document explains **how to build, sign and publish** the Polkadot Android
@@ -299,7 +302,7 @@ An empty value counts as missing. Three helpers exist:
 - `readSecretOrNull` — optional; `null` selects the built-in fallback.
 
 The mandatory set, in the order Gradle reports them when absent:
-`APPLICATION_ID`, `APPLICATION_NAME`, `CONTACT_EMAIL`, `LOG_COLLECTION_EMAIL`,
+`APPLICATION_ID`, `APPLICATION_NAME`, `SUPPORT_URL`, `LOG_COLLECTION_EMAIL`,
 `PRIVACY_POLICY_URL`, `TERMS_OF_USE_URL`, `SENTRY_ORG`, `SENTRY_PROJECT`, `CURRENCY_SYMBOL`,
 `FIAT_SYMBOL`, `NIGHTLY_FUNDING_MNEMONIC`, `PASSKEY_RP_ID`, `GOOGLE_PROJECT_ID`,
 `IOS_BUNDLE_ID`.
@@ -351,7 +354,7 @@ or a `BuildConfig` field. Mandatory ones have no fallback; optional ones list th
 | `PRIVACY_POLICY_URL`        | `app`                         | yes      | —                              | Privacy-policy destination                                                   |
 | `TERMS_OF_USE_URL`          | `app`                         | yes      | —                              | Terms-of-use destination                                                     |
 | `LOG_COLLECTION_EMAIL`      | `app`                         | yes      | —                              | Recipient address for the in-app "collect logs" debug share action          |
-| `CONTACT_EMAIL`             | `app`                         | yes      | —                              | Recipient address for the "Contact us" action on the Legal & Support screen |
+| `SUPPORT_URL`               | `app`                         | yes      | —                              | Page opened by the "Contact us" action on the Legal & Support screen |
 | `CURRENCY_SYMBOL`           | `common`                      | yes      | —                              | Symbol of the in-app digital currency rendered in the UI                     |
 | `FIAT_SYMBOL`               | `common`                      | yes      | —                              | Fiat symbol prefixed to amounts; `$` also puts the dollar icon on the chat pay button, any other value the neutral cash icon |
 | `PASSKEY_RP_ID`             | `tools/passkeys/impl` (`gp`)  | yes      | —                              | Domain of the passkeys that wallets are derived from; it must serve the `assetlinks.json` in §4.2. Changing or losing it loses every passkey wallet whose recovery phrase was not written down. `vanilla` compiles no value (passkeys unavailable) but still needs it set to configure |

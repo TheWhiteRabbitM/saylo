@@ -14,7 +14,6 @@ interface RootContract {
     val bottomNavHeight: StateFlow<Dp>
     val chainsHealth: StateFlow<ChainHealthIndicatorsModel>
     val isNetworkStatusTooltipVisible: StateFlow<Boolean>
-    val isPaymentsSetupNoticeVisible: StateFlow<Boolean>
 
     fun onDevResetStartOverClick()
 
@@ -22,5 +21,4 @@ interface RootContract {
 
     fun dismissNetworkStatusTooltip()
 
-    fun dismissPaymentsSetupNotice()
 }

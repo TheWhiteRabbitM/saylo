@@ -1,5 +1,14 @@
 package io.paritytech.polkadotapp.app.root.presentation.root
 
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.drop.SecretDropHost
+import io.paritytech.polkadotapp.app.root.presentation.root.compose.SayLoLockOverlay
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import android.view.WindowManager
+import io.paritytech.polkadotapp.design.utils.CaptureProtection
+import io.paritytech.polkadotapp.tools_authentication_api.domain.BiometricsService
+import io.paritytech.polkadotapp.common.domain.privacy.SayLoSessionMode
+import io.paritytech.polkadotapp.common.domain.privacy.SayLoPrivacy
 import android.content.Intent
 import android.content.res.Resources
 import android.graphics.Color
@@ -30,7 +39,6 @@ import io.paritytech.polkadotapp.app.BuildConfig
 import io.paritytech.polkadotapp.app.R
 import io.paritytech.polkadotapp.app.root.navigation.NavigationHolder
 import io.paritytech.polkadotapp.app.root.presentation.root.compose.DevResetOverlay
-import io.paritytech.polkadotapp.app.root.presentation.root.compose.PaymentsSetupNotice
 import io.paritytech.polkadotapp.app.root.presentation.root.compose.RootNavBarHost
 import io.paritytech.polkadotapp.app.root.presentation.root.compose.chatoverlay.ChatExtensionOverlayHost
 import io.paritytech.polkadotapp.common.presentation.deeplink.DeeplinkProcessingOutcome
@@ -58,6 +66,12 @@ import io.paritytech.polkadotapp.common.R as RCommon
 class RootActivity : AppCompatActivity(R.layout.activity_root) {
     @Inject
     lateinit var navigationHolder: NavigationHolder
+
+    @Inject
+    lateinit var sayLoPrivacy: SayLoPrivacy
+
+    @Inject
+    lateinit var biometricsService: BiometricsService
 
     @Inject
     lateinit var contextManager: ContextManager
@@ -92,6 +106,19 @@ class RootActivity : AppCompatActivity(R.layout.activity_root) {
 
         super.onCreate(savedInstanceState)
 
+        // SayLo: block screenshots, screen recording and the recents thumbnail on every screen.
+        // Build with -Psaylo.allowScreenshots=true to turn this off while testing.
+        if (!BuildConfig.ALLOW_SCREENSHOTS) {
+            sayLoPrivacy.settings.observeWhenCreated { settings ->
+                CaptureProtection.alwaysOn = settings.screenShield
+                if (settings.screenShield) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                }
+            }
+        }
+
         navigationHolder.attach(navController)
         contextManager.attachActivity(this)
 
@@ -111,8 +138,54 @@ class RootActivity : AppCompatActivity(R.layout.activity_root) {
         setupAppNotificationOverlay()
 
         setupChatExtensionOverlay()
-        setupPaymentsSetupNotice()
         setupChainHealthBar()
+        setupSecretDropHost()
+        setupLockOverlay()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        sayLoPrivacy.onAppForegrounded()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) sayLoPrivacy.onAppBackgrounded()
+    }
+
+    private fun setupSecretDropHost() {
+        val composeView = ComposeView(this).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                PolkadotTheme { SecretDropHost() }
+            }
+        }
+        addContentView(composeView, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+    }
+
+    private fun setupLockOverlay() {
+        val composeView = ComposeView(this).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                val mode by sayLoPrivacy.mode.collectAsStateWithLifecycle()
+                val settings by sayLoPrivacy.settings.collectAsStateWithLifecycle()
+                val scope = rememberCoroutineScope()
+                PolkadotTheme {
+                    SayLoLockOverlay(
+                        locked = mode == SayLoSessionMode.LOCKED,
+                        biometricAvailable = settings.biometricUnlock,
+                        onPinEntered = sayLoPrivacy::unlockWithPin,
+                        onBiometricClick = {
+                            scope.launch {
+                                biometricsService.performOneTimeAuthentication()
+                                    .onSuccess { sayLoPrivacy.unlockWithBiometrics() }
+                            }
+                        },
+                    )
+                }
+            }
+        }
+        addContentView(composeView, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -257,21 +330,6 @@ class RootActivity : AppCompatActivity(R.layout.activity_root) {
                         bottomNavHeight = viewModel.bottomNavHeight,
                     )
                 }
-            }
-        }
-        addContentView(composeView, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-    }
-
-    private fun setupPaymentsSetupNotice() {
-        val composeView = ComposeView(this).apply {
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            setContent {
-                val isVisible by viewModel.isPaymentsSetupNoticeVisible.collectAsStateWithLifecycle()
-                PaymentsSetupNotice(
-                    modifier = Modifier.fillMaxSize(),
-                    isVisible = isVisible,
-                    onDismissClick = viewModel::dismissPaymentsSetupNotice,
-                )
             }
         }
         addContentView(composeView, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))

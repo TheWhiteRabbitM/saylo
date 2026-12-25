@@ -1,5 +1,7 @@
 package io.paritytech.polkadotapp.feature_chats_impl.domain
 
+import io.paritytech.polkadotapp.feature_chats_impl.domain.security.SayLoSecurityCheck
+import io.paritytech.polkadotapp.feature_chats_impl.domain.lifecycle.SayLoMessageLifecycle
 import io.paritytech.polkadotapp.common.data.memory.ComputationalScope
 import io.paritytech.polkadotapp.common.domain.model.AccountId
 import io.paritytech.polkadotapp.common.domain.model.Timestamp
@@ -98,6 +100,8 @@ typealias CustomPreviewWithRenderer = Pair<ChatPreview.Custom<*>, CustomChatPrev
 
 @Singleton
 class ChatEngine @Inject constructor(
+    private val messageLifecycle: SayLoMessageLifecycle,
+    private val securityCheck: SayLoSecurityCheck,
     private val chatMessageRepository: ChatMessageRepository,
     private val chatMessageProcessingRepository: ChatMessageProcessingRepository,
     private val chatExtensionRegistry: ChatExtensionRegistry,
@@ -130,6 +134,8 @@ class ChatEngine @Inject constructor(
     fun observeChatDisplay(chatId: ChatId): Flow<Result<ChatDisplay>> {
         return when (val variant = chatId.chatVariant()) {
             is ChatVariant.Contact -> contactsRepository.subscribeContact(variant.contactAccountId)
+                .combine(securityCheck.observeVerified()) { contact, _ -> contact }
+                .combine(chatDisplayGenerator.observeNicknames()) { contact, _ -> contact }
                 .map { contact ->
                     Result.success(contact)
                         .requireNotNull { IllegalStateException("Contact with accountId=${variant.contactAccountId} not found") }
@@ -148,7 +154,8 @@ class ChatEngine @Inject constructor(
         return chatDisplayGenerator.generateAccountChatDisplay(
             accountId = contact.accountId,
             username = contact.username,
-            avatarUrl = contact.avatarUrl
+            avatarUrl = contact.avatarUrl,
+            verified = securityCheck.isVerified(contact),
         )
     }
 
@@ -256,6 +263,13 @@ class ChatEngine @Inject constructor(
     fun subscribeCallSignaling(): Flow<List<ChatMessage>> {
         return observeGlobalContentDecoder().flatMapLatest { contentDecoder ->
             chatMessageRepository.subscribeCallSignalingMessages(contentDecoder)
+        }.inBackground()
+    }
+
+    context(scope: ComputationalScope)
+    fun subscribeCallOffers(): Flow<List<ChatMessage>> {
+        return observeGlobalContentDecoder().flatMapLatest { contentDecoder ->
+            chatMessageRepository.subscribeCallOfferMessages(contentDecoder)
         }.inBackground()
     }
 
@@ -511,6 +525,7 @@ class ChatEngine @Inject constructor(
         isFromSync: Boolean = false,
         onSaved: suspend () -> Unit = {},
     ): Boolean {
+        if (messageLifecycle.isTombstoned(chatMessage.id)) return false
         val customContentDecoder = getCustomContentDecoder(chatMessage.chatId)
         var saved = false
 
@@ -528,11 +543,17 @@ class ChatEngine @Inject constructor(
         return saved
     }
 
+    suspend fun findMessage(chatId: ChatId, messageId: ChatMessageId): ChatMessage? {
+        return chatMessageRepository.getMessageById(chatId, messageId, getCustomContentDecoder(chatId))
+    }
+
     suspend fun saveMessages(
         chatMessages: List<ChatMessage>,
         onConflict: ChatMessageSaveConflictStrategy = ChatMessageSaveConflictStrategy.REPLACE,
         placement: ChatMessagePlacement,
     ): List<ChatMessage> {
+        @Suppress("NAME_SHADOWING")
+        val chatMessages = chatMessages.filterNot { messageLifecycle.isTombstoned(it.id) }
         if (chatMessages.isEmpty()) return emptyList()
 
         val customContentDecoder = getGlobalContentDecoder()

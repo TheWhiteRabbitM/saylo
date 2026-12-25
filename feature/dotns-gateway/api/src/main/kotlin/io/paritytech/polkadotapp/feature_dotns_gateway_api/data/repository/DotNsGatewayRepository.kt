@@ -16,6 +16,11 @@ interface DotNsGatewayRepository {
 
     suspend fun getAccountNames(accountIds: Collection<AccountId>): Result<Map<AccountId, DotNsAccountNames>>
 
+    /**
+     * Every registered name on Asset Hub, read straight from `DotnsGateway.AccountNames`.
+     */
+    suspend fun getAllAccountNames(): Result<Map<AccountId, DotNsAccountNames>>
+
     suspend fun getBaseNameAvailability(baseLabel: String, accountId: AccountId): Result<DotNsBaseNameAvailability>
 
     suspend fun registerName(who: AccountId, label: String, link: DotNsLink): Result<Unit>

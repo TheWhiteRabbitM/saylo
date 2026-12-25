@@ -1,5 +1,16 @@
 package io.paritytech.polkadotapp.feature_chats_impl.data.notifications
 
+import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoPhotoLink
+import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessageOrigin
+import io.paritytech.polkadotapp.feature_chats_api.domain.model.Contact
+import io.paritytech.polkadotapp.feature_chats_api.domain.model.privacyKey
+import io.paritytech.polkadotapp.common.domain.privacy.SayLoPrivacy
+import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoMessageMeta
+import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoNicknameStore
+import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.SayLoGroupsExtension
+import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.SayLoGroupStore
+import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.SayLoGroupEnvelope
+import io.paritytech.polkadotapp.feature_chats_api.domain.model.isSayLoGroupEnvelope
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.novasama.substrate_sdk_android.extensions.fromHex
@@ -70,6 +81,9 @@ internal class ChatPushNotificationHandler @Inject constructor(
     private val knownChains: KnownChains,
     private val compactionExpansionStarter: CompactionExpansionStarter,
     private val activeInstallationStateProvider: ActiveInstallationStateProvider,
+    private val groupStore: SayLoGroupStore,
+    private val nicknameStore: SayLoNicknameStore,
+    private val privacy: SayLoPrivacy,
     @param:ApplicationContext private val appContext: Context
 ) : PushNotificationHandler {
     override suspend fun canHandle(data: Map<String, String>): Boolean {
@@ -171,11 +185,60 @@ internal class ChatPushNotificationHandler @Inject constructor(
         if (previouslyUnseen.isEmpty()) return
 
         val contactChatId = ChatId.fromContact(contact.accountId)
-        val displayName = contact.username
+        chatMessages.forEach { message ->
+            (message.content as? ChatMessage.Content.Text)?.text
+                ?.let(SayLoMessageMeta::extract)
+                ?.get(SayLoMessageMeta.NICKNAME)
+                ?.let { nicknameStore.onNicknameReceived(contact.accountId, it) }
+        }
+        val displayName = nicknameStore.nicknameOf(contact.accountId)
+            ?: contact.username
             ?: fallbackUsernameGenerator.generateFromAccountId(contact.accountId)
 
         for (chatMessage in previouslyUnseen.sortedBy { it.timestamp }) {
+            val text = (chatMessage.content as? ChatMessage.Content.Text)?.text
+            if (text != null && isSayLoGroupEnvelope(text)) {
+                publishGroupNotification(text, displayName)
+                continue
+            }
             publishIncomingMessageNotification(contactChatId, displayName) { chatMessage.content.toMessageText(contactChatId) }
+        }
+    }
+
+    // SayLo: push never reaches this build, so messages pulled by a session (foreground or background poll) notify here.
+    suspend fun notifyReceivedInSession(contact: Contact, messages: List<ChatMessage>) {
+        val now = System.currentTimeMillis()
+        val fresh = messages.filter { message ->
+            message.origin is ChatMessageOrigin.Contact &&
+                message.content.isDisplayableAsPush() &&
+                message.content !is ChatMessage.Content.DataChannelOffer &&
+                now - message.timestamp < SESSION_NOTIFICATION_MAX_AGE_MS
+        }
+        if (fresh.isEmpty()) return
+
+        val contactChatId = ChatId.fromContact(contact.accountId)
+        val displayName = nicknameStore.nicknameOf(contact.accountId)
+            ?: contact.username
+            ?: fallbackUsernameGenerator.generateFromAccountId(contact.accountId)
+
+        for (chatMessage in fresh.sortedBy { it.timestamp }) {
+            val text = (chatMessage.content as? ChatMessage.Content.Text)?.text
+            if (text != null && isSayLoGroupEnvelope(text)) {
+                publishGroupNotification(text, displayName)
+                continue
+            }
+            publishIncomingMessageNotification(contactChatId, displayName) { chatMessage.content.toMessageText(contactChatId) }
+        }
+    }
+
+    private suspend fun publishGroupNotification(text: String, senderName: String) {
+        val envelope = SayLoGroupEnvelope.parse(text) ?: return
+        if (envelope.type != SayLoGroupEnvelope.Type.MESSAGE) return
+        val groupText = envelope.text ?: return
+        val group = groupStore.get(envelope.groupId)?.takeIf { !it.left } ?: return
+
+        publishIncomingMessageNotification(SayLoGroupsExtension.chatIdFor(group.groupId), group.name) {
+            "$senderName: $groupText"
         }
     }
 
@@ -189,16 +252,20 @@ internal class ChatPushNotificationHandler @Inject constructor(
 
         if (activeChatId == contactChatId && appState == AppLifecycleState.FOREGROUND) return
 
-        val messageText = formatMessageText()
+        val rawText = formatMessageText() ?: return
+        val masked = privacy.shouldMaskNotification(contactChatId.privacyKey())
+        val viewOnce = SayLoMessageMeta.extract(rawText)?.containsKey(SayLoMessageMeta.VIEW_ONCE) == true
 
-        if (messageText != null) {
-            chatNotificationPublisher
-                .publishNewMessageReceived(
-                    chatId = contactChatId,
-                    username = displayName,
-                    text = messageText
-                )
-        }
+        chatNotificationPublisher
+            .publishNewMessageReceived(
+                chatId = contactChatId,
+                username = if (masked) appContext.getString(RCommon.string.app_brand_name) else displayName,
+                text = when {
+                    masked -> appContext.getString(RCommon.string.privacy_notification_masked)
+                    viewOnce -> appContext.getString(RCommon.string.view_once_notification)
+                    else -> SayLoPhotoLink.strip(SayLoMessageMeta.strip(rawText))
+                }
+            )
     }
 
     private fun ChatPushContent.dataChannelOfferOrNull(): ChatMessage.Content.DataChannelOffer? {
@@ -311,6 +378,8 @@ internal class ChatPushNotificationHandler @Inject constructor(
         return this[SENDER_PUBKEY] != null && this[STATEMENT_TOPIC] != null
     }
 }
+
+private const val SESSION_NOTIFICATION_MAX_AGE_MS = 12L * 60 * 60 * 1000
 
 internal fun ChatMessage.Content.isDisplayableAsPush(): Boolean = when (this) {
     is ChatMessage.Content.Text,

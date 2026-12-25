@@ -15,8 +15,14 @@ class RealAppThemeSelector @Inject constructor(
     private val preferences: Preferences
 ) : AppThemeSelector {
     override val selectedTheme = MutableStateFlow(
-        PolkadotAppTheme.fromId(preferences.getString(KEY_SELECTED_APP_THEME_ID))
+        PolkadotAppTheme.fromId(preferences.getString(KEY_SELECTED_APP_THEME_ID)).sayLoOnly()
     )
+
+    // SayLo ships only its night and day palettes; a theme saved before that keeps the upstream colours otherwise.
+    private fun PolkadotAppTheme.sayLoOnly(): PolkadotAppTheme = when (this) {
+        PolkadotAppTheme.BerlinNight, PolkadotAppTheme.BerlinDay -> this
+        else -> PolkadotAppTheme.BerlinNight
+    }
 
     override fun select(theme: PolkadotAppTheme) {
         preferences.edit { putString(KEY_SELECTED_APP_THEME_ID, theme.id) }
