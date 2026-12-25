@@ -27,6 +27,7 @@ import io.paritytech.polkadotapp.feature_chats_impl.data.repository.ContactsRepo
 import io.paritytech.polkadotapp.feature_chats_impl.data.repository.ProcessedChatMessageRepository
 import io.paritytech.polkadotapp.feature_chats_impl.domain.ChatEngine
 import io.paritytech.polkadotapp.feature_chats_impl.domain.ChatMessageSaveConflictStrategy
+import io.paritytech.polkadotapp.feature_chats_impl.domain.lifecycle.SayLoMessageDeletion
 import io.paritytech.polkadotapp.feature_chats_impl.domain.toChatMessagePlacement
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
@@ -40,6 +41,7 @@ class RealApplyRemoteChatMessageUseCase @Inject constructor(
     private val chainRegistry: ChainRegistry,
     private val knownChains: KnownChains,
     private val processedChatMessageRepository: ProcessedChatMessageRepository,
+    private val messageDeletion: SayLoMessageDeletion,
 ) : ApplyRemoteChatMessageUseCase {
     // Sync transports bytes; Custom renderers aren't needed here.
     private val customContentDecoder = AlwaysFailCustomContentDecoder()
@@ -105,12 +107,14 @@ class RealApplyRemoteChatMessageUseCase @Inject constructor(
         val chatId = ChatId.fromContact(peerAccountId)
         chatMessage
             .onEdited { edited ->
-                chatEngine.saveRevision(
-                    messageId = edited.messageId,
-                    content = edited.content,
-                    chatId = chatId,
-                    timestamp = chatMessage.timestamp,
-                )
+                if (!messageDeletion.onEditReceived(chatId, edited, chatMessage.origin)) {
+                    chatEngine.saveRevision(
+                        messageId = edited.messageId,
+                        content = edited.content,
+                        chatId = chatId,
+                        timestamp = chatMessage.timestamp,
+                    )
+                }
             }
             .onReacted { reacted ->
                 chatMessageRepository.addReaction(

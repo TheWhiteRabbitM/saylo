@@ -8,8 +8,15 @@ import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessageReact
 import io.paritytech.polkadotapp.feature_chats_impl.data.repository.ChatMessageRepository
 import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoNicknameStore
 import dagger.Lazy
+import io.paritytech.polkadotapp.feature_chats_impl.data.repository.AlwaysFailCustomContentDecoder
+import io.paritytech.polkadotapp.feature_chats_impl.domain.lifecycle.SayLoMessageDeletion
+import io.paritytech.polkadotapp.feature_chats_impl.domain.lifecycle.SayLoMessageLifecycle
+import io.paritytech.polkadotapp.feature_chats_impl.domain.lifecycle.isWaitingForDelivery
 import io.paritytech.polkadotapp.common.domain.model.AccountId
 import io.paritytech.polkadotapp.common.domain.model.hexToDataByteArray
+import io.paritytech.polkadotapp.common.utils.flatMap
+import io.paritytech.polkadotapp.common.utils.runCancellableCatching
+import io.paritytech.polkadotapp.feature_chats_api.domain.model.isUser
 import io.paritytech.polkadotapp.feature_account_api.data.repository.AccountRepository
 import io.paritytech.polkadotapp.feature_chats_api.domain.extension.CreateRoomRequest
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatId
@@ -44,6 +51,8 @@ class SayLoGroupService @Inject constructor(
     private val nicknameStore: SayLoNicknameStore,
     private val polls: SayLoGroupPolls,
     private val chatMessageRepository: ChatMessageRepository,
+    private val messageDeletion: SayLoMessageDeletion,
+    private val messageLifecycle: SayLoMessageLifecycle,
 ) {
     private val mutex = Mutex()
     private val chatEngine: ChatEngine get() = chatEngineLazy.get()
@@ -88,6 +97,40 @@ class SayLoGroupService @Inject constructor(
         val group = store.get(groupId)?.takeIf { !it.left } ?: error("Unknown group $groupId")
         broadcast(group, envelope(SayLoGroupEnvelope.Type.EDIT, group, messageId = localMessageId, text = newText), "")
     }
+
+    suspend fun deleteForMe(groupChatId: ChatId, localMessageId: String): Result<Unit> = runCancellableCatching {
+        val groupId = SayLoGroupsExtension.groupIdOf(groupChatId) ?: error("Not a group chat")
+        val message = chatEngine.findMessage(groupChatId, localMessageId) ?: return@runCancellableCatching
+        val author = (message.origin as? ChatMessageOrigin.Contact)?.contactAccountId
+        deleteEnvelopes(groupId, localMessageId.removePrefix("$groupId:"), author) { !it.isWaitingForDelivery() }
+    }.flatMap { messageDeletion.deleteForMe(groupChatId, localMessageId) }
+
+    /** Every group message also sits in the 1:1 chats it travelled through, so its text must go from there too. */
+    private suspend fun deleteEnvelopes(
+        groupId: String,
+        messageId: String,
+        author: AccountId?,
+        shouldDelete: (ChatMessage) -> Boolean,
+    ) {
+        val carriers = if (author != null) listOf(author) else contactsRepository.getContacts().map { it.accountId }
+        val copies = carriers
+            .flatMap { chatMessageRepository.getMessages(ChatId.fromContact(it), AlwaysFailCustomContentDecoder()) }
+            .filter { it.origin.isUser() == (author == null) && it.carriesTextOf(groupId, messageId) }
+            .filter(shouldDelete)
+        messageLifecycle.deleteNow(copies)
+    }
+
+    private fun ChatMessage.carriesTextOf(groupId: String, messageId: String): Boolean {
+        val envelope = (content as? ChatMessage.Content.Text)?.text?.let(SayLoGroupEnvelope::parse) ?: return false
+        return envelope.groupId == groupId && envelope.messageId == messageId && envelope.type in TEXT_CARRIERS
+    }
+
+    suspend fun deleteForEveryone(groupChatId: ChatId, localMessageId: String): Result<Unit> = runCancellableCatching {
+        val groupId = SayLoGroupsExtension.groupIdOf(groupChatId) ?: error("Not a group chat")
+        val group = store.get(groupId)?.takeIf { !it.left } ?: error("Unknown group $groupId")
+        broadcast(group, envelope(SayLoGroupEnvelope.Type.DELETE, group, messageId = localMessageId), "")
+        deleteEnvelopes(groupId, localMessageId, author = null) { true }
+    }.flatMap { messageDeletion.deleteForMe(groupChatId, localMessageId) }
 
     suspend fun createPoll(groupChatId: ChatId, question: String, options: List<String>): Result<Unit> = runCatching {
         val groupId = SayLoGroupsExtension.groupIdOf(groupChatId) ?: error("Not a group chat")
@@ -277,6 +320,17 @@ class SayLoGroupService @Inject constructor(
                 chatEngine.updateMessageContent(chatId, copyId, ChatMessage.Content.Text("$senderName\n$text"))
             }
 
+            SayLoGroupEnvelope.Type.DELETE -> {
+                if (known == null || known.left || senderId !in known.members) return
+                val messageId = envelope.messageId ?: return
+                messageDeletion.onDeletionReceived(
+                    chatId = SayLoGroupsExtension.chatIdFor(known.groupId),
+                    messageId = "${known.groupId}:$messageId",
+                    editor = ChatMessageOrigin.Contact(sender.accountId),
+                )
+                deleteEnvelopes(known.groupId, messageId, sender.accountId) { true }
+            }
+
             SayLoGroupEnvelope.Type.LEAVE -> {
                 if (known == null || senderId !in known.members) return
                 store.put(known.copy(members = known.members - senderId, ready = known.ready - senderId, pending = known.pending - senderId))
@@ -370,3 +424,5 @@ internal fun AccountId.hex(): String = toString().lowercase()
 internal fun String.toAccountId(): AccountId = hexToDataByteArray()
 
 private const val MAX_PENDING = 100
+
+private val TEXT_CARRIERS = setOf(SayLoGroupEnvelope.Type.MESSAGE, SayLoGroupEnvelope.Type.EDIT, SayLoGroupEnvelope.Type.POLL)

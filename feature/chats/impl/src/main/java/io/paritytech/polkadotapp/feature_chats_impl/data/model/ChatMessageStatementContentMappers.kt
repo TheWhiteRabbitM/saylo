@@ -22,6 +22,7 @@ import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessageReact
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.HopTicket
 import io.paritytech.polkadotapp.feature_chats_impl.domain.models.LastSeenMessage
 import io.paritytech.polkadotapp.feature_chats_impl.domain.models.TransientMessage
+import io.paritytech.polkadotapp.feature_chats_impl.utils.isAudio
 import io.paritytech.polkadotapp.feature_chats_transport_protocol.scale.AlwaysDecodableChatMessagePart
 import io.paritytech.polkadotapp.feature_chats_transport_protocol.scale.ChatMessageReactionStatementContent
 import io.paritytech.polkadotapp.feature_chats_transport_protocol.scale.ChatMessageStatement
@@ -357,7 +358,12 @@ private fun Attachment.Meta.toFileMeta(): FileMeta {
             VideoFileMeta(general, duration.toUInt(), thumbnail = blurHash?.toThumbnail())
         )
 
-        is Attachment.Meta.General -> FileMeta.General(general)
+        // The Polkadot app opens every general file as a PDF, while its video player also plays plain audio.
+        is Attachment.Meta.General -> if (isAudio()) {
+            FileMeta.Video(VideoFileMeta(general, duration = 0u, thumbnail = null))
+        } else {
+            FileMeta.General(general)
+        }
     }
 }
 
@@ -391,19 +397,26 @@ private fun FileMeta.toDomain(): Attachment.Meta {
             size = image.general.fileSize.toLong().bytes
         )
 
-        is FileMeta.Video -> Attachment.Meta.Video(
-            duration = video.duration.toLong(),
-            blurHash = video.thumbnail?.toBlurHashString(),
-            mimeType = video.general.mimeType,
-            size = video.general.fileSize.toLong().bytes
-        )
+        is FileMeta.Video -> {
+            val media = Attachment.Meta.Video(
+                duration = video.duration.toLong(),
+                blurHash = video.thumbnail?.toBlurHashString(),
+                mimeType = video.general.mimeType,
+                size = video.general.fileSize.toLong().bytes
+            )
+            if (media.isAudio()) video.general.toDomain() else media
+        }
 
-        is FileMeta.General -> Attachment.Meta.General(
-            fileName = "", // according to spec, there's no file name in the general meta when sent over network
-            mimeType = general.mimeType,
-            size = general.fileSize.toLong().bytes
-        )
+        is FileMeta.General -> general.toDomain()
     }
+}
+
+private fun GeneralFileMeta.toDomain(): Attachment.Meta.General {
+    return Attachment.Meta.General(
+        fileName = "", // according to spec, there's no file name in the general meta when sent over network
+        mimeType = mimeType,
+        size = fileSize.toLong().bytes
+    )
 }
 
 private fun DataChannelPurpose.toDomain() = when (this) {

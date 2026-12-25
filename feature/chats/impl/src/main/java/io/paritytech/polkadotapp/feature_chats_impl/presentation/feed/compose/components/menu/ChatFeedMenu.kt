@@ -112,6 +112,13 @@ fun ChatFeedMenu(
                         onDismiss = onDismiss,
                     )
 
+                    is ChatMenuType.DeleteMessage -> DeleteMessageContent(
+                        type = it,
+                        onDeleteForMe = sayLoCallbacks.onDeleteForMe,
+                        onDeleteForEveryone = sayLoCallbacks.onDeleteForEveryone,
+                        onDismiss = onDismiss,
+                    )
+
                     ChatMenuType.NoPushInfo -> NoPushInfoContent(onDismiss = onDismiss)
 
                     ChatMenuType.SendingStuck -> SendingStuckContent(onDismiss = onDismiss)

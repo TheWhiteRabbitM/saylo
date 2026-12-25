@@ -1,5 +1,10 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed
 
+import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.collections.immutable.toImmutableMap
+import io.paritytech.polkadotapp.feature_chats_impl.domain.models.canSendMessage
+import io.paritytech.polkadotapp.feature_chats_api.presentation.model.isOutgoing
+import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatId
 import io.paritytech.polkadotapp.common.R as RCommon
 import io.paritytech.polkadotapp.common.data.storage.file.FileProvider
 import io.paritytech.polkadotapp.common.utils.InformationSize.Companion.bytes
@@ -293,6 +298,10 @@ class ChatFeedViewModel @Inject constructor(
     }
         .withLoading()
         .stateIn(CoroutineScope(coroutineContext + dispatchers.computation), SharingStarted.Eagerly, LoadingState.Loading)
+
+    override val messageMarks = interactor.observeMessageMarks()
+        .map { it.toImmutableMap() }
+        .stateInBackground(initialValue = persistentMapOf())
 
     override val menuState = MutableStateFlow(ChatMenuState())
 
@@ -679,7 +688,42 @@ class ChatFeedViewModel @Inject constructor(
             }
 
             is MessageAction.ReclaimPayment -> reclaimPayment(action.message.id)
+
+            is MessageAction.Delete -> askHowToDelete(action.message)
         }
+    }
+
+    private fun askHowToDelete(message: ChatMessageUiModel) = launchUnit {
+        messagePopupSection.update { null }
+
+        val isGroup = interactor.isGroup(chatId)
+        val canReachOthers = chatInputStateType.first().canSendMessage()
+        val canDeleteForEveryone = message.isOutgoing() && canReachOthers && message.status != ChatMessageUiModel.Status.FAILED
+
+        // Removing it only here before it arrives would stop the delivery without telling anyone.
+        val isWaitingForDelivery = !isGroup &&
+            (message.status == ChatMessageUiModel.Status.PENDING || message.status == ChatMessageUiModel.Status.SENT)
+
+        val type = ChatMenuType.DeleteMessage(
+            messageId = message.id,
+            isGroup = isGroup,
+            canDeleteForMe = !canDeleteForEveryone || !isWaitingForDelivery,
+            canDeleteForEveryone = canDeleteForEveryone,
+        )
+        menuState.update { it.copy(isVisible = true, type = type) }
+    }
+
+    override fun onDeleteMessageForMe() = deleteSelectedMessage(interactor::deleteForMe)
+
+    override fun onDeleteMessageForEveryone() = deleteSelectedMessage(interactor::deleteForEveryone)
+
+    private fun deleteSelectedMessage(delete: suspend (ChatId, ChatMessageId) -> Result<Unit>) = launchUnit {
+        val menu = menuState.value
+        val messageId = (menu.type as? ChatMenuType.DeleteMessage)?.messageId ?: return@launchUnit
+        if (!menu.isVisible) return@launchUnit
+        onCloseMenu()
+
+        delete(chatId, messageId).onFailure { showPresentationError(UnexpectedPresentationError(it)) }
     }
 
     private fun reclaimPayment(messageId: ChatMessageId) = launchUnit {

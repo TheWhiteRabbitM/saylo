@@ -89,6 +89,17 @@ fun SensitiveScreenEffect(hideFromCapture: Boolean = false) {
 }
 
 @Composable
+fun HideFromCaptureEffect() {
+    LocalActivity.current?.window?.let { window ->
+        DisposableEffect(window) {
+            window.retainCaptureProtection()
+
+            onDispose { window.releaseCaptureProtection() }
+        }
+    }
+}
+
+@Composable
 private fun ReportUnprotectedScreenEffect(message: String) {
     LaunchedEffect(Unit) {
         if (BuildConfig.DEBUG) error(message) else Timber.e(message)

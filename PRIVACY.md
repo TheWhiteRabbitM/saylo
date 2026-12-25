@@ -1,6 +1,6 @@
 # Privacy
 
-*For SayLo 0.1.0-beta.3. Last changed on 25 December 2026.*
+*For SayLo 0.1.0-beta.4. Last changed on 25 December 2026.*
 
 SayLo is free and open source software on a public blockchain network. It is self-custodial: your keys stay with you. The project runs no backend, has no accounts of its own, shows no ads and collects no statistics about you. We can't read your messages, and we don't know who uses the app.
 
@@ -20,7 +20,7 @@ Your keys, messages, contacts, groups and settings. If you delete the app they g
 - Your username and your account are public on the Polkadot network, permanently.
 - Someone watching the network can see that you received a chat request, and when activity happens.
 - The network computers you connect to can see your internet address. A VPN hides it from them.
-- The people you write to can keep, copy or photograph what you send. Disappearing messages clear both phones only when both use SayLo.
+- The people you write to can keep, copy or photograph what you send. Disappearing messages clear both phones only when both use SayLo. The same goes for deleting a message for everyone: the Polkadot app shows "Message deleted" instead, and may keep the original in its edit history.
 
 ## Google parts
 

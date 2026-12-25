@@ -17,7 +17,7 @@ class SayLoGroupEnvelope(
 ) {
     enum class Type(val wire: String) {
         INVITE("invite"), JOIN("join"), MESSAGE("msg"), LEAVE("leave"),
-        POLL("poll"), VOTE("vote"), REACT("react"), UNREACT("unreact"), EDIT("edit");
+        POLL("poll"), VOTE("vote"), REACT("react"), UNREACT("unreact"), EDIT("edit"), DELETE("delete");
 
         companion object {
             fun fromWire(value: String): Type? = entries.firstOrNull { it.wire == value }

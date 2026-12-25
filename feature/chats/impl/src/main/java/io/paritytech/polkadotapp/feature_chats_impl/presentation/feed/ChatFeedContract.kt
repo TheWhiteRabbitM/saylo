@@ -18,7 +18,9 @@ import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.models.Cha
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.models.ChatMessagesState
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.models.ChatToolbarAction
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.voice.VoiceRecordingState
+import io.paritytech.polkadotapp.feature_chats_impl.domain.lifecycle.MessageMark
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -95,6 +97,10 @@ interface ChatFeedContract {
     fun onClearEdit()
 
     fun onMessageAction(action: MessageAction)
+
+    val messageMarks: StateFlow<ImmutableMap<ChatMessageId, MessageMark>>
+    fun onDeleteMessageForMe()
+    fun onDeleteMessageForEveryone()
 
     fun onAcceptChatRequest()
     fun onDeclineChatRequest()

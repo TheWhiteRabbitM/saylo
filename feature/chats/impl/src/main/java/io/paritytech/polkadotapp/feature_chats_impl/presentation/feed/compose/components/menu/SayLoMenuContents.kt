@@ -5,6 +5,7 @@ import androidx.compose.ui.unit.dp
 import io.paritytech.polkadotapp.design.components.qr.QrCode
 import io.paritytech.polkadotapp.feature_chats_impl.domain.security.securityCodeQrText
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.models.ChatMenuAction
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.models.ChatMenuType
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -105,6 +106,49 @@ internal fun CallNoticeContent(
             onClick = onAccept,
         ) {
             NovaText(text = stringResource(RCommon.string.call_notice_accept))
+        }
+    }
+}
+
+@Composable
+internal fun DeleteMessageContent(
+    type: ChatMenuType.DeleteMessage,
+    onDeleteForMe: () -> Unit,
+    onDeleteForEveryone: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    SheetColumn(
+        title = stringResource(RCommon.string.message_delete_title),
+        subtitle = stringResource(
+            when {
+                !type.canDeleteForEveryone -> RCommon.string.message_delete_for_me_note
+                type.isGroup -> RCommon.string.message_delete_for_everyone_group_note
+                type.canDeleteForMe -> RCommon.string.message_delete_for_everyone_note
+                else -> RCommon.string.message_delete_undelivered_note
+            }
+        ),
+        onDismiss = onDismiss,
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = PolkadotTheme.spacings.large),
+            verticalArrangement = Arrangement.spacedBy(PolkadotTheme.spacings.small),
+        ) {
+            if (type.canDeleteForEveryone) {
+                PolkadotTextButton(
+                    modifier = Modifier.fillMaxWidth(),
+                    style = PolkadotButtonStyle.destructive(),
+                    text = stringResource(RCommon.string.message_delete_for_everyone),
+                    onClick = onDeleteForEveryone,
+                )
+            }
+            if (type.canDeleteForMe) {
+                PolkadotTextButton(
+                    modifier = Modifier.fillMaxWidth(),
+                    style = if (type.canDeleteForEveryone) PolkadotButtonStyle.secondary() else PolkadotButtonStyle.destructive(),
+                    text = stringResource(RCommon.string.message_delete_for_me),
+                    onClick = onDeleteForMe,
+                )
+            }
         }
     }
 }
@@ -349,4 +393,6 @@ class SayLoMenuCallbacks(
     val onSendViewOnce: () -> Unit,
     val onScheduleSend: (Long) -> Unit,
     val onMakePrivateAgain: () -> Unit,
+    val onDeleteForMe: () -> Unit,
+    val onDeleteForEveryone: () -> Unit,
 )

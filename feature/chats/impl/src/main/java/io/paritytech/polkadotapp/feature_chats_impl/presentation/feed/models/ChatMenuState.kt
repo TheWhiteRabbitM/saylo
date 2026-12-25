@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.models
 
+import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessageId
 import androidx.compose.runtime.Immutable
 import io.paritytech.polkadotapp.feature_chats_api.domain.middleware.bot.CustomChatMenuRenderer
 import io.paritytech.polkadotapp.feature_chats_api.presentation.model.MessageRevisionUiModel
@@ -13,6 +14,13 @@ sealed interface ChatMenuType {
     data class CancelRequestConfirmation(val username: String) : ChatMenuType
     data class MessageHistory(val current: MessageRevisionUiModel, val history: ImmutableList<MessageRevisionUiModel>) : ChatMenuType
     data class Custom(val renderer: CustomChatMenuRenderer) : ChatMenuType
+    data class DeleteMessage(
+        val messageId: ChatMessageId,
+        val isGroup: Boolean,
+        val canDeleteForMe: Boolean,
+        val canDeleteForEveryone: Boolean,
+    ) : ChatMenuType
+
     data object PrivacyDisclaimer : ChatMenuType
     data class DisappearingTimer(val currentSeconds: Int) : ChatMenuType
     data class SecurityCheck(val code: String, val verified: Boolean) : ChatMenuType

@@ -60,6 +60,8 @@ class ChatMenuActionsProvider @Inject constructor() {
             }
 
             tryAddEditHistory(message)
+
+            if (message.isDeletable()) add(AllowedMessageMenuAction.Delete)
         }
     }
 
@@ -84,6 +86,22 @@ class ChatMenuActionsProvider @Inject constructor() {
         if (isEditedTextMessage || isEditedMultimediaMessage) {
             add(AllowedMessageMenuAction.ViewEditHistory)
         }
+    }
+
+    private fun ChatMessageUiModel.isDeletable(): Boolean = when (this) {
+        is ChatMessageUiModel.Text,
+        is ChatMessageUiModel.Multimedia,
+        is ChatMessageUiModel.Voice,
+        is ChatMessageUiModel.File -> true
+
+        is ChatMessageUiModel.ChatRequest,
+        is ChatMessageUiModel.ChatAccepted,
+        is ChatMessageUiModel.ContactAdded,
+        is ChatMessageUiModel.Custom<*>,
+        is ChatMessageUiModel.CoinagePayment,
+        is ChatMessageUiModel.Unsupported,
+        is ChatMessageUiModel.CompactionUnavailable,
+        is ChatMessageUiModel.Call -> false
     }
 
     private fun extractCopiableText(message: ChatMessageUiModel): String? {

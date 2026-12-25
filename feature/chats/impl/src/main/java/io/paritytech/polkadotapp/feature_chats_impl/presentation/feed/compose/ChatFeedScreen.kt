@@ -57,6 +57,9 @@ import io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.com
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.Flow
+import io.paritytech.polkadotapp.design.utils.HideFromCaptureEffect
+import io.paritytech.polkadotapp.feature_chats_api.presentation.model.isIncoming
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.utils.LocalMessageMarks
 import kotlinx.coroutines.flow.emptyFlow
 
 private val ACTION_MENU_BLUR_RADIUS = 25.dp
@@ -96,6 +99,11 @@ fun ChatFeedScreen(contract: ChatFeedContract) {
         }
     }
 
+    val messageMarks by contract.messageMarks.collectAsStateWithLifecycle()
+    val isViewOnceShown = chatMessagesState.dataOrNull?.messages.orEmpty()
+        .any { it.isIncoming() && messageMarks[it.id]?.isViewOnce == true }
+    if (isViewOnceShown) HideFromCaptureEffect()
+
     val voiceRecording by contract.voiceRecording.collectAsStateWithLifecycle()
     val voiceInput = VoiceInput(
         recording = voiceRecording,
@@ -108,6 +116,7 @@ fun ChatFeedScreen(contract: ChatFeedContract) {
         LocalSendLongPress provides contract::onSendLongPress,
         LocalVoiceInput provides voiceInput,
         LocalVoicePlayer provides rememberVoicePlayer(),
+        LocalMessageMarks provides messageMarks,
     ) {
     ChatFeedScreenInternal(
         displayState = displayState,
@@ -170,6 +179,8 @@ fun ChatFeedScreen(contract: ChatFeedContract) {
             onSendViewOnce = contract::onSendViewOnce,
             onScheduleSend = contract::onScheduleSend,
             onMakePrivateAgain = contract::onMakeChatPrivateAgain,
+            onDeleteForMe = contract::onDeleteMessageForMe,
+            onDeleteForEveryone = contract::onDeleteMessageForEveryone,
         ),
     )
 

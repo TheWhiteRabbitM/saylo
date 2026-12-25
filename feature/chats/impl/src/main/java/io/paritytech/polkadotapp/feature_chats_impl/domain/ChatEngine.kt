@@ -525,7 +525,7 @@ class ChatEngine @Inject constructor(
         isFromSync: Boolean = false,
         onSaved: suspend () -> Unit = {},
     ): Boolean {
-        if (messageLifecycle.isTombstoned(chatMessage.id)) return false
+        if (messageLifecycle.isTombstoned(chatMessage)) return false
         val customContentDecoder = getCustomContentDecoder(chatMessage.chatId)
         var saved = false
 
@@ -553,7 +553,7 @@ class ChatEngine @Inject constructor(
         placement: ChatMessagePlacement,
     ): List<ChatMessage> {
         @Suppress("NAME_SHADOWING")
-        val chatMessages = chatMessages.filterNot { messageLifecycle.isTombstoned(it.id) }
+        val chatMessages = chatMessages.filterNot { messageLifecycle.isTombstoned(it) }
         if (chatMessages.isEmpty()) return emptyList()
 
         val customContentDecoder = getGlobalContentDecoder()

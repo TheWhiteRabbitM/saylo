@@ -19,6 +19,7 @@ import io.paritytech.polkadotapp.feature_chats_impl.data.repository.ProcessedCha
 import io.paritytech.polkadotapp.feature_chats_impl.domain.ChatEngine
 import io.paritytech.polkadotapp.feature_chats_impl.domain.ChatMessagePlacement
 import io.paritytech.polkadotapp.feature_chats_impl.domain.ChatMessageSaveConflictStrategy
+import io.paritytech.polkadotapp.feature_chats_impl.domain.lifecycle.SayLoMessageDeletion
 import io.paritytech.polkadotapp.test_shared.any
 import io.paritytech.polkadotapp.test_shared.eq
 import io.paritytech.polkadotapp.test_shared.whenever
@@ -49,6 +50,7 @@ class RealApplyRemoteChatMessageUseCaseTest {
         chainRegistry = chainRegistry,
         knownChains = knownChains,
         processedChatMessageRepository = processedChatMessageRepository,
+        messageDeletion = mock(SayLoMessageDeletion::class.java),
     )
 
     @Test

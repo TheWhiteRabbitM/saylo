@@ -2,6 +2,7 @@ package io.paritytech.polkadotapp.feature_chats_impl.domain.sessions
 
 import io.paritytech.polkadotapp.feature_chats_impl.data.notifications.ChatPushNotificationHandler
 import dagger.Lazy
+import io.paritytech.polkadotapp.feature_chats_impl.domain.lifecycle.SayLoMessageDeletion
 import io.paritytech.polkadotapp.feature_chats_impl.domain.lifecycle.SayLoMessageLifecycle
 import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoMessageMeta
 import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoNicknameStore
@@ -59,6 +60,7 @@ class IncomingChatMessageProcessor @Inject internal constructor(
     private val groupService: SayLoGroupService,
     private val nicknameStore: SayLoNicknameStore,
     private val messageLifecycle: SayLoMessageLifecycle,
+    private val messageDeletion: SayLoMessageDeletion,
     private val incomingNotifier: Lazy<ChatPushNotificationHandler>,
 ) {
     suspend fun processRaw(
@@ -97,7 +99,9 @@ class IncomingChatMessageProcessor @Inject internal constructor(
         val claimedIds = processedChatMessageRepository.tryMarkProcessed(messageIds)
 
         parsedMessages.forEach { message ->
-            if (message.id in claimedIds) {
+            if (messageLifecycle.isTombstoned(message)) {
+                Timber.i("Skipping ${message.id} - deleted")
+            } else if (message.id in claimedIds) {
                 Timber.i("Processing ${message.id} ${message.content::class.simpleName}")
                 dispatch(contact, message)
             } else {
@@ -105,7 +109,7 @@ class IncomingChatMessageProcessor @Inject internal constructor(
             }
         }
 
-        val newlyReceived = parsedMessages.filter { it.id in claimedIds && it.id !in alreadyStored }
+        val newlyReceived = parsedMessages.filter { it.id in claimedIds && it.id !in alreadyStored && !messageLifecycle.isTombstoned(it) }
         runCatching { incomingNotifier.get().notifyReceivedInSession(contact, newlyReceived) }
             .onFailure { Timber.w(it, "Failed to notify session messages") }
     }
@@ -163,12 +167,15 @@ class IncomingChatMessageProcessor @Inject internal constructor(
         }.onContactAdded {
             contactsRepository.setPeerLeft(contactAccountId, false)
         }.onEdited { editedContent ->
-            chatEngine.saveRevision(
-                messageId = editedContent.messageId,
-                content = editedContent.content,
-                chatId = chatId,
-                timestamp = chatMessage.timestamp
-            )
+            val isDeletion = messageDeletion.onEditReceived(chatId, editedContent, ChatMessageOrigin.Contact(contactAccountId))
+            if (!isDeletion) {
+                chatEngine.saveRevision(
+                    messageId = editedContent.messageId,
+                    content = editedContent.content,
+                    chatId = chatId,
+                    timestamp = chatMessage.timestamp
+                )
+            }
         }.onDataChannelOffer { offer ->
             callController.initiateIncomingCall(
                 chatId = chatId,

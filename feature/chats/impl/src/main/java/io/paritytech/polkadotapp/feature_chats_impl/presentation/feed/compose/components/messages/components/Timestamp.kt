@@ -26,6 +26,7 @@ import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.co
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.icons.MessageStatusSent
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.formatter.ChatMessageTimeFormatter
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.formatter.LocalChatMessageTimeFormatter
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.utils.LocalMessageMarks
 import kotlinx.collections.immutable.persistentListOf
 
 @Composable
@@ -86,6 +87,8 @@ private fun MessageTimestampContent(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(PolkadotTheme.spacings.tiny)
     ) {
+        LocalMessageMarks.current[message.id]?.let { MessageMarkLabel(mark = it, color = textColor) }
+
         NovaText(
             text = formatter.formatMessageTime(message.timestamp),
             style = PolkadotTheme.typography.body.smallEmphasized,

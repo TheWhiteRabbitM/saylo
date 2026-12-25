@@ -12,6 +12,8 @@ import io.paritytech.polkadotapp.feature_chats_impl.domain.scheduled.SayLoSchedu
 import io.paritytech.polkadotapp.feature_chats_impl.domain.security.SayLoSecurityCheck
 import io.paritytech.polkadotapp.common.domain.privacy.SayLoPrivacy
 import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoMessageMeta
+import io.paritytech.polkadotapp.feature_chats_impl.domain.lifecycle.SayLoMessageDeletion
+import io.paritytech.polkadotapp.feature_chats_impl.domain.lifecycle.MessageMark
 import io.paritytech.polkadotapp.feature_chats_impl.domain.lifecycle.SayLoMessageLifecycle
 import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoNicknameStore
 import timber.log.Timber
@@ -97,6 +99,7 @@ class ChatFeedInteractor @Inject internal constructor(
     private val groupService: SayLoGroupService,
     private val nicknameStore: SayLoNicknameStore,
     private val messageLifecycle: SayLoMessageLifecycle,
+    private val messageDeletion: SayLoMessageDeletion,
     private val privacy: SayLoPrivacy,
     private val securityCheck: SayLoSecurityCheck,
     private val noPushHint: SayLoNoPushHint,
@@ -462,6 +465,18 @@ class ChatFeedInteractor @Inject internal constructor(
             groupService.sendEdit(chatId, messageId, newText).getOrElse { Timber.w(it, "Group edit not sent") }
         }
     }
+
+    suspend fun deleteForMe(chatId: ChatId, messageId: ChatMessageId): Result<Unit> = withContext(coroutineDispatchers.io) {
+        if (isGroup(chatId)) groupService.deleteForMe(chatId, messageId) else messageDeletion.deleteForMe(chatId, messageId)
+    }
+
+    suspend fun deleteForEveryone(chatId: ChatId, messageId: ChatMessageId): Result<Unit> = withContext(coroutineDispatchers.io) {
+        if (isGroup(chatId)) groupService.deleteForEveryone(chatId, messageId) else messageDeletion.deleteForEveryone(chatId, messageId)
+    }
+
+    fun isGroup(chatId: ChatId): Boolean = SayLoGroupsExtension.groupIdOf(chatId) != null
+
+    fun observeMessageMarks(): Flow<Map<ChatMessageId, MessageMark>> = messageLifecycle.observeMarks()
 
     suspend fun getEditHistory(chatId: ChatId, messageId: ChatMessageId): List<MessageEditHistoryItem> {
         return chatEngine.getEditHistory(chatId, messageId)

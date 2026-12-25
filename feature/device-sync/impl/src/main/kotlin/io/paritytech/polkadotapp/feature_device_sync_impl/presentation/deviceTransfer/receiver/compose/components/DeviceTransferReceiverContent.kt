@@ -110,6 +110,7 @@ private fun ReceiverDetails(step: DeviceTransferReceiverStep, oldPhone: DeviceTr
             DeviceTransferProgressBar(label = stringResource(RCommon.string.device_transfer_progress_files), fraction = 1f, detail = null)
         }
 
+        DeviceTransferReceiverStep.Start,
         DeviceTransferReceiverStep.Declined -> oldPhone?.let { ActiveOldPhoneCard(it) }
 
         else -> Unit
@@ -160,8 +161,10 @@ private fun ReceiverButtons(
     onContinueClick: () -> Unit,
 ) {
     when (step) {
-        DeviceTransferReceiverStep.Start ->
-            ReceiverButton(RCommon.string.device_transfer_receiver_action_transfer, PolkadotButtonStyle.primary(), onTransferClick)
+        DeviceTransferReceiverStep.Start -> {
+            ReceiverButton(RCommon.string.device_transfer_receiver_action_no_access, PolkadotButtonStyle.primary(), onNoAccessClick)
+            ReceiverButton(RCommon.string.device_transfer_receiver_action_transfer, PolkadotButtonStyle.secondary(), onTransferClick)
+        }
 
         DeviceTransferReceiverStep.ActivePhoneUnknown ->
             ReceiverButton(RCommon.string.device_transfer_make_active_action, PolkadotButtonStyle.primary(), onMakeThisPhoneActiveClick)

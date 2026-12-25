@@ -1,0 +1,9 @@
+package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.utils
+
+import androidx.compose.runtime.compositionLocalOf
+import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessageId
+import io.paritytech.polkadotapp.feature_chats_impl.domain.lifecycle.MessageMark
+import kotlinx.collections.immutable.ImmutableMap
+import kotlinx.collections.immutable.persistentMapOf
+
+val LocalMessageMarks = compositionLocalOf<ImmutableMap<ChatMessageId, MessageMark>> { persistentMapOf() }

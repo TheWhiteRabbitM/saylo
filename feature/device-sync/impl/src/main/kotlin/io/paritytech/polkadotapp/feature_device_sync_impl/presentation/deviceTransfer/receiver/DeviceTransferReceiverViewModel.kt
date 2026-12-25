@@ -206,7 +206,8 @@ class DeviceTransferReceiverViewModel @Inject constructor(
     }
 
     private fun DeviceTransferReceiverStep.offersActivation(): Boolean {
-        return this == DeviceTransferReceiverStep.ActivePhoneUnknown ||
+        return this == DeviceTransferReceiverStep.Start ||
+            this == DeviceTransferReceiverStep.ActivePhoneUnknown ||
             this == DeviceTransferReceiverStep.Declined ||
             this == DeviceTransferReceiverStep.CancelledOnOldPhone ||
             this == DeviceTransferReceiverStep.Failed
