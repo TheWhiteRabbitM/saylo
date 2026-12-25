@@ -1,6 +1,6 @@
 # Privacy
 
-*For SayLo 0.1.0-beta.4. Last changed on 25 December 2026.*
+*For SayLo 0.1.0-beta.5. Last changed on 25 December 2026.*
 
 SayLo is free and open source software on a public blockchain network. It is self-custodial: your keys stay with you. The project runs no backend, has no accounts of its own, shows no ads and collects no statistics about you. We can't read your messages, and we don't know who uses the app.
 

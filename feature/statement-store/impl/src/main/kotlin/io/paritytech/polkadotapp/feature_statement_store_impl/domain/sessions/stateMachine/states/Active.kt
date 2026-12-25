@@ -12,6 +12,7 @@ import io.paritytech.polkadotapp.feature_statement_store_impl.domain.sessions.st
 
 data class Active(
     private val outgoingPendingRequest: StatementTransportEvent.Request?,
+    private val isOutgoingRequestSent: Boolean,
     private val incomingRequests: Set<RequestId>,
     private val pendingMessages: PendingMessages,
     private val expiry: ULong,
@@ -178,6 +179,9 @@ data class Active(
             }
 
             is CommunicationStateEvent.RequestSent -> {
+                if (event.request.requestId == outgoingPendingRequest?.requestId) {
+                    transition.emitState(copy(isOutgoingRequestSent = true))
+                }
             }
 
             is CommunicationStateEvent.ResponseSent -> {
@@ -185,11 +189,14 @@ data class Active(
 
             is CommunicationStateEvent.InvalidateSession -> {
                 transition.emitSideEffect(CommunicationSideEffect.StopPolling)
-                transition.emitState(Initialization(pendingMessages, maxStatementSize, canCompact, statementLifetime))
+                transition.emitState(Initialization(pendingMessages.precededBy(unsentRequestMessages()), maxStatementSize, canCompact, statementLifetime))
                 transition.emitSideEffect(CommunicationSideEffect.FetchInitialData)
             }
         }
     }
+
+    private fun unsentRequestMessages(): List<EncodedMessage> =
+        if (isOutgoingRequestSent) emptyList() else outgoingPendingRequest?.messages.orEmpty()
 
     context(transition: StateMachine.Transition<CommunicationState, CommunicationSideEffect>)
     private suspend fun tryResubmitRequest(newRequestMessages: List<EncodedMessage>): Boolean {
@@ -202,7 +209,7 @@ data class Active(
             messages = newRequestMessages
         )
 
-        transition.emitState(copy(outgoingPendingRequest = newRequest, expiry = newExpiry))
+        transition.emitState(copy(outgoingPendingRequest = newRequest, isOutgoingRequestSent = false, expiry = newExpiry))
         transition.emitSideEffect(CommunicationSideEffect.SubmitRequest(newRequest))
         return true
     }
@@ -276,6 +283,7 @@ data class Active(
         transition.emitState(
             copy(
                 outgoingPendingRequest = request,
+                isOutgoingRequestSent = false,
                 expiry = newExpiry,
                 pendingMessages = pendingMessages.withMessages(split.remaining),
                 isCompacting = false
@@ -300,6 +308,7 @@ data class Active(
         transition.emitState(
             copy(
                 outgoingPendingRequest = request,
+                isOutgoingRequestSent = false,
                 expiry = newExpiry,
                 pendingMessages = pendingMessages.withMessages(split.remaining),
                 isCompacting = true
@@ -320,7 +329,3 @@ private val CommunicationStateEvent.CompactionCompleted.allOriginals: List<Encod
 
 private val CommunicationStateEvent.CompactionCompleted.allCommits: List<EncodedMessage>
     get() = batches.map { it.commit }
-
-private fun List<EncodedMessage>.minusByContent(other: List<EncodedMessage>): List<EncodedMessage> {
-    return filterNot { message -> other.any { it.contentEquals(message) } }
-}

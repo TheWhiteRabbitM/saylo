@@ -30,4 +30,5 @@ dependencies {
 
     testImplementation(project(":test-shared"))
     testImplementation(libs.mockk)
+    testImplementation(libs.kotlinx.coroutines.test)
 }

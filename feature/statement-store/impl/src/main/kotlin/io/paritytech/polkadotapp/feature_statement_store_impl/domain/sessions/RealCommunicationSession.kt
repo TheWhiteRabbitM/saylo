@@ -2,6 +2,7 @@ package io.paritytech.polkadotapp.feature_statement_store_impl.domain.sessions
 
 import io.paritytech.polkadotapp.common.data.encryption.MessageEncryption
 import io.paritytech.polkadotapp.common.utils.InformationSize
+import io.paritytech.polkadotapp.common.utils.exponentialRetryDelay
 import io.paritytech.polkadotapp.common.utils.flatMap
 import io.paritytech.polkadotapp.common.utils.logFailure
 import io.paritytech.polkadotapp.common.utils.mapToSet
@@ -26,11 +27,16 @@ import io.paritytech.polkadotapp.feature_statement_store_impl.domain.sessions.st
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.time.Duration.Companion.seconds
+
+private val RESTART_DELAY = exponentialRetryDelay(initialDelay = 1.seconds, maxDelay = 60.seconds)
 
 class RealCommunicationSession(
     private val topics: SessionTopics,
@@ -51,6 +57,8 @@ class RealCommunicationSession(
     )
 
     private var incomingEventsPollingJob: Job? = null
+
+    private val failuresInARow = AtomicInteger(0)
 
     private val eventsFlow = MutableSharedFlow<CommunicationSessionEvent>()
 
@@ -99,6 +107,10 @@ class RealCommunicationSession(
                     handleMessagesCompacted(effect.commit, effect.originals)
                 }
 
+                is CommunicationSideEffect.MessagesFoundOnServer -> {
+                    handleMessagesFoundOnServer(effect.messages)
+                }
+
                 is CommunicationSideEffect.NotifyMessageTooLarge -> {
                     handleTooLargeMessage(effect.message, effect.maxAllowedSize)
                 }
@@ -106,7 +118,10 @@ class RealCommunicationSession(
         }
     }
 
-    private fun fetchInitialData() = launch {
+    private fun fetchInitialData(): Job = launch {
+        val failures = failuresInARow.get()
+        if (failures > 0) delay(RESTART_DELAY.delayFor(failures))
+
         val outgoingEventsDeferred = async { communicationTransport.fetchOutgoing() }
         val incomingEventsDeferred = async { communicationTransport.fetchIncoming() }
 
@@ -141,7 +156,9 @@ class RealCommunicationSession(
                 )
             }
             .onFailure {
+                failuresInARow.incrementAndGet()
                 eventsFlow.emit(CommunicationSessionEvent.SessionFailed(it))
+                fetchInitialData()
             }
     }
 
@@ -181,13 +198,14 @@ class RealCommunicationSession(
             communicationTransport
                 .submitRequest(request)
                 .onSuccess {
+                    failuresInARow.set(0)
                     stateMachine.onEvent(CommunicationStateEvent.RequestSent(request))
 
                     eventsFlow.emit(CommunicationSessionEvent.MessagesSentSuccessfully(request.messages))
                 }
                 .logFailure("Failed to submit request")
                 .onFailure {
-                    stateMachine.onEvent(CommunicationStateEvent.InvalidateSession(it))
+                    invalidateSession(it)
                     eventsFlow.emit(CommunicationSessionEvent.MessagesFailedToSend(request.messages, it))
                 }
         }
@@ -198,13 +216,19 @@ class RealCommunicationSession(
             communicationTransport
                 .submitResponse(response)
                 .onSuccess {
+                    failuresInARow.set(0)
                     stateMachine.onEvent(CommunicationStateEvent.ResponseSent(response))
                 }
                 .logFailure("Failed to submit response")
                 .onFailure {
-                    stateMachine.onEvent(CommunicationStateEvent.InvalidateSession(it))
+                    invalidateSession(it)
                 }
         }
+    }
+
+    private fun invalidateSession(error: Throwable) {
+        failuresInARow.incrementAndGet()
+        stateMachine.onEvent(CommunicationStateEvent.InvalidateSession(error))
     }
 
     private fun startPollingIncomingEvents() {
@@ -215,7 +239,7 @@ class RealCommunicationSession(
             .onEach { eventsResult ->
                 eventsResult
                     .onSuccess(::handleIncomingEvents)
-                    .onFailure { stateMachine.onEvent(CommunicationStateEvent.InvalidateSession(it)) }
+                    .onFailure(::invalidateSession)
             }
             .launchIn(this@RealCommunicationSession)
     }
@@ -267,6 +291,10 @@ class RealCommunicationSession(
 
     private fun handleMessagesCompacted(commit: EncodedMessage, originals: List<EncodedMessage>) = launch {
         eventsFlow.emit(CommunicationSessionEvent.MessagesCompacted(commit, originals))
+    }
+
+    private fun handleMessagesFoundOnServer(messages: List<EncodedMessage>) = launch {
+        eventsFlow.emit(CommunicationSessionEvent.MessagesSentSuccessfully(messages))
     }
 
     private fun handleTooLargeMessage(message: EncodedMessage, maxAllowedSize: InformationSize) = launch {

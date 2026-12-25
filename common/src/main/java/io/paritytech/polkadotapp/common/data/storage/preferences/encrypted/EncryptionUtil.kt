@@ -51,7 +51,12 @@ class EncryptionUtil @Inject constructor(
 
     private val oaepParam = OAEPParameterSpec(MD_NAME, MGF_NAME, MGF1ParameterSpec.SHA1, PSource.PSpecified.DEFAULT)
 
-    fun getPrerenceAesKey(): Key {
+    // Unwrapping it runs an RSA operation in the AndroidKeyStore, and the key never changes after install.
+    private val preferenceAesKey: Key by lazy { loadPreferenceAesKey() }
+
+    fun getPrerenceAesKey(): Key = preferenceAesKey
+
+    private fun loadPreferenceAesKey(): Key {
         val secretKey: SecretKey
         val encryptedKey =
             context.getSharedPreferences(KEY_ALIAS, Context.MODE_PRIVATE).getString(

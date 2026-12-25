@@ -9,9 +9,9 @@ Free and open source software (FOSS), self-custodial, peer-to-peer where it can 
 SayLo's own code is all open source, but the app still includes a few closed Google libraries inherited from the original: see [Google parts](./PRIVACY.md#google-parts).
 
 > [!WARNING]
-> Version 0.1.0-beta.4 is a test version. Its newest features passed automatic tests but have had little use on real phones. It has not been audited and it uses the real Polkadot network. Don't rely on it where a mistake could put you at risk.
+> Version 0.1.0-beta.5 is a test version. Its newest features passed automatic tests but have had little use on real phones. It has not been audited and it uses the real Polkadot network. Don't rely on it where a mistake could put you at risk.
 
-SayLo is an independent project. It is a modified version of [polkadot-android-community](https://github.com/paritytech/polkadot-android-community), the open source code of the Polkadot app published by Parity, taken at commit `735d7550` and changed from December 2026 onwards. Parity, the Web3 Foundation and the Polkadot Community Foundation did not make, review or endorse it. If something is wrong with SayLo, please report it here and not to them.
+SayLo is an independent project. It is a modified version of [polkadot-android-community](https://github.com/paritytech/polkadot-android-community), the open source code of the Polkadot app published by Parity, taken at commit `735d7550` (that repository is now archived, and we follow its successor, [trinity-user-agents](https://github.com/paritytech/trinity-user-agents), for fixes) and changed from December 2026 onwards. Parity, the Web3 Foundation and the Polkadot Community Foundation did not make, review or endorse it. If something is wrong with SayLo, please report it here and not to them.
 
 ## What it does
 

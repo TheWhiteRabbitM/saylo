@@ -19,6 +19,8 @@ sealed interface CommunicationSideEffect {
     class RequestReceived(val request: StatementTransportEvent.Request) : CommunicationSideEffect
     class ResponseReceived(val respondedMessages: List<EncodedMessage>) : CommunicationSideEffect
 
+    class MessagesFoundOnServer(val messages: List<EncodedMessage>) : CommunicationSideEffect
+
     class Compact(val messages: List<EncodedMessage>) : CommunicationSideEffect
     class MessagesCompacted(val commit: EncodedMessage, val originals: List<EncodedMessage>) : CommunicationSideEffect
 

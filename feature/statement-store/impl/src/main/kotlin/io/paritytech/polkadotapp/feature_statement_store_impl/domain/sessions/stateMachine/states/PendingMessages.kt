@@ -16,6 +16,9 @@ data class PendingMessages(
 
     operator fun plus(message: EncodedMessage): PendingMessages = copy(messages = messages + message)
 
+    fun precededBy(earlier: List<EncodedMessage>): PendingMessages =
+        copy(messages = earlier + messages.minusByContent(earlier))
+
     fun placeNewMessage(message: EncodedMessage, requestMessages: List<EncodedMessage>): NewMessagePlacement {
         val queuedMessages = requestMessages + messages
         if (queuedMessages.any { it.contentEquals(message) }) return NewMessagePlacement.Skip
@@ -69,6 +72,10 @@ data class PendingMessages(
         object Drop : ReplacementOutcome
         class Replace(val replaced: EncodedMessage) : ReplacementOutcome
     }
+}
+
+internal fun List<EncodedMessage>.minusByContent(other: List<EncodedMessage>): List<EncodedMessage> {
+    return filterNot { message -> other.any { it.contentEquals(message) } }
 }
 
 sealed interface NewMessagePlacement {

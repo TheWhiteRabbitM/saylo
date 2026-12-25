@@ -45,12 +45,14 @@ class ActiveStateTest {
 
     private fun active(
         outgoingPendingRequest: StatementTransportEvent.Request? = null,
+        isOutgoingRequestSent: Boolean = true,
         incomingRequests: Set<RequestId> = emptySet(),
         pendingMessages: List<EncodedMessage> = emptyList(),
         canCompact: Boolean = true,
         isCompacting: Boolean = false,
     ) = Active(
         outgoingPendingRequest = outgoingPendingRequest,
+        isOutgoingRequestSent = isOutgoingRequestSent,
         incomingRequests = incomingRequests,
         pendingMessages = pending(pendingMessages),
         expiry = 10uL,
@@ -453,6 +455,67 @@ class ActiveStateTest {
 
         assertEquals(listOf(newMessage), recorder.assertSingleEffect<CommunicationSideEffect.SubmitRequest>().request.messages)
         recorder.assertNone<CommunicationSideEffect.Compact>()
+    }
+
+    private fun fetched(outgoing: StatementTransportEvent.Request?) =
+        CommunicationStateEvent.InitialDataFetched(outgoing, emptyMap(), lastUsedExpiry = 10uL)
+
+    private fun invalidated() = CommunicationStateEvent.InvalidateSession(IllegalStateException("offline"))
+
+    @Test
+    fun `messages of a request that failed to send are sent again after the restart`() {
+        val first = message(10, 1)
+        val waiting = message(10, 2)
+        val restarted = recordTransition(
+            active(outgoingPendingRequest = request(first), isOutgoingRequestSent = false, pendingMessages = listOf(waiting)),
+            invalidated()
+        ).newState()
+
+        val recorder = recordTransition(restarted, fetched(outgoing = null))
+
+        val submit = recorder.assertSingleEffect<CommunicationSideEffect.SubmitRequest>()
+        assertEquals(listOf(first, waiting), submit.request.messages)
+        recorder.assertNone<CommunicationSideEffect.MessagesFoundOnServer>()
+    }
+
+    @Test
+    fun `a request the server did receive is confirmed instead of being sent twice`() {
+        val sent = message(10, 1)
+        val restarted = recordTransition(
+            active(outgoingPendingRequest = request(sent), isOutgoingRequestSent = false),
+            invalidated()
+        ).newState()
+
+        val recorder = recordTransition(restarted, fetched(outgoing = request(sent.copyOf())))
+
+        assertEquals(listOf(sent), recorder.assertSingleEffect<CommunicationSideEffect.MessagesFoundOnServer>().messages)
+        recorder.assertNone<CommunicationSideEffect.SubmitRequest>()
+    }
+
+    @Test
+    fun `a confirmed request is not sent again after the restart`() {
+        val sent = message(10, 1)
+        val confirmed = recordTransition(
+            active(outgoingPendingRequest = request(sent), isOutgoingRequestSent = false),
+            CommunicationStateEvent.RequestSent(request(sent))
+        ).newState()
+        val restarted = recordTransition(confirmed, invalidated()).newState()
+
+        recordTransition(restarted, fetched(outgoing = null)).assertNone<CommunicationSideEffect.SubmitRequest>()
+    }
+
+    @Test
+    fun `only the new message is added when the server already holds the earlier ones`() {
+        val onServer = message(10, 1)
+        val unsent = message(10, 2)
+        val restarted = recordTransition(
+            active(outgoingPendingRequest = request(onServer, unsent), isOutgoingRequestSent = false),
+            invalidated()
+        ).newState()
+
+        val recorder = recordTransition(restarted, fetched(outgoing = request(onServer)))
+
+        assertEquals(listOf(onServer, unsent), recorder.assertSingleEffect<CommunicationSideEffect.SubmitRequest>().request.messages)
     }
 
     @Test

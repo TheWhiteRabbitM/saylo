@@ -71,29 +71,36 @@ class Initialization(
                     incomingRequests += request.requestId
                 }
 
-                if (pendingMessages.isEmpty()) {
+                val alreadySentMessages = event.outgoingPendingRequest?.messages.orEmpty()
+                val unsentMessages = pendingMessages.withMessages(pendingMessages.messages.minusByContent(alreadySentMessages))
+                val foundMessages = pendingMessages.messages.minusByContent(unsentMessages.messages)
+
+                if (foundMessages.isNotEmpty()) {
+                    transition.emitSideEffect(CommunicationSideEffect.MessagesFoundOnServer(foundMessages))
+                }
+
+                if (unsentMessages.isEmpty()) {
                     transition.emitState(
-                        activeState(event.outgoingPendingRequest, incomingRequests, pendingMessages, expiry, isCompacting = false)
+                        activeState(event.outgoingPendingRequest, incomingRequests, unsentMessages, expiry, isCompacting = false, isOutgoingRequestSent = true)
                     )
 
                     transition.emitSideEffect(CommunicationSideEffect.StartPolling)
                     return
                 }
 
-                val alreadySentMessages = event.outgoingPendingRequest?.messages.orEmpty()
-                val combinedMessages = alreadySentMessages + pendingMessages.messages
+                val combinedMessages = alreadySentMessages + unsentMessages.messages
                 val split = splitMessagesToFitRequest(combinedMessages)
 
                 if (canCompact && split.remaining.isNotEmpty()) {
                     transition.emitState(
-                        activeState(event.outgoingPendingRequest, incomingRequests, pendingMessages, expiry, isCompacting = true)
+                        activeState(event.outgoingPendingRequest, incomingRequests, unsentMessages, expiry, isCompacting = true, isOutgoingRequestSent = true)
                     )
                     transition.emitSideEffect(CommunicationSideEffect.Compact(combinedMessages))
                     transition.emitSideEffect(CommunicationSideEffect.StartPolling)
                     return
                 }
 
-                val update = pendingMessages.applyReplacementsToRestoredRequest(alreadySentMessages)
+                val update = unsentMessages.applyReplacementsToRestoredRequest(alreadySentMessages)
                 val updatedSplit = splitMessagesToFitRequest(update.requestMessages + update.pendingMessages.messages)
                 val shouldCreateNewRequest = update.isRequestChanged || updatedSplit.fitsInRequest.size > alreadySentMessages.size
 
@@ -101,7 +108,7 @@ class Initialization(
                     createAndSubmitNewRequest(event.outgoingPendingRequest, incomingRequests, expiry, updatedSplit)
                 } else {
                     transition.emitState(
-                        activeState(event.outgoingPendingRequest, incomingRequests, update.pendingMessages, expiry, isCompacting = false)
+                        activeState(event.outgoingPendingRequest, incomingRequests, update.pendingMessages, expiry, isCompacting = false, isOutgoingRequestSent = true)
                     )
                 }
 
@@ -133,7 +140,7 @@ class Initialization(
         )
 
         transition.emitState(
-            activeState(newRequest, incomingRequests, pendingMessages.withMessages(split.remaining), newExpiry, isCompacting = false)
+            activeState(newRequest, incomingRequests, pendingMessages.withMessages(split.remaining), newExpiry, isCompacting = false, isOutgoingRequestSent = false)
         )
 
         transition.emitSideEffect(
@@ -146,10 +153,12 @@ class Initialization(
         incomingRequests: Set<RequestId>,
         pendingMessages: PendingMessages,
         expiry: ULong,
-        isCompacting: Boolean
+        isCompacting: Boolean,
+        isOutgoingRequestSent: Boolean
     ): Active {
         return Active(
             outgoingPendingRequest = outgoingPendingRequest,
+            isOutgoingRequestSent = isOutgoingRequestSent,
             incomingRequests = incomingRequests,
             pendingMessages = pendingMessages,
             expiry = expiry,
