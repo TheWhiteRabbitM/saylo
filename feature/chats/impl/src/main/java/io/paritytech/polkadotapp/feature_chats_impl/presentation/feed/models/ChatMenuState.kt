@@ -4,6 +4,7 @@ import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessageId
 import androidx.compose.runtime.Immutable
 import io.paritytech.polkadotapp.feature_chats_api.domain.middleware.bot.CustomChatMenuRenderer
 import io.paritytech.polkadotapp.feature_chats_api.presentation.model.MessageRevisionUiModel
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.utils.AttachmentResult
 import kotlinx.collections.immutable.ImmutableList
 
 sealed interface ChatMenuType {
@@ -27,6 +28,7 @@ sealed interface ChatMenuType {
     data class CallNotice(val withVideo: Boolean) : ChatMenuType
     data object PollComposer : ChatMenuType
     data object SendOptions : ChatMenuType
+    data class PhotoSendOptions(val photo: AttachmentResult) : ChatMenuType
     data object NoPushInfo : ChatMenuType
     data object SendingStuck : ChatMenuType
 }

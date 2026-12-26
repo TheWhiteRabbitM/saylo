@@ -15,6 +15,7 @@ import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoMessageM
 import io.paritytech.polkadotapp.feature_chats_impl.domain.lifecycle.SayLoMessageDeletion
 import io.paritytech.polkadotapp.feature_chats_impl.domain.lifecycle.MessageMark
 import io.paritytech.polkadotapp.feature_chats_impl.domain.lifecycle.SayLoMessageLifecycle
+import io.paritytech.polkadotapp.feature_chats_impl.domain.lifecycle.ViewOnceInbox
 import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoNicknameStore
 import timber.log.Timber
 import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.SayLoGroupService
@@ -254,6 +255,11 @@ class ChatFeedInteractor @Inject internal constructor(
 
     fun onChatClosed(chatId: ChatId) = messageLifecycle.onChatClosed(chatId)
 
+    suspend fun openViewOnce(chatId: ChatId, messageId: ChatMessageId) {
+        val text = (chatEngine.findMessage(chatId, messageId)?.content as? ChatMessage.Content.Text)?.text.orEmpty()
+        messageLifecycle.openViewOnce(messageId, ViewOnceInbox.visibleFor(SayLoMessageMeta.strip(text).length))
+    }
+
     fun isChatHidden(chatId: ChatId): Boolean =
         privacy.mode.value == SayLoSessionMode.REVEALED && chatId.privacyKey() in privacy.hiddenChats.value
 
@@ -292,7 +298,8 @@ class ChatFeedInteractor @Inject internal constructor(
         mimeType: String,
         fileSize: InformationSize,
         text: String?,
-        replyToMessageId: ChatMessageId?
+        replyToMessageId: ChatMessageId?,
+        viewOnce: Boolean,
     ): Result<Unit> = runCancellableCatching {
         if (fileSize > MAX_ATTACHMENT_SIZE) {
             throw FileTooLargeException(fileSize, MAX_ATTACHMENT_SIZE)
@@ -302,7 +309,7 @@ class ChatFeedInteractor @Inject internal constructor(
         // this process is quick, so we can do that right when we received original uri
         attachmentFileStorage.copyToLocalStorage(contentUri, mimeType)
     }.flatMap { localUri ->
-        val meta = messageLifecycle.outgoingMeta(chatId, sendViewOnce = false)
+        val meta = messageLifecycle.outgoingMeta(chatId, viewOnce)
         sendAttachmentMessageUseCase(
             chatId = chatId,
             localUri = localUri,

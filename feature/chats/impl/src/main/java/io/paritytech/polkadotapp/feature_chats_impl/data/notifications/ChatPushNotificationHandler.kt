@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.data.notifications
 
+import io.paritytech.polkadotapp.feature_chats_impl.domain.calls.missedCalls
 import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoPhotoLink
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessageOrigin
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.Contact
@@ -208,10 +209,11 @@ internal class ChatPushNotificationHandler @Inject constructor(
     // SayLo: push never reaches this build, so messages pulled by a session (foreground or background poll) notify here.
     suspend fun notifyReceivedInSession(contact: Contact, messages: List<ChatMessage>) {
         val now = System.currentTimeMillis()
+        val missedCalls = messages.missedCalls(now)
         val fresh = messages.filter { message ->
             message.origin is ChatMessageOrigin.Contact &&
                 message.content.isDisplayableAsPush() &&
-                message.content !is ChatMessage.Content.DataChannelOffer &&
+                (message.content !is ChatMessage.Content.DataChannelOffer || message in missedCalls) &&
                 now - message.timestamp < SESSION_NOTIFICATION_MAX_AGE_MS
         }
         if (fresh.isEmpty()) return
@@ -227,8 +229,15 @@ internal class ChatPushNotificationHandler @Inject constructor(
                 publishGroupNotification(text, displayName)
                 continue
             }
-            publishIncomingMessageNotification(contactChatId, displayName) { chatMessage.content.toMessageText(contactChatId) }
+            publishIncomingMessageNotification(contactChatId, displayName) {
+                if (chatMessage in missedCalls) chatMessage.missedCallText() else chatMessage.content.toMessageText(contactChatId)
+            }
         }
+    }
+
+    private fun ChatMessage.missedCallText(): String {
+        val isVideo = (content as? ChatMessage.Content.DataChannelOffer)?.purpose == ChatMessage.Content.DataChannelOffer.Purpose.VIDEO_CALL
+        return appContext.getString(if (isVideo) RCommon.string.chat_message_call_missed_video else RCommon.string.chat_message_call_missed_voice)
     }
 
     private suspend fun publishGroupNotification(text: String, senderName: String) {
@@ -320,8 +329,13 @@ internal class ChatPushNotificationHandler @Inject constructor(
                 if (content.attachments.isNotEmpty()) {
                     val attachmentType = content.attachments.first().meta.toAttachmentType()
                     val emoji = appContext.getString(attachmentType.emojiRes())
-                    val text = content.text
-                    if (text != null) "$emoji $text" else "$emoji ${appContext.getString(attachmentType.nameRes())}"
+                    val hasCaption = !content.text?.let(SayLoMessageMeta::strip)?.let(SayLoPhotoLink::strip).isNullOrBlank()
+                    val meta = content.text?.let(SayLoMessageMeta::extract).orEmpty()
+                    if (hasCaption) {
+                        "$emoji ${content.text}"
+                    } else {
+                        SayLoMessageMeta.append("$emoji ${appContext.getString(attachmentType.nameRes())}", meta)
+                    }
                 } else {
                     content.text
                 }

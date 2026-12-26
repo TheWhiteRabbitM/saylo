@@ -1247,7 +1247,7 @@
     <string name="add_contact_scan_hint">Demandez à votre contact de vous montrer son code QR et cadrez-le dans le carré.</string>
     <string name="add_contact_search_by_username">Rechercher par nom d\'utilisateur</string>
     <string name="claim_unavailable_use_existing">Se connecter avec un compte existant</string>
-    <string name="schedule_send_confirmed">Message programmé : il sera envoyé à l\'heure choisie tant que SayLo est active</string>
+    <string name="schedule_send_confirmed">Message programmé. Il part à l\'heure choisie si le téléphone est allumé et connecté</string>
     <string name="schedule_send_title">Programmer le message</string>
     <string name="saylo_group_invite_line">👥 %1$s — invitation à un groupe depuis SayLo</string>
     <string name="debug_menu_bulletin_test">Test : enregistrer sur Bulletin</string>
@@ -1339,4 +1339,12 @@
     <string name="time_left_minutes">%1$d min</string>
     <string name="time_left_hours">%1$d h</string>
     <string name="time_left_days">%1$d j</string>
+    <string name="view_once_photo_label">Photo, vue unique</string>
+    <string name="view_once_hint">Disparaît quelques secondes après l\'ouverture.</string>
+    <string name="view_once_open">Voir</string>
+    <string name="view_once_download">Télécharger</string>
+    <string name="photo_send_title">Envoyer cette photo ?</string>
+    <string name="photo_send_normal">Envoyer la photo</string>
+    <string name="time_left_seconds">%1$d s</string>
+    <string name="message_delivery_in_progress">Envoi de votre message</string>
 </resources>

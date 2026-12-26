@@ -85,6 +85,7 @@ import io.paritytech.polkadotapp.feature_chats_impl.data.repository.RealRemovedC
 import io.paritytech.polkadotapp.feature_chats_impl.data.repository.RemovedChatsRepository
 import io.paritytech.polkadotapp.feature_chats_impl.data.connection.SayLoConnectionStarter
 import io.paritytech.polkadotapp.feature_chats_impl.data.worker.ChatRequestRenewalScheduler
+import io.paritytech.polkadotapp.feature_chats_impl.data.worker.SayLoDeliveryStarter
 import io.paritytech.polkadotapp.feature_chats_impl.deeplink.RealChatDeeplinkMapper
 import io.paritytech.polkadotapp.feature_chats_impl.domain.ChatActiveTrackerInternal
 import io.paritytech.polkadotapp.feature_chats_impl.domain.ChatEngine
@@ -230,6 +231,10 @@ internal interface ChatsFeatureApiModule {
     @Binds
     @IntoSet
     fun bindSayLoConnectionStarter(impl: SayLoConnectionStarter): AppInitializer
+
+    @Binds
+    @IntoSet
+    fun bindSayLoDeliveryStarter(impl: SayLoDeliveryStarter): AppInitializer
 
     @Binds
     fun bindChatBroadcastUseCase(impl: RealChatBroadcastUseCase): ChatBroadcastUseCase

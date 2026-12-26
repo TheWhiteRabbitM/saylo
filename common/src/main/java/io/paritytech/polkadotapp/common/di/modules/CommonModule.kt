@@ -56,6 +56,8 @@ import io.paritytech.polkadotapp.common.utils.CoroutineDispatchers
 import io.paritytech.polkadotapp.common.utils.RealCoroutineDispatchers
 import io.paritytech.polkadotapp.common.utils.calendar.CalendarEventsMixin
 import io.paritytech.polkadotapp.common.utils.calendar.RealCalendarEventsMixin
+import io.paritytech.polkadotapp.common.utils.KeepAwake
+import io.paritytech.polkadotapp.common.utils.RealKeepAwake
 import io.paritytech.polkadotapp.common.utils.network.NetworkStateService
 import io.paritytech.polkadotapp.common.utils.network.RealNetworkStateService
 import io.paritytech.polkadotapp.common.utils.permissions.PermissionAsker
@@ -138,6 +140,9 @@ internal interface CommonModule {
     @Binds
     @Singleton
     fun findNetworkStateService(impl: RealNetworkStateService): NetworkStateService
+
+    @Binds
+    fun bindKeepAwake(impl: RealKeepAwake): KeepAwake
 
     @Binds
     fun bindCameraQrReader(impl: RealCameraQrReader): CameraQrReader

@@ -26,7 +26,11 @@ class ConnectionPool @Inject constructor(
     init {
         appLifecycleObserver.subscribe().onEach { state ->
             when (state) {
-                AppLifecycleState.FOREGROUND -> acquireAllLifecycleRefs()
+                AppLifecycleState.FOREGROUND -> {
+                    acquireAllLifecycleRefs()
+                    pool.values.forEach { it.reconnectNow() }
+                }
+
                 AppLifecycleState.BACKGROUND -> releaseAllLifecycleRefs()
             }
         }.launchIn(scope)

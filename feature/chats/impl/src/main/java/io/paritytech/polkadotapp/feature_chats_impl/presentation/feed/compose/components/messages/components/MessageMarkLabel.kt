@@ -23,10 +23,12 @@ import io.paritytech.polkadotapp.feature_chats_impl.domain.lifecycle.MessageMark
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.utils.RemainingTime
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.utils.RemainingTimeUnit
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.utils.remainingTime
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.utils.secondsLeft
 import kotlinx.coroutines.delay
 import io.paritytech.polkadotapp.common.R as RCommon
 
 private const val REFRESH_MS = 15_000L
+private const val COUNTDOWN_REFRESH_MS = 200L
 
 @Composable
 internal fun MessageMarkLabel(
@@ -50,8 +52,27 @@ internal fun MessageMarkLabel(
             )
         }
 
+        mark.closesAt?.let { ClosingLabel(closesAt = it, color = color) }
+
         mark.expiresAt?.let { ExpiryLabel(expiresAt = it, color = color) }
     }
+}
+
+@Composable
+private fun ClosingLabel(closesAt: Long, color: Color) {
+    val seconds by produceState(secondsLeft(closesAt, System.currentTimeMillis()), closesAt) {
+        while (true) {
+            value = secondsLeft(closesAt, System.currentTimeMillis())
+            delay(COUNTDOWN_REFRESH_MS)
+        }
+    }
+
+    NovaText(
+        text = stringResource(RCommon.string.time_left_seconds, seconds),
+        style = PolkadotTheme.typography.body.smallEmphasized,
+        color = color,
+        maxLines = 1
+    )
 }
 
 @Composable

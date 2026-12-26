@@ -5,6 +5,8 @@ import io.paritytech.polkadotapp.app.root.data.storage.TooltipStorage
 import io.paritytech.polkadotapp.app.root.domain.debug.VerifyUsernameOnChainUseCase
 import io.paritytech.polkadotapp.chains.multiNetwork.ChainRegistry
 import io.paritytech.polkadotapp.common.BuildConfig
+import io.paritytech.polkadotapp.common.presentation.AppLifecycleObserver
+import io.paritytech.polkadotapp.common.presentation.subscribeIsForeground
 import io.paritytech.polkadotapp.common.utils.FeatureOption
 import io.paritytech.polkadotapp.common.utils.isEnabled
 import io.paritytech.polkadotapp.common.utils.logFailure
@@ -18,6 +20,8 @@ import io.paritytech.polkadotapp.feature_dotns_gateway_api.data.updaters.DotNsGa
 import io.paritytech.polkadotapp.feature_people_api.data.updaters.PeopleUpdateSystem
 import io.paritytech.polkadotapp.feature_splash_api.domain.DevResetCoordinator
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.merge
 import timber.log.Timber
 import javax.inject.Inject
@@ -46,6 +50,7 @@ class RealRootInteractor @Inject constructor(
     private val verifyUsernameOnChainUseCase: VerifyUsernameOnChainUseCase,
     private val devResetCoordinator: DevResetCoordinator,
     private val tooltipStorage: TooltipStorage,
+    private val appLifecycleObserver: AppLifecycleObserver,
 ) : RootInteractor {
     override fun startUpdateSystems(): Flow<*> {
         val updateSystems = buildList {
@@ -58,7 +63,10 @@ class RealRootInteractor @Inject constructor(
             }
         }
 
-        return updateSystems.merge().wrapIntoResult()
+        // A closed app shows none of it, and the new block numbers alone would wake the phone every few seconds.
+        return appLifecycleObserver.subscribeIsForeground()
+            .flatMapLatest { isForeground -> if (isForeground) updateSystems.merge() else emptyFlow() }
+            .wrapIntoResult()
             .logFailure("Unexpected failure when syncing balances")
     }
 

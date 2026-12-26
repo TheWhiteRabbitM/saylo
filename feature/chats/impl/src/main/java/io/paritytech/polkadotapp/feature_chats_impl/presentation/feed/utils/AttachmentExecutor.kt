@@ -12,7 +12,10 @@ import io.paritytech.polkadotapp.common.utils.ActivityResultExecutor
 import io.paritytech.polkadotapp.common.utils.CoroutineDispatchers
 import io.paritytech.polkadotapp.common.utils.InformationSize
 import io.paritytech.polkadotapp.common.utils.InformationSize.Companion.bytes
+import io.paritytech.polkadotapp.common.utils.runCancellableCatching
+import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.FileNotFoundException
 import javax.inject.Inject
 
 data class AttachmentResult(
@@ -24,8 +27,8 @@ data class AttachmentResult(
 class AttachmentExecutor @Inject constructor(
     private val contextManager: ContextManager,
     private val fileProvider: FileProvider,
-    coroutineDispatchers: CoroutineDispatchers,
-) : ActivityResultExecutor<AttachmentResult?>(contextManager, coroutineDispatchers) {
+    private val dispatchers: CoroutineDispatchers,
+) : ActivityResultExecutor<AttachmentResult?>(contextManager, dispatchers) {
     private var cameraFile: File? = null
     private var cameraAllowed: Boolean = true
 
@@ -78,6 +81,15 @@ class AttachmentExecutor @Inject constructor(
         } ?: 0L
 
         return Result.success(AttachmentResult(uri = uri, mimeType = mimeType, size = fileSize.bytes))
+    }
+
+    /** For a picture that did not come from the picker; whoever provides it may not tell its size, so it is measured. */
+    suspend fun describe(uri: Uri, mimeType: String): Result<AttachmentResult> = runCancellableCatching {
+        val size = withContext(dispatchers.io) {
+            contextManager.applicationContext.contentResolver.openInputStream(uri)?.use { it.readBytes().size }
+        } ?: throw FileNotFoundException("Cannot open file: $uri")
+
+        AttachmentResult(uri = uri, mimeType = mimeType, size = size.bytes)
     }
 
     // TODO: temporary quick solution for camera permissions

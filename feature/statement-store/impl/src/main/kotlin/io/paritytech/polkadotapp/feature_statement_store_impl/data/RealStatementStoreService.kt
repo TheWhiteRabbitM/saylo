@@ -28,6 +28,7 @@ import io.paritytech.polkadotapp.feature_statement_store_impl.data.models.respon
 import io.paritytech.polkadotapp.feature_statement_store_impl.data.models.response.determineOutcome
 import io.paritytech.polkadotapp.feature_statement_store_impl.data.models.scale.toDomain
 import io.paritytech.polkadotapp.feature_statement_store_impl.data.models.scale.toRemote
+import io.paritytech.polkadotapp.common.utils.KeepAwake
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
@@ -47,7 +48,8 @@ private const val MAX_RETRIES = 10
 class RealStatementStoreService @Inject constructor(
     private val chainRegistry: ChainRegistry,
     private val knownChains: KnownChains,
-    private val gson: Gson
+    private val gson: Gson,
+    private val keepAwake: KeepAwake,
 ) : StatementStoreService {
     override suspend fun submitStatement(statement: Statement): Result<Unit> = runCatching {
         val request = statement.toRequest()
@@ -133,6 +135,7 @@ class RealStatementStoreService @Inject constructor(
                 request = SubscribeStatementRequest(filter),
                 unsubscribeMethod = "statement_unsubscribeStatement"
             ).map { change ->
+                keepAwake.forAMoment()
                 runCatching {
                     val response = parseSubscriptionChange(change)
                     val statements = response.data.statements.map { parseStatement(it) }

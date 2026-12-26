@@ -37,6 +37,7 @@ import io.paritytech.polkadotapp.feature_chats_impl.data.repository.ContactsRepo
 import io.paritytech.polkadotapp.feature_chats_impl.data.repository.FileDownloadRepository
 import io.paritytech.polkadotapp.feature_chats_impl.data.repository.ProcessedChatMessageRepository
 import io.paritytech.polkadotapp.feature_chats_impl.domain.ChatEngine
+import io.paritytech.polkadotapp.feature_chats_impl.domain.calls.isTooOldToRing
 import io.paritytech.polkadotapp.feature_chats_impl.domain.ChatMessagePlacement
 import io.paritytech.polkadotapp.feature_chats_impl.domain.ChatMessageSaveConflictStrategy
 import io.paritytech.polkadotapp.feature_chats_impl.domain.hop.FileDownload
@@ -177,6 +178,8 @@ class IncomingChatMessageProcessor @Inject internal constructor(
                 )
             }
         }.onDataChannelOffer { offer ->
+            if (chatMessage.isTooOldToRing(System.currentTimeMillis())) return@onDataChannelOffer
+
             callController.initiateIncomingCall(
                 chatId = chatId,
                 offerId = chatMessage.id,

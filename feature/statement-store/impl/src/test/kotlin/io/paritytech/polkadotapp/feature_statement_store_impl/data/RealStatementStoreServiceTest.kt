@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_statement_store_impl.data
 
+import io.paritytech.polkadotapp.common.utils.KeepAwake
 import com.google.gson.Gson
 import io.novasama.substrate_sdk_android.encrypt.SignatureWrapper
 import io.novasama.substrate_sdk_android.wsrpc.SocketService
@@ -27,6 +28,7 @@ class RealStatementStoreServiceTest {
         chainRegistry,
         KnownChains(people = PEOPLE, assetHub = "hub", bulletIn = "bulletin", hydration = null),
         Gson(),
+        mock(KeepAwake::class.java),
     )
 
     @Before

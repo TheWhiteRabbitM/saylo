@@ -2,6 +2,7 @@ package io.paritytech.polkadotapp.feature_chats_impl.presentation.list.compose.c
 
 import io.paritytech.polkadotapp.design.components.icon.vectors.MicOutlined
 import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoMessageMeta
+import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoPhotoLink
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -160,8 +161,11 @@ private fun LastMessageUiModel.toPreviewBody(username: String): ChatPreviewBody 
 
 @Composable
 private fun LastMessageUiModel.Attachments.attachmentsPreviewBody(): ChatPreviewBody {
+    val caption = message?.let(SayLoMessageMeta::strip)?.let(SayLoPhotoLink::strip)
+    val isViewOnce = message?.let(SayLoMessageMeta::extract)?.containsKey(SayLoMessageMeta.VIEW_ONCE) == true
     val labelText = when {
-        !message.isNullOrEmpty() -> message
+        isViewOnce -> stringResource(R.string.view_once_photo_label)
+        !caption.isNullOrBlank() -> caption
         count > 1 -> pluralStringResource(type.collectionPluralRes(), count, count)
         else -> stringResource(type.nameRes())
     }

@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed
 
+import io.paritytech.polkadotapp.common.presentation.keyboard.KeyboardImage
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.models.ChatMenuAction
 import io.paritytech.polkadotapp.common.presentation.loading.LoadingState
 import io.paritytech.polkadotapp.feature_chats_api.domain.middleware.bot.CustomChatFooterRenderer
@@ -78,6 +79,9 @@ interface ChatFeedContract {
     fun onVoiceSend()
 
     fun onSendViewOnce()
+    fun onViewOnceOpen(messageId: ChatMessageId)
+    fun onChatHidden()
+    fun onSendPhoto(viewOnce: Boolean)
     fun onScheduleSend(delayMillis: Long)
     fun onCopyUsernameClick()
     fun onLeaveChatRequest()
@@ -109,4 +113,5 @@ interface ChatFeedContract {
     fun onCancelChatRequestConfirm()
 
     fun onAttachClick()
+    fun onKeyboardImage(image: KeyboardImage)
 }

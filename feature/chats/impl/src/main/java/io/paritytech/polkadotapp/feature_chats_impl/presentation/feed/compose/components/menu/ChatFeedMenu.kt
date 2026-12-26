@@ -130,6 +130,11 @@ fun ChatFeedMenu(
                         onDismiss = onDismiss,
                     )
 
+                    is ChatMenuType.PhotoSendOptions -> PhotoSendOptionsContent(
+                        onSend = sayLoCallbacks.onSendPhoto,
+                        onDismiss = onDismiss,
+                    )
+
                     ChatMenuType.PrivacyDisclaimer -> {
                         PrivacyDisclaimerContent(onMakePrivateAgain = sayLoCallbacks.onMakePrivateAgain, onDismiss = onDismiss)
                     }

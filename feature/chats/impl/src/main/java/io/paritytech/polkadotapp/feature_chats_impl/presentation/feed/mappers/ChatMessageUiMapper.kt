@@ -142,7 +142,7 @@ class ChatMessageUiMapper @Inject constructor(
         message: ChatMessage,
         originDisplayResolver: MessageOriginDisplayResolver
     ): InputMessageRelation.Reply? {
-        val content = message.content.toReplyPreviewContent(message.direction, helper) ?: return null
+        val content = message.content.quoteOf(message, helper) ?: return null
         val title = originDisplayResolver.displayOf(message.origin).name
 
         return InputMessageRelation.Reply(
@@ -583,7 +583,7 @@ private suspend fun buildReplyPreview(
     val revision = revisions[repliedId]
     val content = revision?.content ?: repliedMessage.content
 
-    val previewContent = content.toReplyPreviewContent(repliedMessage.direction, mappingHelper) ?: return null
+    val previewContent = content.quoteOf(repliedMessage, mappingHelper) ?: return null
     val title = originDisplayResolver.displayOf(repliedMessage.origin).name
 
     return ReplyPreview(
@@ -592,6 +592,12 @@ private suspend fun buildReplyPreview(
         content = previewContent
     )
 }
+
+private suspend fun ChatMessage.Content.quoteOf(
+    message: ChatMessage,
+    mappingHelper: ChatMessageMappingHelper
+): ReplyPreview.Content? = mappingHelper.viewOnceQuote(message.id)?.let { ReplyPreview.Content.Text(it) }
+    ?: toReplyPreviewContent(message.direction, mappingHelper)
 
 private suspend fun ChatMessage.Content.toReplyPreviewContent(
     direction: ChatMessageDirection,

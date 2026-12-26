@@ -2,6 +2,7 @@ package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed
 
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableMap
+import io.paritytech.polkadotapp.common.presentation.keyboard.KeyboardImage
 import io.paritytech.polkadotapp.feature_chats_impl.domain.models.canSendMessage
 import io.paritytech.polkadotapp.feature_chats_api.presentation.model.isOutgoing
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatId
@@ -118,6 +119,8 @@ import kotlin.time.Duration.Companion.milliseconds
 private const val MAX_CHAT_MESSAGE_LENGTH = 500
 private const val NEWEST_MESSAGE_POSITION = 0
 
+private const val IMAGE_MIME_PREFIX = "image/"
+
 @HiltViewModel
 class ChatFeedViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
@@ -195,9 +198,9 @@ class ChatFeedViewModel @Inject constructor(
         ),
         combineToPair(reactions, interactor.subscribePeerSeenOrder(chatId)),
         originDisplayResolver,
-        combineToPair(revisions, reclaimRequestedMessageIds),
+        combineToTriple(revisions, reclaimRequestedMessageIds, interactor.observeMessageMarks()),
         customMessageRenderers
-    ) { (messages, activeCall, userInputState), (reactions, peerSeenOrder), originDisplayResolver, (revisionsMap, reclaimRequestedIds), customMessageRenderers ->
+    ) { (messages, activeCall, userInputState), (reactions, peerSeenOrder), originDisplayResolver, (revisionsMap, reclaimRequestedIds, _), customMessageRenderers ->
         messageUiMapper.map(
             messages,
             originDisplayResolver,
@@ -611,6 +614,19 @@ class ChatFeedViewModel @Inject constructor(
         interactor.sendTextMessage(chatId = chatId, text = text, replyToMessageId = null, viewOnce = true)
     }
 
+    override fun onViewOnceOpen(messageId: ChatMessageId) = launchUnit {
+        interactor.openViewOnce(chatId, messageId)
+    }
+
+    override fun onChatHidden() = interactor.onChatClosed(chatId)
+
+    override fun onSendPhoto(viewOnce: Boolean) = launchUnit {
+        val type = menuState.value.type as? ChatMenuType.PhotoSendOptions ?: return@launchUnit
+        if (!menuState.value.isVisible) return@launchUnit
+        onCloseMenu()
+        sendPickedAttachment(type.photo, viewOnce)
+    }
+
     override fun onScheduleSend(delayMillis: Long) = launchUnit {
         val text = takeSpecialSendText() ?: return@launchUnit
         interactor.scheduleTextMessage(chatId, text, System.currentTimeMillis() + delayMillis)
@@ -794,17 +810,32 @@ class ChatFeedViewModel @Inject constructor(
                     return@onSuccess
                 }
 
-                val inputState = messageInputState.value
-                val text = inputState.inputMessage.trim().takeIf { it.isNotEmpty() }
-                val replyToMessageId = (inputState.relation as? InputMessageRelation.Reply)?.preview?.messageId
-
-                messageInputState.clear()
-
-                sendAttachmentMessage(attachmentResult, text, replyToMessageId)
+                if (canSendViewOnce && attachmentResult.mimeType.startsWith(IMAGE_MIME_PREFIX)) {
+                    menuState.update { it.copy(isVisible = true, type = ChatMenuType.PhotoSendOptions(attachmentResult)) }
+                } else {
+                    sendPickedAttachment(attachmentResult, viewOnce = false)
+                }
             }
             .onFailure {
                 showPresentationError(it.asAttachmentError().toPresentationError())
             }
+    }
+
+    override fun onKeyboardImage(image: KeyboardImage) = launchUnit {
+        attachmentExecutor.describe(image.uri, image.mimeType)
+            .onSuccess { sendPickedAttachment(it, viewOnce = false) }
+            .onFailure { showPresentationError(it.asAttachmentError().toPresentationError()) }
+        image.release()
+    }
+
+    private suspend fun sendPickedAttachment(attachment: AttachmentResult, viewOnce: Boolean) {
+        val inputState = messageInputState.value
+        val text = inputState.inputMessage.trim().takeIf { it.isNotEmpty() }
+        val replyToMessageId = (inputState.relation as? InputMessageRelation.Reply)?.preview?.messageId
+
+        messageInputState.clear()
+
+        sendAttachmentMessage(attachment, text, replyToMessageId, viewOnce)
     }
 
     override val voiceRecording = voiceRecordingController.state
@@ -837,6 +868,7 @@ class ChatFeedViewModel @Inject constructor(
             fileSize = recording.length().bytes,
             text = null,
             replyToMessageId = (messageInputState.value.relation as? InputMessageRelation.Reply)?.preview?.messageId,
+            viewOnce = false,
         )
             .onSuccess {
                 voiceRecordingController.discard()
@@ -849,7 +881,8 @@ class ChatFeedViewModel @Inject constructor(
     private suspend fun sendAttachmentMessage(
         attachmentResult: AttachmentResult,
         text: String?,
-        replyToMessageId: ChatMessageId?
+        replyToMessageId: ChatMessageId?,
+        viewOnce: Boolean,
     ) {
         interactor.sendAttachmentMessage(
             chatId = chatId,
@@ -857,7 +890,8 @@ class ChatFeedViewModel @Inject constructor(
             mimeType = attachmentResult.mimeType,
             fileSize = attachmentResult.size,
             text = text,
-            replyToMessageId = replyToMessageId
+            replyToMessageId = replyToMessageId,
+            viewOnce = viewOnce,
         ).onFailure {
             showPresentationError(it.asAttachmentError().toPresentationError())
         }

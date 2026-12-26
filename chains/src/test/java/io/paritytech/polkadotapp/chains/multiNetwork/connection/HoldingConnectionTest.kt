@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -56,6 +57,22 @@ class HoldingConnectionTest {
         job.join()
 
         assertFalse(isEnabled())
+    }
+
+    @Test
+    fun `a subscription left open lets the connection go after a while`() = runTest {
+        val job = flow<Int> { awaitCancellation() }
+            .holdingConnection(refCounter, CHAIN, LABEL)
+            .launchIn(this)
+
+        advanceTimeBy(59_000)
+        assertTrue(isEnabled())
+
+        advanceTimeBy(2_000)
+        assertFalse(isEnabled())
+        assertTrue(job.isActive)
+
+        job.cancel()
     }
 
     private suspend fun isEnabled() = refCounter.shouldConnectionBeEnabled(CHAIN).first()

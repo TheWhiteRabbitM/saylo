@@ -526,6 +526,7 @@ class ChatEngine @Inject constructor(
         onSaved: suspend () -> Unit = {},
     ): Boolean {
         if (messageLifecycle.isTombstoned(chatMessage)) return false
+        messageLifecycle.coverViewOnce(listOf(chatMessage))
         val customContentDecoder = getCustomContentDecoder(chatMessage.chatId)
         var saved = false
 
@@ -555,6 +556,7 @@ class ChatEngine @Inject constructor(
         @Suppress("NAME_SHADOWING")
         val chatMessages = chatMessages.filterNot { messageLifecycle.isTombstoned(it) }
         if (chatMessages.isEmpty()) return emptyList()
+        messageLifecycle.coverViewOnce(chatMessages)
 
         val customContentDecoder = getGlobalContentDecoder()
         var savedMessages = emptyList<ChatMessage>()

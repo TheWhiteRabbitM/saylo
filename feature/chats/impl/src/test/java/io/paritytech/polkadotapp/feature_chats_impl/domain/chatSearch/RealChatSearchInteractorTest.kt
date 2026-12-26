@@ -17,9 +17,12 @@ import io.paritytech.polkadotapp.test_shared.any
 import io.paritytech.polkadotapp.test_shared.whenever
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import io.paritytech.polkadotapp.feature_chats_impl.domain.lifecycle.SayLoMessageLifecycle
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.`when`
 
 class RealChatSearchInteractorTest {
     private val subscribeActiveChats: SubscribeActiveChatsUseCase = mock()
@@ -28,15 +31,31 @@ class RealChatSearchInteractorTest {
     private val startChatDataUseCase: StartChatDataUseCase = mock()
     private val chatSearchRecentsRepository: ChatSearchRecentsRepository = mock()
 
+    private val messageLifecycle: SayLoMessageLifecycle = mock()
+
     private val sut = RealChatSearchInteractor(
         subscribeActiveChats = subscribeActiveChats,
         chatMessageRepository = chatMessageRepository,
         compoundChatSearchResultProvider = compoundChatSearchResultProvider,
         startChatDataUseCase = startChatDataUseCase,
         chatSearchRecentsRepository = chatSearchRecentsRepository,
+        messageLifecycle = messageLifecycle,
     )
 
     // region — search() pipeline (mocked sources) ---------------------------------------------
+
+    @Test
+    fun `a view-once message never shows up in the results`() = runBlocking<Unit> {
+        val knownChat = chat(name = "bob.01")
+        val hit = messageHit(snippet = "secret", chatId = knownChat.id)
+        withMessages(Result.success(listOf(hit)))
+        withApps(emptyList())
+        `when`(messageLifecycle.isViewOnce(hit.messageId)).thenReturn(true)
+
+        val results = search("secret", chats = listOf(knownChat)).assertSuccess()
+
+        assertFalse(results.any { it is ChatListSearchResult.Message })
+    }
 
     @Test
     fun `merges existing chat, message and app results when all sources succeed`() = runBlocking<Unit> {

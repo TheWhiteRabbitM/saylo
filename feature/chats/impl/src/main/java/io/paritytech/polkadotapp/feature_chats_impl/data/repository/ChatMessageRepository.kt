@@ -123,6 +123,9 @@ interface ChatMessageRepository {
         customContentDecoder: CustomContentDecoder,
     ): Flow<List<ChatMessage>>
 
+    /** Whether something written after [since] is still waiting to leave this phone. */
+    fun subscribeHasUnsentMessages(since: Timestamp): Flow<Boolean>
+
     fun subscribeMessageById(chatMessageId: ChatMessageId, customContentDecoder: CustomContentDecoder): Flow<ChatMessage?>
 
     fun subscribeCallSignalingMessages(customContentDecoder: CustomContentDecoder): Flow<List<ChatMessage>>
@@ -383,6 +386,8 @@ class RealChatMessageRepository @Inject constructor(
             .subscribeOutgoingMessagesByStatus(chatId.toLocal(), status.toLocal())
             .mapList { it.toDomain(customContentDecoder) }
     }
+
+    override fun subscribeHasUnsentMessages(since: Timestamp): Flow<Boolean> = chatMessageDao.subscribeHasUnsentMessages(since)
 
     override fun subscribeMessageById(chatMessageId: ChatMessageId, customContentDecoder: CustomContentDecoder): Flow<ChatMessage?> {
         return chatMessageDao

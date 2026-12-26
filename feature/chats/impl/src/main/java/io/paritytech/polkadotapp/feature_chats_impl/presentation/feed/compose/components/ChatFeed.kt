@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -41,6 +42,7 @@ import io.paritytech.polkadotapp.feature_chats_api.presentation.model.ChatMessag
 import io.paritytech.polkadotapp.feature_chats_api.presentation.model.HighlightedMessage
 import io.paritytech.polkadotapp.feature_chats_api.presentation.model.MessageAction
 import io.paritytech.polkadotapp.feature_chats_api.presentation.model.MessageLayoutInfo
+import io.paritytech.polkadotapp.feature_chats_api.presentation.model.isIncoming
 import io.paritytech.polkadotapp.feature_chats_api.presentation.model.isUnread
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.messages.*
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.messages.CompactionUnavailableMessage
@@ -56,6 +58,8 @@ import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.dust.Messa
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.dust.rememberMessageDust
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.models.ChatMessagesState
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.utils.LocalChatFooterHeight
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.utils.LocalMessageMarks
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.compose.LocalChatMediaViewer
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.mediaViewer.compose.chatMediaFeedViewport
 import kotlinx.coroutines.flow.Flow
 import kotlin.math.abs
@@ -175,130 +179,146 @@ internal fun ChatFeed(
                     .padding(horizontal = PolkadotTheme.spacings.mediumIncreased)
                     .padding(bottom = spacing)
 
+                val mark = LocalMessageMarks.current[message.id]
+                val isViewOnce = mark?.isViewOnce == true && message.isIncoming()
+
                 AnimatedMessageContainer(
                     animate = isNewMessage,
                     onAnimated = { animatedMessageIds.add(message.id) },
                 ) {
-                    when (message) {
-                        is ChatMessageUiModel.ContactAdded -> ContactAddedMessage(
-                            modifier = messageModifier,
-                            message = message,
-                            username = username
-                        )
-
-                        is ChatMessageUiModel.Text -> TextMessage(
-                            modifier = messageModifier,
-                            message = message,
-                            showTimestamp = showTimestamps,
-                            grouping = grouping,
-                            isHighlighted = isHighlighted,
-                            onMessageAction = onMessageAction,
-                            onLongPress = { layoutInfo -> onMessageLongPress(message, layoutInfo) },
-                            canBeReplied = isInputEnabled,
-                            customBubbleStyle = customBubbleStyle,
-                            isRevealing = isRevealing,
-                            onRevealComplete = { onMessageRevealComplete(message.id) },
-                        )
-
-                        is ChatMessageUiModel.CoinagePayment -> PaymentMessage(
-                            modifier = messageModifier,
-                            message = message,
-                            grouping = grouping,
-                            isHighlighted = isHighlighted,
-                            canBeReplied = isInputEnabled,
-                            onMessageAction = onMessageAction,
-                            onLongPress = { layoutInfo -> onMessageLongPress(message, layoutInfo) },
-                            customBubbleStyle = customBubbleStyle,
-                        )
-
-                        is ChatMessageUiModel.Multimedia -> MultimediaMessage(
-                            modifier = messageModifier,
-                            message = message,
-                            showTimestamp = showTimestamps,
-                            grouping = grouping,
-                            isHighlighted = isHighlighted,
-                            canBeReplied = isInputEnabled,
-                            onMessageAction = onMessageAction,
-                            onLongPress = { layoutInfo -> onMessageLongPress(message, layoutInfo) },
-                            customBubbleStyle = customBubbleStyle,
-                            isRevealing = isRevealing,
-                            onRevealComplete = { onMessageRevealComplete(message.id) },
-                        )
-
-                        is ChatMessageUiModel.Unsupported -> UnsupportedMessage(
-                            modifier = messageModifier,
-                            message = message,
-                            showTimestamp = showTimestamps,
-                            grouping = grouping,
-                            isHighlighted = isHighlighted,
-                            customBubbleStyle = customBubbleStyle,
-                        )
-
-                        is ChatMessageUiModel.CompactionUnavailable -> CompactionUnavailableMessage(
-                            modifier = messageModifier,
-                            message = message,
-                            showTimestamp = showTimestamps,
-                            grouping = grouping,
-                            isHighlighted = isHighlighted,
-                            customBubbleStyle = customBubbleStyle,
-                        )
-
-                        is ChatMessageUiModel.Voice -> VoiceMessage(
-                            modifier = messageModifier,
-                            message = message,
-                            showTimestamp = showTimestamps,
-                            grouping = grouping,
-                            isHighlighted = isHighlighted,
-                            canBeReplied = isInputEnabled,
-                            onMessageAction = onMessageAction,
-                            onLongPress = { layoutInfo -> onMessageLongPress(message, layoutInfo) },
-                            customBubbleStyle = customBubbleStyle,
-                        )
-
-                        is ChatMessageUiModel.File -> FileMessage(
-                            modifier = messageModifier,
-                            message = message,
-                            showTimestamp = showTimestamps,
-                            grouping = grouping,
-                            isHighlighted = isHighlighted,
-                            customBubbleStyle = customBubbleStyle,
-                        )
-
-                        is ChatMessageUiModel.ChatRequest -> ChatRequestMessage(
-                            modifier = messageModifier,
-                            message = message,
-                            showTimestamp = showTimestamps,
-                            grouping = grouping,
-                            isHighlighted = isHighlighted,
-                            onMessageAction = onMessageAction,
-                            onLongPress = { layoutInfo -> onMessageLongPress(message, layoutInfo) },
-                            canBeReplied = isInputEnabled,
-                            customBubbleStyle = customBubbleStyle,
-                        )
-
-                        is ChatMessageUiModel.ChatAccepted -> ChatAcceptedMessage(
-                            modifier = messageModifier,
-                            message = message
-                        )
-
-                        is ChatMessageUiModel.Call -> CallMessage(
-                            modifier = messageModifier,
-                            message = message,
-                            grouping = grouping,
-                            isHighlighted = isHighlighted,
-                            onMessageAction = onMessageAction,
-                            customBubbleStyle = customBubbleStyle,
-                        )
-
-                        is ChatMessageUiModel.Custom<*> -> {
-                            val drawingContext = MessageDrawingContext(
+                    CompositionLocalProvider(
+                        // The viewer can save and share, and stays open after the message is gone.
+                        LocalChatMediaViewer provides LocalChatMediaViewer.current.takeUnless { isViewOnce }
+                    ) {
+                        if (mark?.isCovered == true) {
+                            ViewOnceMessage(
+                                modifier = messageModifier,
+                                message = message,
                                 grouping = grouping,
-                                messageModifier = messageModifier,
+                                showTimestamp = showTimestamps,
+                                customBubbleStyle = customBubbleStyle,
+                            )
+                        } else when (message) {
+                            is ChatMessageUiModel.ContactAdded -> ContactAddedMessage(
+                                modifier = messageModifier,
+                                message = message,
+                                username = username
                             )
 
-                            @Suppress("UNCHECKED_CAST")
-                            message.renderer.asAnyRenderer()
-                                .DrawMessage(message as ChatMessageUiModel.Custom<Any?>, drawingContext)
+                            is ChatMessageUiModel.Text -> TextMessage(
+                                modifier = messageModifier,
+                                message = message,
+                                showTimestamp = showTimestamps,
+                                grouping = grouping,
+                                isHighlighted = isHighlighted,
+                                onMessageAction = onMessageAction,
+                                onLongPress = { layoutInfo -> if (!isViewOnce) onMessageLongPress(message, layoutInfo) },
+                                canBeReplied = isInputEnabled && !isViewOnce,
+                                customBubbleStyle = customBubbleStyle,
+                                isRevealing = isRevealing,
+                                onRevealComplete = { onMessageRevealComplete(message.id) },
+                            )
+
+                            is ChatMessageUiModel.CoinagePayment -> PaymentMessage(
+                                modifier = messageModifier,
+                                message = message,
+                                grouping = grouping,
+                                isHighlighted = isHighlighted,
+                                canBeReplied = isInputEnabled && !isViewOnce,
+                                onMessageAction = onMessageAction,
+                                onLongPress = { layoutInfo -> if (!isViewOnce) onMessageLongPress(message, layoutInfo) },
+                                customBubbleStyle = customBubbleStyle,
+                            )
+
+                            is ChatMessageUiModel.Multimedia -> MultimediaMessage(
+                                modifier = messageModifier,
+                                message = message,
+                                showTimestamp = showTimestamps,
+                                grouping = grouping,
+                                isHighlighted = isHighlighted,
+                                canBeReplied = isInputEnabled && !isViewOnce,
+                                onMessageAction = onMessageAction,
+                                onLongPress = { layoutInfo -> if (!isViewOnce) onMessageLongPress(message, layoutInfo) },
+                                customBubbleStyle = customBubbleStyle,
+                                isRevealing = isRevealing,
+                                onRevealComplete = { onMessageRevealComplete(message.id) },
+                            )
+
+                            is ChatMessageUiModel.Unsupported -> UnsupportedMessage(
+                                modifier = messageModifier,
+                                message = message,
+                                showTimestamp = showTimestamps,
+                                grouping = grouping,
+                                isHighlighted = isHighlighted,
+                                customBubbleStyle = customBubbleStyle,
+                            )
+
+                            is ChatMessageUiModel.CompactionUnavailable -> CompactionUnavailableMessage(
+                                modifier = messageModifier,
+                                message = message,
+                                showTimestamp = showTimestamps,
+                                grouping = grouping,
+                                isHighlighted = isHighlighted,
+                                customBubbleStyle = customBubbleStyle,
+                            )
+
+                            is ChatMessageUiModel.Voice -> VoiceMessage(
+                                modifier = messageModifier,
+                                message = message,
+                                showTimestamp = showTimestamps,
+                                grouping = grouping,
+                                isHighlighted = isHighlighted,
+                                canBeReplied = isInputEnabled && !isViewOnce,
+                                onMessageAction = onMessageAction,
+                                onLongPress = { layoutInfo -> if (!isViewOnce) onMessageLongPress(message, layoutInfo) },
+                                customBubbleStyle = customBubbleStyle,
+                            )
+
+                            is ChatMessageUiModel.File -> FileMessage(
+                                modifier = messageModifier,
+                                message = message,
+                                showTimestamp = showTimestamps,
+                                grouping = grouping,
+                                isHighlighted = isHighlighted,
+                                customBubbleStyle = customBubbleStyle,
+                            )
+
+                            is ChatMessageUiModel.ChatRequest -> ChatRequestMessage(
+                                modifier = messageModifier,
+                                message = message,
+                                showTimestamp = showTimestamps,
+                                grouping = grouping,
+                                isHighlighted = isHighlighted,
+                                onMessageAction = onMessageAction,
+                                onLongPress = { layoutInfo -> if (!isViewOnce) onMessageLongPress(message, layoutInfo) },
+                                canBeReplied = isInputEnabled && !isViewOnce,
+                                customBubbleStyle = customBubbleStyle,
+                            )
+
+                            is ChatMessageUiModel.ChatAccepted -> ChatAcceptedMessage(
+                                modifier = messageModifier,
+                                message = message
+                            )
+
+                            is ChatMessageUiModel.Call -> CallMessage(
+                                modifier = messageModifier,
+                                message = message,
+                                grouping = grouping,
+                                isHighlighted = isHighlighted,
+                                onMessageAction = onMessageAction,
+                                customBubbleStyle = customBubbleStyle,
+                            )
+
+                            is ChatMessageUiModel.Custom<*> -> {
+                                val drawingContext = MessageDrawingContext(
+                                    grouping = grouping,
+                                    messageModifier = messageModifier,
+                                )
+
+                                @Suppress("UNCHECKED_CAST")
+                                message.renderer.asAnyRenderer()
+                                    .DrawMessage(message as ChatMessageUiModel.Custom<Any?>, drawingContext)
+                            }
                         }
                     }
                 }

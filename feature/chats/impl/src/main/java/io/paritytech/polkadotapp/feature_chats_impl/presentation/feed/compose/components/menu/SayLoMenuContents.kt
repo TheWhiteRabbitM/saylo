@@ -34,7 +34,9 @@ import io.paritytech.polkadotapp.design.components.button.default.PolkadotTextBu
 import io.paritytech.polkadotapp.design.components.icon.NovaIcons
 import io.paritytech.polkadotapp.design.components.icon.vectors.CheckCircleFilled
 import io.paritytech.polkadotapp.design.components.icon.vectors.Clock
+import io.paritytech.polkadotapp.design.components.icon.vectors.PhotoSolid
 import io.paritytech.polkadotapp.design.components.icon.vectors.ShieldCheck
+import io.paritytech.polkadotapp.design.components.icon.vectors.VisibilityOnFilled
 import io.paritytech.polkadotapp.design.components.menu.NovaMenuOption
 import io.paritytech.polkadotapp.design.components.spacer.VerticalSpacer
 import io.paritytech.polkadotapp.design.components.text.NovaText
@@ -309,6 +311,29 @@ internal fun SendOptionsContent(
 }
 
 @Composable
+internal fun PhotoSendOptionsContent(
+    onSend: (viewOnce: Boolean) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    SheetColumn(
+        title = stringResource(RCommon.string.photo_send_title),
+        subtitle = null,
+        onDismiss = onDismiss,
+    ) {
+        NovaMenuOption(
+            text = stringResource(RCommon.string.photo_send_normal),
+            icon = NovaIcons.PhotoSolid,
+            onClick = { onSend(false) },
+        )
+        NovaMenuOption(
+            text = stringResource(RCommon.string.send_view_once),
+            icon = NovaIcons.VisibilityOnFilled,
+            onClick = { onSend(true) },
+        )
+    }
+}
+
+@Composable
 private fun FieldPill(value: String, placeholder: String, onValueChange: (String) -> Unit) {
     IncognitoKeyboard {
         PolkadotInputField(
@@ -391,6 +416,7 @@ class SayLoMenuCallbacks(
     val onCallNoticeAccepted: (withVideo: Boolean) -> Unit,
     val onPollSubmit: (String, List<String>) -> Unit,
     val onSendViewOnce: () -> Unit,
+    val onSendPhoto: (viewOnce: Boolean) -> Unit,
     val onScheduleSend: (Long) -> Unit,
     val onMakePrivateAgain: () -> Unit,
     val onDeleteForMe: () -> Unit,

@@ -1244,7 +1244,7 @@
     <string name="add_contact_scan_hint">Ask your contact to show you their QR code and frame it inside the square.</string>
     <string name="add_contact_search_by_username">Search by username</string>
     <string name="claim_unavailable_use_existing">Sign in with an existing account</string>
-    <string name="schedule_send_confirmed">Message scheduled: it will be sent at the chosen time while SayLo is running</string>
+    <string name="schedule_send_confirmed">Message scheduled. It leaves at the chosen time if the phone is on and online</string>
     <string name="schedule_send_title">Schedule message</string>
     <string name="saylo_group_invite_line">👥 %1$s — group invite from SayLo</string>
     <string name="debug_menu_bulletin_test">Test: store on Bulletin</string>
@@ -1337,4 +1337,12 @@
     <string name="time_left_minutes">%1$dm</string>
     <string name="time_left_hours">%1$dh</string>
     <string name="time_left_days">%1$dd</string>
+    <string name="view_once_photo_label">Photo, view once</string>
+    <string name="view_once_hint">Disappears a few seconds after you open it.</string>
+    <string name="view_once_open">View</string>
+    <string name="view_once_download">Download</string>
+    <string name="photo_send_title">Send this photo?</string>
+    <string name="photo_send_normal">Send photo</string>
+    <string name="time_left_seconds">%1$ds</string>
+    <string name="message_delivery_in_progress">Sending your message</string>
 </resources>

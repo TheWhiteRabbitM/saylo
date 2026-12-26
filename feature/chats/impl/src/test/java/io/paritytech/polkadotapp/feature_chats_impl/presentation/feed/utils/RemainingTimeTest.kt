@@ -18,4 +18,11 @@ class RemainingTimeTest {
     fun `an expired message still shows one minute until it is removed`() {
         assertEquals(RemainingTime(1, RemainingTimeUnit.MINUTES), remainingTime(0, now = 5 * MINUTE))
     }
+
+    @Test
+    fun `the countdown rounds up and stops at zero`() {
+        assertEquals(10, secondsLeft(closesAt = 10_000, now = 0))
+        assertEquals(1, secondsLeft(closesAt = 10_000, now = 9_999))
+        assertEquals(0, secondsLeft(closesAt = 10_000, now = 12_000))
+    }
 }

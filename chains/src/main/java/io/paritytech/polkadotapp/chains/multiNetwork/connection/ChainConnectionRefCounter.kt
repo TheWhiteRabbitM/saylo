@@ -1,20 +1,29 @@
 package io.paritytech.polkadotapp.chains.multiNetwork.connection
 
 import io.paritytech.polkadotapp.chains.multiNetwork.chain.model.ChainId
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+
+private val SUBSCRIPTION_HOLD_LIMIT = 1.minutes
 
 interface ChainConnectionRefCounter {
     fun shouldConnectionBeEnabled(chainId: ChainId): Flow<Boolean>
@@ -47,13 +56,26 @@ suspend fun <R> ChainConnectionRefCounter.withConnectionEnabled(
     return withConnectionEnabled(setOf(chainId), label, block)
 }
 
-/** Keeps [chainId] connected for as long as the returned flow is collected. */
+/**
+ * Keeps [chainId] connected while the returned flow gets its first answers. After [limit] only the app being on
+ * screen, or work that asked for the connection, keeps it: a screen left open would otherwise hold every chain
+ * for as long as the process lives.
+ */
 fun <T> Flow<T>.holdingConnection(
     refCounter: ChainConnectionRefCounter,
     chainId: ChainId,
     label: String,
+    limit: Duration = SUBSCRIPTION_HOLD_LIMIT,
 ): Flow<T> = flow {
-    refCounter.withConnectionEnabled(chainId, label) { emitAll(this@holdingConnection) }
+    coroutineScope {
+        val hold = launch(start = CoroutineStart.UNDISPATCHED) {
+            withTimeoutOrNull(limit) {
+                refCounter.withConnectionEnabled(chainId, label) { awaitCancellation() }
+            }
+        }
+        emitAll(this@holdingConnection)
+        hold.cancel()
+    }
 }
 
 interface EnabledChainConnectionReference {

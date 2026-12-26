@@ -9,6 +9,7 @@ import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessage
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessageOrigin
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.isUser
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.privacyKey
+import io.paritytech.polkadotapp.feature_chats_impl.data.repository.AlwaysFailCustomContentDecoder
 import io.paritytech.polkadotapp.feature_chats_impl.data.repository.ChatMessageRepository
 import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoMessageMeta
 import kotlinx.coroutines.CoroutineScope
@@ -18,6 +19,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -25,9 +27,10 @@ import org.json.JSONObject
 import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.time.Duration
 
 /** What tells a vanishing message from an ordinary one in the chat. */
-data class MessageMark(val expiresAt: Long?, val isViewOnce: Boolean)
+data class MessageMark(val expiresAt: Long?, val isViewOnce: Boolean, val isCovered: Boolean, val closesAt: Long?)
 
 /**
  * Disappearing and view-once messages. Deleted ids become tombstones so the same statement,
@@ -45,14 +48,17 @@ class SayLoMessageLifecycle @Inject constructor(
 
     private val timers = MutableStateFlow(readMap(KEY_TIMERS).mapValues { it.value.toInt() })
     private val expiries = readMap(KEY_EXPIRIES).mapValues { it.value.toLong() }.toMutableMap()
-    private val viewOnce = readMap(KEY_VIEW_ONCE).toMutableMap()
+    private val viewOnce = ViewOnceInbox(readMap(KEY_VIEW_ONCE))
     private val sentViewOnce = LinkedHashSet(prefs.getString(KEY_SENT_VIEW_ONCE, "")!!.split(',').filter { it.isNotEmpty() })
     private val marks = MutableStateFlow(readMarks())
-    private val viewed = prefs.getStringSet(KEY_VIEWED, emptySet())!!.toMutableSet()
     private val tombstones = LinkedHashSet(prefs.getString(KEY_TOMBSTONES, "")!!.split(',').filter { it.isNotEmpty() })
 
     init {
         scope.launch {
+            // Opened before the app was closed or killed: their time is over.
+            val opened = prefs.getStringSet(KEY_VIEWED, emptySet()).orEmpty().toList()
+            if (opened.isNotEmpty()) delete(opened)
+
             while (true) {
                 runCatching { sweepExpired() }.onFailure { Timber.w(it, "Disappearing sweep failed") }
                 delay(SWEEP_INTERVAL_MS)
@@ -109,11 +115,47 @@ class SayLoMessageLifecycle @Inject constructor(
         delete(messages.map { it.id })
     }
 
-    fun isViewOnce(messageId: String): Boolean = synchronized(viewOnce) { messageId in viewOnce }
+    /** Received to be viewed once, whether still covered or already open. */
+    fun isViewOnce(messageId: String): Boolean = viewOnce.contains(messageId)
+
+    fun isCovered(messageId: String): Boolean = viewOnce.isCovered(messageId)
+
+    fun isSentViewOnce(messageId: String): Boolean = synchronized(sentViewOnce) { messageId in sentViewOnce }
+
+    /** Must run before the messages are stored, or an open chat would show them uncovered for a moment. */
+    fun coverViewOnce(messages: List<ChatMessage>) {
+        val added = messages.filter { it.origin is ChatMessageOrigin.Contact && it.isMarkedViewOnce() }
+            .map { viewOnce.receive(it.id, it.chatId.privacyKey()) }
+        if (added.none { it }) return
+
+        persistViewOnce()
+        marks.value = readMarks()
+    }
+
+    private fun ChatMessage.isMarkedViewOnce(): Boolean {
+        val text = when (val content = content) {
+            is ChatMessage.Content.Text -> content.text
+            is ChatMessage.Content.RichText -> content.text
+            else -> null
+        }
+        return text?.let(SayLoMessageMeta::extract)?.containsKey(SayLoMessageMeta.VIEW_ONCE) == true
+    }
+
+    /** Uncovers a message and deletes it when [visibleFor] is over. */
+    fun openViewOnce(messageId: String, visibleFor: Duration) {
+        if (!viewOnce.open(messageId, System.currentTimeMillis() + visibleFor.inWholeMilliseconds)) return
+
+        persistViewOnce()
+        marks.value = readMarks()
+        scope.launch {
+            delay(visibleFor)
+            delete(listOf(messageId))
+        }
+    }
 
     /** A message meant to vanish must not outlive itself in a backup. */
     fun isTransient(messageId: String): Boolean = isViewOnce(messageId) ||
-        synchronized(sentViewOnce) { messageId in sentViewOnce } ||
+        isSentViewOnce(messageId) ||
         synchronized(expiries) { messageId in expiries }
 
     /** Brings back a timer from a backup, unless the chat already has one. */
@@ -149,8 +191,8 @@ class SayLoMessageLifecycle @Inject constructor(
         }
         // Our own copy stays readable: deleting it before the session transmits it would lose the message.
         if (incoming && meta[SayLoMessageMeta.VIEW_ONCE] != null) {
-            synchronized(viewOnce) { viewOnce[message.id] = message.chatId.privacyKey() }
-            prefs.edit().putString(KEY_VIEW_ONCE, JSONObject(viewOnce.toMap()).toString()).apply()
+            viewOnce.receive(message.id, message.chatId.privacyKey())
+            persistViewOnce()
         }
         if (!incoming && meta[SayLoMessageMeta.VIEW_ONCE] != null) {
             synchronized(sentViewOnce) {
@@ -169,32 +211,47 @@ class SayLoMessageLifecycle @Inject constructor(
 
     private fun readMarks(): Map<String, MessageMark> {
         val expiring = synchronized(expiries) { expiries.toMap() }
-        val once = synchronized(viewOnce) { viewOnce.keys.toSet() } + synchronized(sentViewOnce) { sentViewOnce.toSet() }
-        return (expiring.keys + once).associateWith { MessageMark(expiresAt = expiring[it], isViewOnce = it in once) }
+        val opened = viewOnce.opened()
+        val once = viewOnce.received().keys + synchronized(sentViewOnce) { sentViewOnce.toSet() }
+        return (expiring.keys + once).associateWith {
+            MessageMark(
+                expiresAt = expiring[it],
+                isViewOnce = it in once,
+                isCovered = viewOnce.isCovered(it),
+                closesAt = opened[it],
+            )
+        }
+    }
+
+    private fun persistViewOnce() {
+        prefs.edit()
+            .putString(KEY_VIEW_ONCE, JSONObject(viewOnce.received()).toString())
+            .putStringSet(KEY_VIEWED, viewOnce.opened().keys)
+            .apply()
     }
 
     private fun persistSentViewOnce() {
         prefs.edit().putString(KEY_SENT_VIEW_ONCE, synchronized(sentViewOnce) { sentViewOnce.joinToString(",") }).apply()
     }
 
-    /** A view-once message was shown on screen; it is deleted when its chat is closed. */
-    fun markViewed(messageId: String) {
-        val added = synchronized(viewed) { viewed.add(messageId) }
-        if (added) prefs.edit().putStringSet(KEY_VIEWED, viewed.toSet()).apply()
-    }
-
+    /** The chat is no longer on screen: open view-once messages don't wait for their time to end. */
     fun onChatClosed(chatId: ChatId) {
-        val key = chatId.privacyKey()
-        val toDelete = synchronized(viewOnce) {
-            viewOnce.filter { (id, chat) -> chat == key && id in viewed }.keys.toList()
-        }
+        val toDelete = viewOnce.openedIn(chatId.privacyKey())
         if (toDelete.isEmpty()) return
         scope.launch { delete(toDelete) }
+    }
+
+    /** Written while offline: deleting it now would mean it never leaves. */
+    private suspend fun isStillOnThisPhoneOnly(messageId: String): Boolean {
+        val message = chatMessageRepository.subscribeMessageById(messageId, AlwaysFailCustomContentDecoder()).first() ?: return false
+        return message.origin is ChatMessageOrigin.User &&
+            (message.status == ChatMessage.Status.NEW || message.status == ChatMessage.Status.PROCESSING)
     }
 
     private suspend fun sweepExpired() {
         val now = System.currentTimeMillis()
         val due = synchronized(expiries) { expiries.filterValues { it <= now }.keys.toList() }
+            .filterNot { isStillOnThisPhoneOnly(it) }
         if (due.isNotEmpty()) delete(due)
     }
 
@@ -207,15 +264,11 @@ class SayLoMessageLifecycle @Inject constructor(
         }
 
         synchronized(expiries) { ids.forEach(expiries::remove) }
-        synchronized(viewOnce) { ids.forEach(viewOnce::remove) }
-        synchronized(viewed) { viewed.removeAll(ids.toSet()) }
+        viewOnce.remove(ids)
         synchronized(sentViewOnce) { sentViewOnce.removeAll(ids.toSet()) }
         persistSentViewOnce()
         persistExpiries()
-        prefs.edit()
-            .putString(KEY_VIEW_ONCE, JSONObject(viewOnce.toMap()).toString())
-            .putStringSet(KEY_VIEWED, viewed.toSet())
-            .apply()
+        persistViewOnce()
         marks.value = readMarks()
     }
 

@@ -39,6 +39,9 @@ import javax.inject.Inject
 import javax.inject.Provider
 import javax.inject.Singleton
 import kotlin.random.Random
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.withTimeoutOrNull
 
 @Singleton
 class ChainConnectionFactory @Inject constructor(
@@ -78,11 +81,11 @@ private val RATE_LIMIT_ERROR_CODES =
         BLUST_RATE_LIMIT_ERROR_CODE
     )
 
-private const val NODE_SWITCH_ATTEMPT_THRESHOLD = 3
-
 private const val RECONNECT_JITTER_MAX_MILLIS = 750L
 
 private const val NETWORK_RECONNECT_DEBOUNCE_MILLIS = 1_000L
+
+private val ALIVE_CHECK_TIMEOUT = 5.seconds
 
 class ChainConnection internal constructor(
     val socketService: SocketService,
@@ -141,7 +144,7 @@ class ChainConnection internal constructor(
             .debounce(NETWORK_RECONNECT_DEBOUNCE_MILLIS)
             .drop(1)
             .filter { isAvailable -> isAvailable }
-            .onEach { (state.value as? State.WaitingForReconnect)?.let { socketService.switchUrl(it.url) } }
+            .onEach { reconnectNow() }
             .launchIn(this)
     }
 
@@ -158,6 +161,27 @@ class ChainConnection internal constructor(
                 }
             }
             .launchIn(this)
+    }
+
+    /** Skips the wait for the next attempt. */
+    fun reconnectNow() {
+        (state.value as? State.WaitingForReconnect)?.let { socketService.switchUrl(it.url) }
+    }
+
+    /**
+     * Returns once the node answers, replacing a socket that only looks connected: while the phone sleeps the
+     * path can die without anybody noticing. Never returns if the connection stays unavailable.
+     */
+    suspend fun ensureAlive() {
+        val current = state.value
+        if (current is State.Connected && withTimeoutOrNull(ALIVE_CHECK_TIMEOUT) { awaitAnyAnswer() } == null) {
+            Timber.i("${chain.name}: no answer after sleeping, replacing the socket")
+            socketService.switchUrl(current.url)
+            state.first { it !is State.Connected }
+        } else {
+            reconnectNow()
+        }
+        state.first { it is State.Connected }
     }
 
     // An error is an answer too; a dropped socket is already handled by the reconnector.
@@ -197,23 +221,19 @@ class ChainConnection internal constructor(
         }
     }
 
-    private fun Flow<State>.nodeChangeEvents(): Flow<Unit> {
-        return mapNotNull { stateValue ->
-            Unit.takeIf { stateValue.needsAutobalance() }
+    private fun Flow<State>.nodeChangeEvents(): Flow<Unit> = flow {
+        val rotationPolicy = NodeRotationPolicy()
+
+        collect { stateValue ->
+            when (stateValue) {
+                is State.Connected -> rotationPolicy.onConnected()
+                is State.WaitingForReconnect ->
+                    if (rotationPolicy.shouldRotate(stateValue.attempt, networkStateService.isNetworkAvailable.value)) emit(Unit)
+
+                else -> Unit
+            }
         }
     }
-
-    /**
-     * Trigger a node switch only after the SDK has retried the current node a few times.
-     *
-     * [SocketService.switchUrl] resets the SDK's reconnect attempt counter to 0, which pins the
-     * SDK's exponential backoff (300ms base, base-2) at its floor: if we rotate nodes on every
-     * reconnect the backoff never escalates and the socket fast-fail-loops. Switching only after
-     * [NODE_SWITCH_ATTEMPT_THRESHOLD] attempts lets the backoff grow a few steps on the same node
-     * before we rotate, so a flaky network produces far fewer reconnect attempts.
-     */
-    private fun State.needsAutobalance() =
-        this is State.WaitingForReconnect && attempt >= NODE_SWITCH_ATTEMPT_THRESHOLD
 
     override fun onRpcResponseReceived(rpcResponse: RpcResponse): ResponseDelivery {
         val error = rpcResponse.error

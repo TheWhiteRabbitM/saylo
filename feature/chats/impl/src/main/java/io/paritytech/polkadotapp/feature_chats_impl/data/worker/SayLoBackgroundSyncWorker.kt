@@ -11,21 +11,17 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
-import io.paritytech.polkadotapp.chains.multiNetwork.KnownChains
-import io.paritytech.polkadotapp.chains.multiNetwork.connection.ChainConnectionRefCounter
-import io.paritytech.polkadotapp.chains.multiNetwork.connection.withConnectionEnabled
 import io.paritytech.polkadotapp.common.data.app.AppLifecycleState
+import io.paritytech.polkadotapp.common.domain.privacy.SayLoPrivacy
 import io.paritytech.polkadotapp.common.presentation.AppLifecycleObserver
 import io.paritytech.polkadotapp.common.utils.runCancellableCatching
 import io.paritytech.polkadotapp.common.utils.toWorkerResult
-import io.paritytech.polkadotapp.feature_chats_api.domain.sessions.ContactChatSessionRefCounter
-import io.paritytech.polkadotapp.feature_chats_api.domain.sessions.withSessionsEnabled
-import io.paritytech.polkadotapp.feature_chats_impl.data.repository.ContactsRepository
-import io.paritytech.polkadotapp.feature_chats_impl.domain.sessions.shouldStartPolling
+import io.paritytech.polkadotapp.feature_chats_impl.data.connection.SayLoConnectionService
+import io.paritytech.polkadotapp.feature_chats_impl.data.connection.SayLoLiveConnection
 import io.paritytech.polkadotapp.feature_device_sync_api.data.worker.runWorkOnThisInstallation
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.ActiveInstallationStateProvider
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.minutes
@@ -37,10 +33,8 @@ import kotlin.time.Duration.Companion.seconds
 class SayLoBackgroundSyncWorker @AssistedInject constructor(
     @Assisted appContext: Context,
     @Assisted parameters: WorkerParameters,
-    private val contactsRepository: ContactsRepository,
-    private val sessionRefCounter: ContactChatSessionRefCounter,
-    private val chainConnectionRefCounter: ChainConnectionRefCounter,
-    private val knownChains: KnownChains,
+    private val liveConnection: SayLoLiveConnection,
+    private val privacy: SayLoPrivacy,
     private val appLifecycleObserver: AppLifecycleObserver,
     private val activeInstallationStateProvider: ActiveInstallationStateProvider,
 ) : CoroutineWorker(appContext, parameters) {
@@ -50,17 +44,14 @@ class SayLoBackgroundSyncWorker @AssistedInject constructor(
                 Timber.i("sayloBackgroundSync: app in foreground, sessions already running")
                 return@runCancellableCatching
             }
-            val contacts = contactsRepository.subscribeContactsWithChatRequests().first()
-                .filter { it.shouldStartPolling() }
-                .map { it.contact.accountId }
-                .toSet()
-            if (contacts.isEmpty()) return@runCancellableCatching
+            if (privacy.settings.value.instantNotifications) {
+                if (SayLoConnectionService.isRunning) return@runCancellableCatching
+                SayLoConnectionService.start(applicationContext)
+            }
 
-            chainConnectionRefCounter.withConnectionEnabled(knownChains.people, WORK_NAME) {
-                sessionRefCounter.withSessionsEnabled(contacts, WORK_NAME) {
-                    Timber.i("sayloBackgroundSync: polling ${contacts.size} chats")
-                    delay(SYNC_WINDOW)
-                }
+            liveConnection.withChatsConnected {
+                withTimeoutOrNull(CONNECT_LIMIT) { liveConnection.ensureAlive() }
+                delay(SYNC_WINDOW)
             }
         }
         outcome.onFailure { Timber.e(it, "sayloBackgroundSync: run failed") }
@@ -71,7 +62,8 @@ class SayLoBackgroundSyncWorker @AssistedInject constructor(
         const val WORK_NAME = "SayLoBackgroundSync"
 
         private val SYNC_INTERVAL = 15.minutes
-        private val SYNC_WINDOW = 60.seconds
+        private val CONNECT_LIMIT = 40.seconds
+        private val SYNC_WINDOW = 20.seconds
 
         fun schedule(context: Context) {
             val request = PeriodicWorkRequestBuilder<SayLoBackgroundSyncWorker>(

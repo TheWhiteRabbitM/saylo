@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.paritytech.polkadotapp.common.presentation.formatters.time.LocalTimeFormatter
 import io.paritytech.polkadotapp.common.presentation.formatters.time.TimeFormatter
@@ -59,7 +60,9 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.Flow
 import io.paritytech.polkadotapp.design.utils.HideFromCaptureEffect
 import io.paritytech.polkadotapp.feature_chats_api.presentation.model.isIncoming
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.LocalKeyboardImageReceiver
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.utils.LocalMessageMarks
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.utils.LocalViewOnceOpener
 import kotlinx.coroutines.flow.emptyFlow
 
 private val ACTION_MENU_BLUR_RADIUS = 25.dp
@@ -99,6 +102,11 @@ fun ChatFeedScreen(contract: ChatFeedContract) {
         }
     }
 
+    LifecycleStartEffect(Unit) {
+        onStopOrDispose { contract.onChatHidden() }
+    }
+
+    val canSendImages = (chatInputState as? ChatInputUiState.SendMessage)?.showAttachButton == true
     val messageMarks by contract.messageMarks.collectAsStateWithLifecycle()
     val isViewOnceShown = chatMessagesState.dataOrNull?.messages.orEmpty()
         .any { it.isIncoming() && messageMarks[it.id]?.isViewOnce == true }
@@ -117,6 +125,8 @@ fun ChatFeedScreen(contract: ChatFeedContract) {
         LocalVoiceInput provides voiceInput,
         LocalVoicePlayer provides rememberVoicePlayer(),
         LocalMessageMarks provides messageMarks,
+        LocalViewOnceOpener provides contract::onViewOnceOpen,
+        LocalKeyboardImageReceiver provides contract::onKeyboardImage.takeIf { canSendImages },
     ) {
     ChatFeedScreenInternal(
         displayState = displayState,
@@ -177,6 +187,7 @@ fun ChatFeedScreen(contract: ChatFeedContract) {
             onCallNoticeAccepted = contract::onCallNoticeAccepted,
             onPollSubmit = contract::onPollSubmit,
             onSendViewOnce = contract::onSendViewOnce,
+            onSendPhoto = contract::onSendPhoto,
             onScheduleSend = contract::onScheduleSend,
             onMakePrivateAgain = contract::onMakeChatPrivateAgain,
             onDeleteForMe = contract::onDeleteMessageForMe,

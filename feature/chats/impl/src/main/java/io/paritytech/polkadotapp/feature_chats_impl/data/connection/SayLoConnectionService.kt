@@ -27,11 +27,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.minutes
@@ -51,7 +50,6 @@ class SayLoConnectionService : Service() {
     lateinit var intentProvider: ActivityIntentProvider
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val refreshes = MutableStateFlow(0)
     private var holdJob: Job? = null
 
     private val alarmManager by lazy { getSystemService(AlarmManager::class.java) }
@@ -85,6 +83,7 @@ class SayLoConnectionService : Service() {
     }
 
     override fun onDestroy() {
+        isRunning = false
         alarmManager.cancel(refreshIntent)
         scope.cancel()
         super.onDestroy()
@@ -92,10 +91,11 @@ class SayLoConnectionService : Service() {
 
     private fun holdConnection() {
         if (holdJob != null) return
+        isRunning = true
 
         holdJob = scope.launch {
             while (isActive) {
-                runCancellableCatching { liveConnection.hold(refreshes) }
+                runCancellableCatching { liveConnection.hold() }
                     .onFailure { Timber.w(it, "sayloConnection: connection dropped, retrying") }
                 delay(RETRY_DELAY)
             }
@@ -110,10 +110,17 @@ class SayLoConnectionService : Service() {
     }
 
     private fun refresh() {
-        getSystemService(PowerManager::class.java)
+        val wakeLock = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, WAKE_LOCK_TAG)
-            .acquire(REFRESH_WINDOW.inWholeMilliseconds)
-        refreshes.update { it + 1 }
+        wakeLock.acquire(REFRESH_LIMIT.inWholeMilliseconds)
+
+        // Only as long as it takes: usually the node answers at once and the phone goes back to sleep.
+        scope.launch {
+            withTimeoutOrNull(REFRESH_LIMIT) {
+                liveConnection.ensureAlive()
+                delay(CATCH_UP_TIME)
+            }
+        }.invokeOnCompletion { if (wakeLock.isHeld) wakeLock.release() }
     }
 
     private fun scheduleRefresh() {
@@ -164,9 +171,15 @@ class SayLoConnectionService : Service() {
         private const val WAKE_LOCK_TAG = "SayLo:connectionRefresh"
         private const val NOTIFICATION_ID = 7201
 
-        private val REFRESH_INTERVAL = 15.minutes
-        private val REFRESH_WINDOW = 45.seconds
+        // Short enough for home routers and most mobile networks to keep an idle connection open.
+        private val REFRESH_INTERVAL = 10.minutes
+        private val REFRESH_LIMIT = 30.seconds
+        private val CATCH_UP_TIME = 2.seconds
         private val RETRY_DELAY = 30.seconds
+
+        @Volatile
+        var isRunning = false
+            private set
 
         fun start(context: Context) {
             runCatching { ContextCompat.startForegroundService(context, Intent(context, SayLoConnectionService::class.java)) }

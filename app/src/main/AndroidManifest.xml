@@ -179,6 +179,10 @@
             </intent-filter>
         </receiver>
 
+        <receiver
+            android:name="io.paritytech.polkadotapp.feature_chats_impl.domain.scheduled.ScheduledMessageReceiver"
+            android:exported="false" />
+
         <service
             android:name="io.paritytech.polkadotapp.feature_chats_impl.data.connection.SayLoConnectionService"
             android:exported="false"

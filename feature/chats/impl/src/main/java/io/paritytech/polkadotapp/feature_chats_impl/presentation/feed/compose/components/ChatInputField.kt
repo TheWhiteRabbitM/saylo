@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import io.paritytech.polkadotapp.common.presentation.keyboard.KeyboardImage
+import io.paritytech.polkadotapp.common.presentation.keyboard.ReceiveKeyboardImages
 import io.paritytech.polkadotapp.common.presentation.privacy.IncognitoKeyboard
 import io.paritytech.polkadotapp.design.components.icon.vectors.Send
 import androidx.compose.animation.AnimatedVisibility
@@ -24,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,6 +52,9 @@ import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.co
 /** Long-press on the send button: opens the special send options (view once, schedule). */
 internal val LocalSendLongPress = staticCompositionLocalOf<(() -> Unit)?> { null }
 
+/** Sends the GIFs and stickers picked in the keyboard; null where pictures cannot be sent. */
+internal val LocalKeyboardImageReceiver = compositionLocalOf<((KeyboardImage) -> Unit)?> { null }
+
 @Composable
 internal fun ChatInputField(
     modifier: Modifier,
@@ -63,7 +69,7 @@ internal fun ChatInputField(
         verticalAlignment = Alignment.Bottom,
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            MessageTextField(text = text, onTextChanged = onTextChanged)
+            MessageTextField(text = text, onTextChanged = onTextChanged, onImage = LocalKeyboardImageReceiver.current)
 
             if (characterLimit != null) {
                 CharacterCounter(
@@ -124,31 +130,34 @@ internal fun ChatInputField(
 private fun MessageTextField(
     text: String,
     onTextChanged: (String) -> Unit,
+    onImage: ((KeyboardImage) -> Unit)?,
 ) {
-    IncognitoKeyboard {
-        PolkadotInputField(
-            modifier = Modifier
-                .testTag(ChatTestTags.CHAT_MESSAGE_INPUT)
-                .fillMaxWidth()
-                .padding(
-                    start = PolkadotTheme.spacings.mediumIncreased,
-                    top = PolkadotTheme.spacings.extraMedium,
-                    bottom = PolkadotTheme.spacings.extraMedium,
+    ReceiveKeyboardImages(onImage = onImage) {
+        IncognitoKeyboard {
+            PolkadotInputField(
+                modifier = Modifier
+                    .testTag(ChatTestTags.CHAT_MESSAGE_INPUT)
+                    .fillMaxWidth()
+                    .padding(
+                        start = PolkadotTheme.spacings.mediumIncreased,
+                        top = PolkadotTheme.spacings.extraMedium,
+                        bottom = PolkadotTheme.spacings.extraMedium,
+                    ),
+                value = text,
+                onValueChange = onTextChanged,
+                singleLine = false,
+                maxLines = 6,
+                textStyle = PolkadotTheme.typography.paragraph.large,
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Sentences,
+                    autoCorrectEnabled = true
                 ),
-            value = text,
-            onValueChange = onTextChanged,
-            singleLine = false,
-            maxLines = 6,
-            textStyle = PolkadotTheme.typography.paragraph.large,
-            keyboardOptions = KeyboardOptions(
-                capitalization = KeyboardCapitalization.Sentences,
-                autoCorrectEnabled = true
-            ),
-            placeholder = {
-                NovaText(stringResource(R.string.chat_details_input_field_placeholder))
-            },
-            contentPadding = PaddingValues(PolkadotTheme.spacings.zero),
-        )
+                placeholder = {
+                    NovaText(stringResource(R.string.chat_details_input_field_placeholder))
+                },
+                contentPadding = PaddingValues(PolkadotTheme.spacings.zero),
+            )
+        }
     }
 }
 

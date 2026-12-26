@@ -1,9 +1,14 @@
 package io.paritytech.polkadotapp.feature_chats_impl.data.connection
 
+import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.paritytech.polkadotapp.chains.multiNetwork.ChainRegistry
 import io.paritytech.polkadotapp.chains.multiNetwork.KnownChains
+import io.paritytech.polkadotapp.chains.multiNetwork.connection.ChainConnection
 import io.paritytech.polkadotapp.chains.multiNetwork.connection.RealChainConnectionRefCounter
+import io.paritytech.polkadotapp.chains.multiNetwork.connection.requestConnectionEnabled
 import io.paritytech.polkadotapp.feature_chats_impl.data.repository.ContactsRepository
 import io.paritytech.polkadotapp.feature_chats_impl.domain.sessions.RealContactChatSessionRefCounter
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.ActiveInstallationState
@@ -24,7 +29,7 @@ import org.junit.Test
 class SayLoLiveConnectionTest {
     private val chainRefCounter = RealChainConnectionRefCounter()
     private val installationState = MutableStateFlow(ActiveInstallationState.THIS_INSTALLATION)
-    private val refreshes = MutableStateFlow(0)
+    private val peopleConnection = mockk<ChainConnection>(relaxUnitFun = true)
     private val seen = mutableListOf<Boolean>()
 
     private val connection = SayLoLiveConnection(
@@ -33,6 +38,7 @@ class SayLoLiveConnectionTest {
         },
         sessionRefCounter = RealContactChatSessionRefCounter(),
         chainConnectionRefCounter = chainRefCounter,
+        chainRegistry = mockk<ChainRegistry> { coEvery { getConnection(PEOPLE) } returns peopleConnection },
         knownChains = mockk<KnownChains> { every { people } returns PEOPLE },
         activeInstallationStateProvider = mockk<ActiveInstallationStateProvider> {
             every { observeState() } returns installationState
@@ -51,15 +57,25 @@ class SayLoLiveConnectionTest {
     }
 
     @Test
-    fun `a refresh drops the connection and opens a new one`() = runTest {
+    fun `checking the connection reaches the real one, whoever else is holding it`() = runTest {
         startHolding()
+        chainRefCounter.requestConnectionEnabled(PEOPLE, "AnyContactSession")
 
-        refreshes.value = 1
+        connection.ensureAlive()
+
+        coVerify(exactly = 1) { peopleConnection.ensureAlive() }
+        assertEquals(listOf(false, true), seen)
+    }
+
+    @Test
+    fun `a short visit connects the chats and lets go`() = runTest {
+        chainRefCounter.shouldConnectionBeEnabled(PEOPLE).onEach { seen += it }.launchIn(backgroundScope)
         runCurrent()
-        assertEquals(listOf(false, true, false), seen)
 
-        advanceTimeBy(3_000L)
-        assertEquals(listOf(false, true, false, true), seen)
+        connection.withChatsConnected { runCurrent() }
+        runCurrent()
+
+        assertEquals(listOf(false, true, false), seen)
     }
 
     @Test
@@ -74,7 +90,7 @@ class SayLoLiveConnectionTest {
     private fun TestScope.startHolding() = run {
         chainRefCounter.shouldConnectionBeEnabled(PEOPLE).onEach { seen += it }.launchIn(backgroundScope)
         runCurrent()
-        backgroundScope.launch { connection.hold(refreshes) }.also { runCurrent() }
+        backgroundScope.launch { connection.hold() }.also { runCurrent() }
     }
 
     private companion object {

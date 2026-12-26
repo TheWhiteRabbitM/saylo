@@ -1,6 +1,6 @@
 # Privacy
 
-*For SayLo 0.1.0-beta.5. Last changed on 25 December 2026.*
+*For SayLo 0.1.0-beta.6. Last changed on 26 December 2026.*
 
 SayLo is free and open source software on a public blockchain network. It is self-custodial: your keys stay with you. The project runs no backend, has no accounts of its own, shows no ads and collects no statistics about you. We can't read your messages, and we don't know who uses the app.
 
@@ -13,6 +13,7 @@ Your keys, messages, contacts, groups and settings. If you delete the app they g
 - **Messages, photos and call set-up** travel encrypted through computers of the Polkadot network, run by many different operators. They can't read the content.
 - **Photos and other attachments** are stored, encrypted, on public Polkadot storage servers for a limited time. Neither you nor we can delete them earlier. SayLo removes hidden data, such as the place, from photos, videos and voice messages before sending them. Files sent as documents go as they are.
 - **Calls** connect the two phones directly, so the other person's phone can see your internet address. To set the call up, SayLo contacts public STUN servers run by Nextcloud and Framasoft, which see your address too. SayLo reminds you before your first call to each person.
+- **GIFs and stickers from your keyboard** are found by the keyboard, not by SayLo. What you search for goes to whoever makes your keyboard, under their rules.
 - **Photo links** for people whose app can't show a photo open a small page hosted on GitHub. GitHub sees the visit. The key that unlocks the photo is in the part of the link that browsers don't send.
 
 ## What others can see

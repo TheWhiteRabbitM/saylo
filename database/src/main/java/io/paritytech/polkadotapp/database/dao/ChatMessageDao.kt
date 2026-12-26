@@ -168,6 +168,9 @@ abstract class ChatMessageDao {
     )
     abstract suspend fun countMessagesUpdatedInRange(updatedAfter: Long, updatedUpTo: Long): Int
 
+    @Query("SELECT EXISTS(SELECT 1 FROM chat_messages WHERE status = 'NEW' AND origintype = 'USER' AND timestamp > :since)")
+    abstract fun subscribeHasUnsentMessages(since: Long): Flow<Boolean>
+
     @Query("SELECT * FROM chat_messages WHERE id = :messageId")
     abstract suspend fun getMessage(messageId: String): ChatMessageLocal?
 

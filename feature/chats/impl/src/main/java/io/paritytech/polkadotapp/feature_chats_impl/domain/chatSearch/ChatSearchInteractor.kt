@@ -18,6 +18,7 @@ import io.paritytech.polkadotapp.feature_chats_impl.domain.usecase.SubscribeActi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import io.paritytech.polkadotapp.feature_chats_impl.domain.lifecycle.SayLoMessageLifecycle
 import javax.inject.Inject
 
 interface ChatSearchInteractor {
@@ -45,6 +46,7 @@ class RealChatSearchInteractor @Inject constructor(
     private val compoundChatSearchResultProvider: CompoundChatSearchResultProvider,
     private val startChatDataUseCase: StartChatDataUseCase,
     private val chatSearchRecentsRepository: ChatSearchRecentsRepository,
+    private val messageLifecycle: SayLoMessageLifecycle,
 ) : ChatSearchInteractor {
     context(scope: ComputationalScope)
     override fun subscribeChats(): Flow<List<Chat>> = subscribeActiveChats()
@@ -84,7 +86,9 @@ class RealChatSearchInteractor @Inject constructor(
     }
 
     private suspend fun searchMessages(query: String, chatIds: List<ChatId>): Result<List<ChatMessageSearchHit>> {
+        // A result would show the text of a message that has not been opened yet.
         return chatMessageRepository.searchMessages(query, chatIds)
+            .map { hits -> hits.filterNot { messageLifecycle.isViewOnce(it.messageId) } }
     }
 
     private suspend fun searchApps(query: String): List<ChatListSearchResult.App> {
