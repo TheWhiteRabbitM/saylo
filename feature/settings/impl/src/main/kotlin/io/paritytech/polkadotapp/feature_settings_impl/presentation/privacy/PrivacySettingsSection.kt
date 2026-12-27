@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_settings_impl.presentation.privacy
 
+import io.paritytech.polkadotapp.design.components.icon.vectors.CheckCircleFilled
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -65,6 +66,18 @@ internal fun PrivacySettingsSection() {
                 onClick = viewModel::onIncognitoKeyboardClick,
             )
             SettingsMenuItem(
+                icon = NovaIcons.CheckCircleFilled,
+                title = stringResource(RCommon.string.privacy_announce_saylo),
+                label = if (settings.announceSayLo) on else off,
+                onClick = viewModel::onAnnounceSayLoClick,
+            )
+            SettingsMenuItem(
+                icon = NovaIcons.Clock,
+                title = stringResource(RCommon.string.privacy_check_updates),
+                label = if (settings.checkUpdates) on else off,
+                onClick = viewModel::onCheckUpdatesClick,
+            )
+            SettingsMenuItem(
                 icon = NovaIcons.Lock,
                 title = stringResource(RCommon.string.privacy_app_lock),
                 label = if (settings.appLock) on else off,
@@ -110,6 +123,13 @@ internal fun PrivacySettingsSection() {
         NovaText(
             modifier = Modifier.padding(horizontal = PolkadotTheme.spacings.tiny),
             text = stringResource(RCommon.string.privacy_instant_notifications_description),
+            style = PolkadotTheme.typography.body.small,
+            color = PolkadotTheme.colors.fg.tertiary,
+        )
+        VerticalSpacer { small }
+        NovaText(
+            modifier = Modifier.padding(horizontal = PolkadotTheme.spacings.tiny),
+            text = stringResource(RCommon.string.privacy_saylo_traces_description),
             style = PolkadotTheme.typography.body.small,
             color = PolkadotTheme.colors.fg.tertiary,
         )

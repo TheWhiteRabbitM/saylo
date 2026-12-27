@@ -34,6 +34,8 @@ class SayLoGroupsExtension @Inject constructor(
     context(chatExtensionContext: ChatExtensionContext)
     override fun startGlobalWork() = Unit
 
+    override fun supportsAttachments(chatId: ChatId): Boolean = true
+
     override fun observeUserInputAllowed(chatId: ChatId): Flow<Boolean> {
         val groupId = groupIdOf(chatId)
         return store.observe()

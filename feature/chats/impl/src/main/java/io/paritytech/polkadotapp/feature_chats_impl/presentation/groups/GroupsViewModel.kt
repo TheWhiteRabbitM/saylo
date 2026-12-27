@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.groups
 
+import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.hex
 import androidx.compose.runtime.Immutable
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.paritytech.polkadotapp.common.domain.model.AccountId
@@ -41,7 +42,12 @@ data class ContactPickUiModel(
     val accountId: AccountId,
     val name: String,
     val avatar: AvatarUiModel,
+    val usesSayLo: Boolean,
 )
+
+/** Those who can join come first. */
+internal fun List<ContactPickUiModel>.sortedForPicking(): List<ContactPickUiModel> =
+    sortedWith(compareBy({ !it.usesSayLo }, { it.name.lowercase() }))
 
 @Immutable
 data class GroupsUiState(
@@ -62,7 +68,7 @@ class GroupsViewModel @Inject constructor(
     private val creating = MutableStateFlow(false)
     private val error = MutableStateFlow(false)
 
-    private val contacts = interactor.observeContacts().map { contacts ->
+    private val contacts = combine(interactor.observeContacts(), interactor.observeSayLoPeers()) { contacts, sayLoPeers ->
         contacts.map { contact ->
             val name = contact.username ?: fallbackUsernameGenerator.generateFromAccountId(contact.accountId)
             ContactPickUiModel(
@@ -70,8 +76,9 @@ class GroupsViewModel @Inject constructor(
                 name = name,
                 avatar = contact.avatarUrl?.let { AvatarUiModel.Image(it) }
                     ?: AvatarUiModel.Name(name, AvatarColorScheme.from(contact.accountId.value)),
+                usesSayLo = contact.accountId.hex() in sayLoPeers,
             )
-        }.sortedBy { it.name.lowercase() }
+        }.sortedForPicking()
     }
 
     private val groups = interactor.observeGroups().map { groups ->

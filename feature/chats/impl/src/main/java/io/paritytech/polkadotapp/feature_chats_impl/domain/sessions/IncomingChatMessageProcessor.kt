@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.domain.sessions
 
+import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoPeerStore
 import io.paritytech.polkadotapp.feature_chats_impl.data.notifications.ChatPushNotificationHandler
 import dagger.Lazy
 import io.paritytech.polkadotapp.feature_chats_impl.domain.lifecycle.SayLoMessageDeletion
@@ -60,6 +61,7 @@ class IncomingChatMessageProcessor @Inject internal constructor(
     private val transientMessageProcessor: TransientMessageProcessor,
     private val groupService: SayLoGroupService,
     private val nicknameStore: SayLoNicknameStore,
+    private val peerStore: SayLoPeerStore,
     private val messageLifecycle: SayLoMessageLifecycle,
     private val messageDeletion: SayLoMessageDeletion,
     private val incomingNotifier: Lazy<ChatPushNotificationHandler>,
@@ -140,11 +142,15 @@ class IncomingChatMessageProcessor @Inject internal constructor(
             ?.takeIf { chatMessage.origin is ChatMessageOrigin.Contact }
             ?.text
         (incomingText ?: incomingCaption)?.let(SayLoMessageMeta::extract)?.let { meta ->
+            peerStore.onSeen(contactAccountId, meta[SayLoMessageMeta.SENT_WITH_SAYLO])
             meta[SayLoMessageMeta.NICKNAME]?.let { nicknameStore.onNicknameReceived(contactAccountId, it) }
             messageLifecycle.track(chatMessage, meta, incoming = true)
         }
         incomingText?.let(SayLoGroupEnvelope::parse)
-            ?.let { envelope -> groupService.onEnvelopeReceived(contact, chatMessage, envelope) }
+            ?.let { envelope ->
+                peerStore.onSeen(contactAccountId, mark = null)
+                groupService.onEnvelopeReceived(contact, chatMessage, envelope)
+            }
 
         chatMessage.onTokenContent { content ->
             Timber.d("dispatch: received Token message from ${contact.username}, isVoIP=${content.isVoIP}, os=${content.operatingSystem}")

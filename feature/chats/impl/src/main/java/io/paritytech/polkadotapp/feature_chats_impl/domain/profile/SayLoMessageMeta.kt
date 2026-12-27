@@ -12,6 +12,7 @@ object SayLoMessageMeta {
     const val EXPIRES_IN_SECONDS = "e"
     const val VIEW_ONCE = "o"
     const val DELETED = "d"
+    const val SENT_WITH_SAYLO = "s"
 
     private const val DELIMITER = '\u2064'
     private val SYMBOLS = charArrayOf('\u200B', '\u200C', '\u2060', '\u2062')

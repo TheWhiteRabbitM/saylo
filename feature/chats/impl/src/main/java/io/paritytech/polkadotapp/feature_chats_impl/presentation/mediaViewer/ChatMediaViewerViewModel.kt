@@ -7,7 +7,6 @@ import io.paritytech.polkadotapp.common.presentation.formatters.time.TimeFormatt
 import io.paritytech.polkadotapp.common.presentation.screens.BaseViewModel
 import io.paritytech.polkadotapp.common.presentation.sharing.SharingManager
 import io.paritytech.polkadotapp.common.utils.ContentSharing
-import io.paritytech.polkadotapp.common.utils.flowOf
 import io.paritytech.polkadotapp.common.utils.inBackground
 import io.paritytech.polkadotapp.common.utils.launchUnit
 import io.paritytech.polkadotapp.common.utils.shareInBackground
@@ -41,7 +40,7 @@ class ChatMediaViewerViewModel @Inject constructor(
 ) : BaseViewModel() {
     private val openChatRequest = savedStateHandle.getPayload<ChatFeedPayload>().toOpenChatRequest()
 
-    private val originDisplayResolver = flowOf { interactor.getMessageOriginDisplayResolver(openChatRequest) }
+    private val originDisplayResolver = interactor.observeMessageOriginDisplayResolver(openChatRequest)
         .shareInBackground()
 
     private val viewedMessage = MutableStateFlow<ChatMessageUiModel.Multimedia?>(null)

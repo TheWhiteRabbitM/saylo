@@ -147,6 +147,7 @@ private fun MessageResultRow(
             ChatItemHeader(
                 title = row.title,
                 timestamp = timestampText,
+                usesSayLo = false,
                 isMuted = row.status.isMuted,
                 hasUnread = false,
             )

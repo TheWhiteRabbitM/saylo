@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.menu
 
+import io.paritytech.polkadotapp.design.components.icon.vectors.PeopleOutline
 import io.paritytech.polkadotapp.design.components.icon.vectors.PollOutlined
 import io.paritytech.polkadotapp.design.components.icon.vectors.ShieldCheck
 import io.paritytech.polkadotapp.design.components.icon.vectors.LockUnlocked
@@ -82,6 +83,12 @@ fun MainMenuContent(
                 ChatMenuAction.SECURITY_CHECK -> NovaMenuOption(
                     text = stringResource(RCommon.string.security_check_title),
                     icon = NovaIcons.ShieldCheck,
+                    onClick = { onSayLoAction(action) }
+                )
+
+                ChatMenuAction.GROUP_MEMBERS -> NovaMenuOption(
+                    text = stringResource(RCommon.string.groups_info_title),
+                    icon = NovaIcons.PeopleOutline,
                     onClick = { onSayLoAction(action) }
                 )
 

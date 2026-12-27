@@ -1,5 +1,7 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.groups.compose
 
+import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -37,7 +39,8 @@ import io.paritytech.polkadotapp.design.theme.PolkadotTheme
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.groups.ContactPickUiModel
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.groups.GroupsUiState
 
-private const val MAX_GROUP_NAME = 40
+internal const val MAX_GROUP_NAME = 40
+private const val DISABLED_ALPHA = 0.6f
 
 @Composable
 internal fun NewGroupDialog(
@@ -139,7 +142,7 @@ internal fun PillField(
 }
 
 @Composable
-private fun ContactPickRow(
+internal fun ContactPickRow(
     contact: ContactPickUiModel,
     selected: Boolean,
     onClick: () -> Unit,
@@ -147,21 +150,30 @@ private fun ContactPickRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .clickable(enabled = contact.usesSayLo, onClick = onClick)
+            .alpha(if (contact.usesSayLo) 1f else DISABLED_ALPHA)
             .padding(horizontal = PolkadotTheme.spacings.large, vertical = PolkadotTheme.spacings.small),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(PolkadotTheme.spacings.extraMedium),
     ) {
         PolkadotAvatar(model = contact.avatar, modifier = Modifier.size(44.dp))
-        NovaText(
-            modifier = Modifier.weight(1f),
-            text = contact.name,
-            style = PolkadotTheme.typography.body.large,
-            color = PolkadotTheme.colors.fg.primary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        SelectionCircle(selected = selected)
+        Column(modifier = Modifier.weight(1f)) {
+            NovaText(
+                text = contact.name,
+                style = PolkadotTheme.typography.body.large,
+                color = PolkadotTheme.colors.fg.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (!contact.usesSayLo) {
+                NovaText(
+                    text = stringResource(RCommon.string.groups_contact_unknown),
+                    style = PolkadotTheme.typography.body.small,
+                    color = PolkadotTheme.colors.fg.secondary,
+                )
+            }
+        }
+        if (contact.usesSayLo) SelectionCircle(selected = selected)
     }
 }
 

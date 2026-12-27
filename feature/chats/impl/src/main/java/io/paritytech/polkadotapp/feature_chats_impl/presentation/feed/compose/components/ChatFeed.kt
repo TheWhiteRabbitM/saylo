@@ -1,5 +1,7 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components
 
+import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessageOrigin
+import io.paritytech.polkadotapp.common.domain.model.AccountId
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -423,9 +425,11 @@ private fun areGrouped(
     neighbor: ChatMessageUiModel?
 ): Boolean {
     if (neighbor == null) return false
-    if (neighbor.direction != current.direction) return false
+    if (neighbor.direction != current.direction || neighbor.authorId() != current.authorId()) return false
     return abs(neighbor.timestamp - current.timestamp) < GROUPING_TIME_LIMIT_MS
 }
+
+private fun ChatMessageUiModel.authorId(): AccountId? = (origin as? ChatMessageOrigin.Contact)?.contactAccountId
 
 private fun isWithinGroupingTime(
     newerMessage: ChatMessageUiModel,

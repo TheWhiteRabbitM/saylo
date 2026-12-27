@@ -1,5 +1,7 @@
 package io.paritytech.polkadotapp.feature_chats_impl.data.notifications
 
+import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.withoutAuthorLine
+import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.authorLine
 import io.paritytech.polkadotapp.feature_chats_impl.domain.calls.missedCalls
 import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoPhotoLink
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessageOrigin
@@ -8,9 +10,6 @@ import io.paritytech.polkadotapp.feature_chats_api.domain.model.privacyKey
 import io.paritytech.polkadotapp.common.domain.privacy.SayLoPrivacy
 import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoMessageMeta
 import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoNicknameStore
-import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.SayLoGroupsExtension
-import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.SayLoGroupStore
-import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.SayLoGroupEnvelope
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.isSayLoGroupEnvelope
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -82,7 +81,6 @@ internal class ChatPushNotificationHandler @Inject constructor(
     private val knownChains: KnownChains,
     private val compactionExpansionStarter: CompactionExpansionStarter,
     private val activeInstallationStateProvider: ActiveInstallationStateProvider,
-    private val groupStore: SayLoGroupStore,
     private val nicknameStore: SayLoNicknameStore,
     private val privacy: SayLoPrivacy,
     @param:ApplicationContext private val appContext: Context
@@ -198,10 +196,7 @@ internal class ChatPushNotificationHandler @Inject constructor(
 
         for (chatMessage in previouslyUnseen.sortedBy { it.timestamp }) {
             val text = (chatMessage.content as? ChatMessage.Content.Text)?.text
-            if (text != null && isSayLoGroupEnvelope(text)) {
-                publishGroupNotification(text, displayName)
-                continue
-            }
+            if (text != null && isSayLoGroupEnvelope(text)) continue
             publishIncomingMessageNotification(contactChatId, displayName) { chatMessage.content.toMessageText(contactChatId) }
         }
     }
@@ -225,10 +220,7 @@ internal class ChatPushNotificationHandler @Inject constructor(
 
         for (chatMessage in fresh.sortedBy { it.timestamp }) {
             val text = (chatMessage.content as? ChatMessage.Content.Text)?.text
-            if (text != null && isSayLoGroupEnvelope(text)) {
-                publishGroupNotification(text, displayName)
-                continue
-            }
+            if (text != null && isSayLoGroupEnvelope(text)) continue
             publishIncomingMessageNotification(contactChatId, displayName) {
                 if (chatMessage in missedCalls) chatMessage.missedCallText() else chatMessage.content.toMessageText(contactChatId)
             }
@@ -240,14 +232,12 @@ internal class ChatPushNotificationHandler @Inject constructor(
         return appContext.getString(if (isVideo) RCommon.string.chat_message_call_missed_video else RCommon.string.chat_message_call_missed_voice)
     }
 
-    private suspend fun publishGroupNotification(text: String, senderName: String) {
-        val envelope = SayLoGroupEnvelope.parse(text) ?: return
-        if (envelope.type != SayLoGroupEnvelope.Type.MESSAGE) return
-        val groupText = envelope.text ?: return
-        val group = groupStore.get(envelope.groupId)?.takeIf { !it.left } ?: return
+    /** Group messages notify once they are in their room: only then is it known that they are new and allowed. */
+    suspend fun notifyGroupMessage(chatId: ChatId, groupName: String, message: ChatMessage, sentAt: Long) {
+        if (System.currentTimeMillis() - sentAt >= SESSION_NOTIFICATION_MAX_AGE_MS) return
 
-        publishIncomingMessageNotification(SayLoGroupsExtension.chatIdFor(group.groupId), group.name) {
-            "$senderName: $groupText"
+        publishIncomingMessageNotification(chatId, groupName) {
+            message.content.withoutAuthorLine().toMessageText(chatId)?.let { "${message.content.authorLine()}: $it" }
         }
     }
 

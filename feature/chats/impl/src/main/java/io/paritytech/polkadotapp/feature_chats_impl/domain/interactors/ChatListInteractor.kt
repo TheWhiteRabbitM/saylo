@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.domain.interactors
 
+import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoPeerStore
 import io.paritytech.polkadotapp.common.data.memory.ComputationalScope
 import io.paritytech.polkadotapp.feature_calls_api.domain.CallStateTracker
 import io.paritytech.polkadotapp.feature_calls_api.domain.models.ActiveCallState
@@ -31,6 +32,8 @@ interface ChatListInteractor {
     suspend fun handleChatOpen(chatId: ChatId): Boolean
 
     fun subscribeDrafts(): Flow<Map<ChatId, ChatDraft>>
+
+    fun subscribeSayLoPeers(): Flow<Set<String>>
 }
 
 class RealChatListInteractor @Inject constructor(
@@ -38,6 +41,7 @@ class RealChatListInteractor @Inject constructor(
     private val contactsRepository: ContactsRepository,
     private val callStateTracker: CallStateTracker,
     private val chatDraftRepository: ChatDraftRepository,
+    private val peerStore: SayLoPeerStore,
     private val subscribeActiveChats: SubscribeActiveChatsUseCase,
 ) : ChatListInteractor {
     context(scope: ComputationalScope)
@@ -56,4 +60,6 @@ class RealChatListInteractor @Inject constructor(
         chatEngine.getOpenHandlerForChat(chatId)?.handleOpen() ?: false
 
     override fun subscribeDrafts(): Flow<Map<ChatId, ChatDraft>> = chatDraftRepository.subscribeDrafts()
+
+    override fun subscribeSayLoPeers(): Flow<Set<String>> = peerStore.observe()
 }

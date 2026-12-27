@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.messages.multimedia
 
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.utils.LocalMessageAuthors
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -70,11 +71,12 @@ fun MultimediaMessage(
 ) {
     val mediaSize = calculateMediaSize(message.type)
     val surfaceStyle = customBubbleStyle ?: ChatMessageSurfaceStyle.default(message.direction)
+    val hasHeader = message.replyPreview != null || (!grouping.isTopAttached && message.id in LocalMessageAuthors.current)
     val mediaCorners = chatBubbleCorners(
         direction = message.direction,
         grouping = grouping,
         style = surfaceStyle
-    ).forMedia(hasReplyAbove = message.replyPreview != null, hasCaptionBelow = message.text != null)
+    ).forMedia(hasHeaderAbove = hasHeader, hasCaptionBelow = message.text != null)
 
     val controller = LocalMultimediaMessageController.current
     val mediaViewer = LocalChatMediaViewer.current
@@ -103,7 +105,7 @@ fun MultimediaMessage(
         showBodyBackground = false,
     ) {
         Column(modifier = Modifier.width(mediaSize.width)) {
-            if (message.replyPreview != null) {
+            if (hasHeader) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -202,9 +204,9 @@ fun MultimediaMessage(
     }
 }
 
-private fun ChatBubbleCorners.forMedia(hasReplyAbove: Boolean, hasCaptionBelow: Boolean) = copy(
-    topStart = if (hasReplyAbove) 0.dp else topStart,
-    topEnd = if (hasReplyAbove) 0.dp else topEnd,
+private fun ChatBubbleCorners.forMedia(hasHeaderAbove: Boolean, hasCaptionBelow: Boolean) = copy(
+    topStart = if (hasHeaderAbove) 0.dp else topStart,
+    topEnd = if (hasHeaderAbove) 0.dp else topEnd,
     bottomEnd = if (hasCaptionBelow) 0.dp else bottomEnd,
     bottomStart = if (hasCaptionBelow) 0.dp else bottomStart
 )

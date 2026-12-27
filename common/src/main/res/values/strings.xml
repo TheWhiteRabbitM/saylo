@@ -1164,7 +1164,17 @@
     <string name="groups_members_section">Members · %1$d selected</string>
     <string name="groups_no_contacts">You have no contacts yet. Start a chat with someone first, then add them to a group.</string>
     <string name="groups_create_failed">The group could not be created. Try again.</string>
-    <string name="groups_saylo_only_hint">Groups work between SayLo users who are already in each other\'s contacts.</string>
+    <string name="groups_info_title">Group members</string>
+    <string name="groups_member_owner">Group admin</string>
+    <string name="groups_member_waiting">Hasn\'t opened the group yet</string>
+    <string name="groups_member_unreachable">Messages are waiting for a friend you have in common</string>
+    <string name="groups_add_members">Add members</string>
+    <string name="groups_remove_title">Remove %1$s from the group?</string>
+    <string name="groups_remove_message">They keep the messages already received but get no new ones.</string>
+    <string name="groups_remove_confirm">Remove</string>
+    <string name="groups_change_failed">The change could not be sent. Try again.</string>
+    <string name="groups_no_candidates">All your contacts are already in this group.</string>
+    <string name="groups_saylo_only_hint">Everyone needs an up-to-date SayLo. Members who aren\'t in each other\'s contacts get messages through a member who knows both.</string>
     <string name="groups_create">Create group</string>
     <string name="new_chat_search_placeholder">Search name or username</string>
     <string name="new_chat_scan_qr">Scan QR code</string>
@@ -1226,6 +1236,7 @@
     <string name="groups_poll_new">New poll</string>
     <string name="groups_poll_question">Question</string>
     <string name="groups_poll_option">Option %1$d</string>
+    <string name="groups_poll_add_option">+ Add option</string>
     <string name="groups_poll_send">Send poll</string>
     <string name="groups_poll_vote_hint">To vote, reply to this message with the option number.</string>
     <string name="send_options_title">Send options</string>
@@ -1345,4 +1356,16 @@
     <string name="photo_send_normal">Send photo</string>
     <string name="time_left_seconds">%1$ds</string>
     <string name="message_delivery_in_progress">Sending your message</string>
+    <string name="saylo_contact_badge">Uses SayLo</string>
+    <string name="saylo_unknown_peer_note">We don\'t know yet if this contact uses SayLo. In the Polkadot app, view once and disappearing messages stay like normal messages.</string>
+    <string name="groups_contact_unknown">Ask them to write to you from the latest SayLo</string>
+    <string name="privacy_announce_saylo">Tell contacts I use SayLo</string>
+    <string name="privacy_check_updates">Check for new versions</string>
+    <string name="privacy_saylo_traces_description">Contacts learn that you use SayLo from a hidden mark inside your encrypted message. Even with this off, nicknames, timers and groups give it away. The version check reads a file on SayLo\'s site once a day: GitHub, which hosts it, sees your IP address.</string>
+    <string name="update_channel_name">New versions</string>
+    <string name="update_title">SayLo %1$s is out</string>
+    <string name="update_text">There\'s a new version to download.</string>
+    <string name="update_notification_text">Tap to open the download page.</string>
+    <string name="update_later">Later</string>
+    <string name="update_download">Download</string>
 </resources>

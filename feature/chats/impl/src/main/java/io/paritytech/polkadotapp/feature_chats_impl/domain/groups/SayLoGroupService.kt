@@ -6,13 +6,19 @@ import android.content.Context
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessageReactionContent
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessageReaction
 import io.paritytech.polkadotapp.feature_chats_impl.data.repository.ChatMessageRepository
-import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoNicknameStore
 import dagger.Lazy
 import io.paritytech.polkadotapp.feature_chats_impl.data.repository.AlwaysFailCustomContentDecoder
 import io.paritytech.polkadotapp.feature_chats_impl.domain.lifecycle.SayLoMessageDeletion
 import io.paritytech.polkadotapp.feature_chats_impl.domain.lifecycle.SayLoMessageLifecycle
 import io.paritytech.polkadotapp.feature_chats_impl.domain.lifecycle.isWaitingForDelivery
 import io.paritytech.polkadotapp.common.domain.model.AccountId
+import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoMessageMeta
+import io.paritytech.polkadotapp.feature_chats_impl.domain.hop.FileDownload
+import io.paritytech.polkadotapp.feature_chats_impl.data.repository.FileDownloadRepository
+import io.paritytech.polkadotapp.feature_chats_impl.data.notifications.ChatPushNotificationHandler
+import io.paritytech.polkadotapp.feature_chats_impl.data.hop.download.FileDownloadStarter
+import io.paritytech.polkadotapp.feature_chats_api.domain.extension.RoomMetadata
+import io.paritytech.polkadotapp.feature_chats_api.domain.model.Attachment
 import io.paritytech.polkadotapp.common.domain.model.hexToDataByteArray
 import io.paritytech.polkadotapp.common.utils.flatMap
 import io.paritytech.polkadotapp.common.utils.runCancellableCatching
@@ -31,75 +37,124 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import timber.log.Timber
 import java.security.SecureRandom
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 /**
- * Client-side groups over the existing 1:1 sessions: every group event is sent as a hidden
- * envelope to each member we have a chat with, and received envelopes are copied into a local
- * group room. Only members whose client has answered (see [SayLoGroup.ready]) receive messages,
- * so contacts on apps without group support get a single readable invite and nothing more.
+ * Client-side groups over the existing 1:1 sessions: every group event is sent as a hidden envelope to each member
+ * we have a chat with, and received envelopes are copied into a local group room. Members we have no chat with get it
+ * through a member who does (see [SayLoGroupRoutes]), signed by its author. Only members whose client has answered
+ * (see [SayLoGroup.ready]) receive messages, so contacts on apps without group support get a single readable invite.
  */
 @Singleton
-class SayLoGroupService @Inject constructor(
+class SayLoGroupService @Inject internal constructor(
     @ApplicationContext private val context: Context,
     private val chatEngineLazy: Lazy<ChatEngine>,
     private val chatRoomRepository: ChatRoomRepository,
     private val contactsRepository: ContactsRepository,
     private val accountRepository: AccountRepository,
     private val store: SayLoGroupStore,
-    private val nicknameStore: SayLoNicknameStore,
+    private val names: SayLoGroupNames,
+    private val signer: SayLoGroupSigner,
     private val polls: SayLoGroupPolls,
     private val chatMessageRepository: ChatMessageRepository,
     private val messageDeletion: SayLoMessageDeletion,
     private val messageLifecycle: SayLoMessageLifecycle,
+    private val fileDownloadRepository: FileDownloadRepository,
+    private val fileDownloadStarter: FileDownloadStarter,
+    private val notifier: Lazy<ChatPushNotificationHandler>,
 ) {
     private val mutex = Mutex()
     private val chatEngine: ChatEngine get() = chatEngineLazy.get()
 
-    suspend fun createGroup(name: String, memberAccountIds: List<AccountId>): Result<ChatId> = runCatching {
+    suspend fun createGroup(name: String, memberAccountIds: List<AccountId>): Result<ChatId> = runCancellableCatching {
+        require(memberAccountIds.size < SayLoGroupEnvelope.MAX_MEMBERS) { "Too many members" }
+
         val me = myId()
         val groupId = randomGroupId()
-        val members = (memberAccountIds.map { it.hex() } + me).toSet()
-        val group = SayLoGroup(groupId = groupId, name = name.trim(), members = members, ready = emptySet(), left = false, pending = emptyMap())
-        store.put(group)
-        ensureRoom(group)
+        val invited = memberAccountIds.map { it.hex() }.toSet()
+        val group = SayLoGroup.new(
+            groupId = groupId,
+            name = name.trim(),
+            members = invited + me,
+            ready = emptySet(),
+            owner = me,
+            revision = nextRevision(0),
+        )
 
-        val invite = envelope(SayLoGroupEnvelope.Type.INVITE, group)
-        memberAccountIds.forEach { sendEnvelope(it, invite, inviteLine(group)) }
+        mutex.withLock {
+            store.put(group)
+            ensureRoom(group)
+            invite(group, invited)
+        }
 
         SayLoGroupsExtension.chatIdFor(groupId)
     }
 
-    suspend fun sendText(groupChatId: ChatId, text: String, replyToMessageId: String?): Result<Unit> = runCatching {
-        val groupId = SayLoGroupsExtension.groupIdOf(groupChatId) ?: error("Not a group chat")
-        val group = store.get(groupId)?.takeIf { !it.left } ?: error("Unknown group $groupId")
+    /** Only the owner can do this: everybody else ignores a change that doesn't come from them. */
+    suspend fun changeGroup(groupId: String, name: String, added: Set<String>, removed: Set<String>): Result<Unit> = runCancellableCatching {
+        mutex.withLock {
+            val group = activeGroup(groupId)
+            val me = myId()
+            require(group.owner == me) { "Only the owner can change the group" }
+
+            val members = group.members - (removed - me) + added
+            require(members.size <= SayLoGroupEnvelope.MAX_MEMBERS) { "Too many members" }
+
+            val changed = group.changedByOwner(name.trim().ifEmpty { group.name }, members, me, nextRevision(group.revision))
+            store.put(changed)
+            updateRoomName(group, changed)
+
+            invite(changed, added - group.members)
+            broadcast(changed, envelope(SayLoGroupEnvelope.Type.UPDATE, changed), "", recipients = group.members)
+        }
+    }
+
+    suspend fun sendText(groupChatId: ChatId, text: String, replyToMessageId: String?): Result<ChatMessage> = runCancellableCatching {
+        val group = activeGroup(groupIdOf(groupChatId))
 
         val local = chatEngine.sendUserMessage(
             chatId = groupChatId,
             content = ChatMessage.Content.Text(text),
             replyToMessageId = replyToMessageId,
         )
-        val message = SayLoGroupEnvelope(
-            type = SayLoGroupEnvelope.Type.MESSAGE,
-            groupId = groupId,
-            name = group.name,
-            members = group.members.toList(),
-            messageId = local.id,
-            text = text,
-            replyTo = replyToMessageId?.removePrefix("$groupId:"),
-        )
-        broadcast(group, message, text)
+        val message = envelope(SayLoGroupEnvelope.Type.MESSAGE, group, messageId = local.id, text = text)
+            .copy(replyTo = replyToMessageId?.removePrefix("${group.groupId}:"))
+        mutex.withLock { broadcast(group, message, SayLoMessageMeta.strip(text).takeUnless { isTransient(text) }.orEmpty()) }
+        local
     }
 
-    suspend fun sendEdit(groupChatId: ChatId, localMessageId: String, newText: String): Result<Unit> = runCatching {
-        val groupId = SayLoGroupsExtension.groupIdOf(groupChatId) ?: error("Not a group chat")
-        val group = store.get(groupId)?.takeIf { !it.left } ?: error("Unknown group $groupId")
-        broadcast(group, envelope(SayLoGroupEnvelope.Type.EDIT, group, messageId = localMessageId, text = newText), "")
+    /** The file of a group message is on the network: from now on the members can be told where it is. */
+    suspend fun onAttachmentUploaded(groupChatId: ChatId, messageId: String, attachment: Attachment.Hosted) {
+        val group = store.get(groupIdOf(groupChatId))?.takeIf { !it.left } ?: return
+        val message = chatEngine.findMessage(groupChatId, messageId) ?: return
+
+        val media = envelope(
+            type = SayLoGroupEnvelope.Type.MEDIA,
+            group = group,
+            messageId = messageId,
+            text = (message.content as? ChatMessage.Content.RichText)?.text,
+        ).copy(
+            media = attachment,
+            replyTo = message.replyToMessageId?.removePrefix("${group.groupId}:"),
+        )
+        mutex.withLock { broadcast(group, media, "") }
+    }
+
+    suspend fun sendEdit(groupChatId: ChatId, localMessageId: String, newText: String): Result<Unit> = runCancellableCatching {
+        val group = activeGroup(groupIdOf(groupChatId))
+        val text = SayLoMessageMeta.append(newText, messageLifecycle.remainingMeta(localMessageId))
+        val edit = envelope(SayLoGroupEnvelope.Type.EDIT, group, messageId = localMessageId, text = text)
+        mutex.withLock { broadcast(group, edit, "") }
     }
 
     suspend fun deleteForMe(groupChatId: ChatId, localMessageId: String): Result<Unit> = runCancellableCatching {
-        val groupId = SayLoGroupsExtension.groupIdOf(groupChatId) ?: error("Not a group chat")
+        val groupId = groupIdOf(groupChatId)
         val message = chatEngine.findMessage(groupChatId, localMessageId) ?: return@runCancellableCatching
         val author = (message.origin as? ChatMessageOrigin.Contact)?.contactAccountId
         deleteEnvelopes(groupId, localMessageId.removePrefix("$groupId:"), author) { !it.isWaitingForDelivery() }
@@ -112,69 +167,69 @@ class SayLoGroupService @Inject constructor(
         author: AccountId?,
         shouldDelete: (ChatMessage) -> Boolean,
     ) {
-        val carriers = if (author != null) listOf(author) else contactsRepository.getContacts().map { it.accountId }
-        val copies = carriers
-            .flatMap { chatMessageRepository.getMessages(ChatId.fromContact(it), AlwaysFailCustomContentDecoder()) }
-            .filter { it.origin.isUser() == (author == null) && it.carriesTextOf(groupId, messageId) }
+        val authorId = author?.hex() ?: myId()
+        val copies = contactsRepository.getContacts()
+            .flatMap { chatMessageRepository.getMessages(ChatId.fromContact(it.accountId), AlwaysFailCustomContentDecoder()) }
+            .filter { it.carriesTextOf(groupId, messageId, authorId, isOurs = author == null) }
             .filter(shouldDelete)
         messageLifecycle.deleteNow(copies)
     }
 
-    private fun ChatMessage.carriesTextOf(groupId: String, messageId: String): Boolean {
+    private fun ChatMessage.carriesTextOf(groupId: String, messageId: String, authorId: String, isOurs: Boolean): Boolean {
         val envelope = (content as? ChatMessage.Content.Text)?.text?.let(SayLoGroupEnvelope::parse) ?: return false
-        return envelope.groupId == groupId && envelope.messageId == messageId && envelope.type in TEXT_CARRIERS
+        if (envelope.groupId != groupId) return false
+
+        val relayed = envelope.relayed
+        val carried = if (relayed != null) {
+            if (relayed.author != authorId) return false
+            SayLoGroupEnvelope.parsePayload(relayed.payload) ?: return false
+        } else {
+            val isFromAuthor = if (isOurs) origin.isUser() else (origin as? ChatMessageOrigin.Contact)?.contactAccountId?.hex() == authorId
+            if (!isFromAuthor) return false
+            envelope
+        }
+        return carried.messageId == messageId && carried.type in TEXT_CARRIERS
     }
 
     suspend fun deleteForEveryone(groupChatId: ChatId, localMessageId: String): Result<Unit> = runCancellableCatching {
-        val groupId = SayLoGroupsExtension.groupIdOf(groupChatId) ?: error("Not a group chat")
-        val group = store.get(groupId)?.takeIf { !it.left } ?: error("Unknown group $groupId")
-        broadcast(group, envelope(SayLoGroupEnvelope.Type.DELETE, group, messageId = localMessageId), "")
-        deleteEnvelopes(groupId, localMessageId, author = null) { true }
+        val group = activeGroup(groupIdOf(groupChatId))
+        val deletion = envelope(SayLoGroupEnvelope.Type.DELETE, group, messageId = localMessageId)
+        mutex.withLock { broadcast(group, deletion, "") }
+        deleteEnvelopes(group.groupId, localMessageId, author = null) { true }
     }.flatMap { messageDeletion.deleteForMe(groupChatId, localMessageId) }
 
-    suspend fun createPoll(groupChatId: ChatId, question: String, options: List<String>): Result<Unit> = runCatching {
-        val groupId = SayLoGroupsExtension.groupIdOf(groupChatId) ?: error("Not a group chat")
-        val group = store.get(groupId)?.takeIf { !it.left } ?: error("Unknown group $groupId")
+    suspend fun createPoll(groupChatId: ChatId, question: String, options: List<String>): Result<Unit> = runCancellableCatching {
+        val group = activeGroup(groupIdOf(groupChatId))
         val cleanOptions = options.map { it.trim() }.filter { it.isNotEmpty() }.take(10)
         require(question.isNotBlank() && cleanOptions.size >= 2)
 
-        val draft = SayLoPoll(groupId, "", "", question.trim(), cleanOptions, emptyMap())
+        val draft = SayLoPoll(group.groupId, "", "", question.trim(), cleanOptions, emptyMap())
         val local = chatEngine.sendUserMessage(chatId = groupChatId, content = ChatMessage.Content.Text(polls.render(draft)))
-        val poll = SayLoPoll(groupId, local.id, local.id, draft.question, cleanOptions, emptyMap())
+        val poll = SayLoPoll(group.groupId, local.id, local.id, draft.question, cleanOptions, emptyMap())
         polls.put(poll)
 
-        val envelope = SayLoGroupEnvelope(
-            type = SayLoGroupEnvelope.Type.POLL,
-            groupId = groupId,
-            name = group.name,
-            members = group.members.toList(),
-            messageId = poll.pollId,
-            text = poll.question,
-            options = cleanOptions,
-        )
-        broadcast(group, envelope, poll.question)
+        val envelope = envelope(SayLoGroupEnvelope.Type.POLL, group, messageId = poll.pollId, text = poll.question).copy(options = cleanOptions)
+        mutex.withLock { broadcast(group, envelope, poll.question) }
     }
 
     fun isPoll(localMessageId: String): Boolean = polls.byLocalMessage(localMessageId) != null
 
-    suspend fun vote(groupChatId: ChatId, pollLocalMessageId: String, optionIndex: Int): Result<Unit> = runCatching {
-        val groupId = SayLoGroupsExtension.groupIdOf(groupChatId) ?: error("Not a group chat")
-        val group = store.get(groupId)?.takeIf { !it.left } ?: error("Unknown group $groupId")
+    suspend fun vote(groupChatId: ChatId, pollLocalMessageId: String, optionIndex: Int): Result<Unit> = runCancellableCatching {
+        val group = activeGroup(groupIdOf(groupChatId))
         val poll = polls.byLocalMessage(pollLocalMessageId) ?: error("Unknown poll")
         val updated = polls.withVote(poll, myId(), optionIndex) ?: error("No such option")
         polls.put(updated)
         rerender(groupChatId, updated)
 
         val envelope = envelope(SayLoGroupEnvelope.Type.VOTE, group, messageId = poll.pollId, text = optionIndex.toString())
-        broadcast(group, envelope, "")
+        mutex.withLock { broadcast(group, envelope, "") }
     }
 
-    suspend fun sendReaction(groupChatId: ChatId, localMessageId: String, emoji: String, added: Boolean): Result<Unit> = runCatching {
-        val groupId = SayLoGroupsExtension.groupIdOf(groupChatId) ?: error("Not a group chat")
-        val group = store.get(groupId)?.takeIf { !it.left } ?: error("Unknown group $groupId")
+    suspend fun sendReaction(groupChatId: ChatId, localMessageId: String, emoji: String, added: Boolean): Result<Unit> = runCancellableCatching {
+        val group = activeGroup(groupIdOf(groupChatId))
         val type = if (added) SayLoGroupEnvelope.Type.REACT else SayLoGroupEnvelope.Type.UNREACT
-        val envelope = envelope(type, group, messageId = localMessageId.removePrefix("$groupId:"), text = emoji)
-        broadcast(group, envelope, "")
+        val envelope = envelope(type, group, messageId = localMessageId.removePrefix("${group.groupId}:"), text = emoji)
+        mutex.withLock { broadcast(group, envelope, "") }
     }
 
     /** Received polls start with the author's name line, which is kept when the tally changes. */
@@ -193,113 +248,140 @@ class SayLoGroupService @Inject constructor(
         return listOf(key, "$groupId:$key").firstOrNull { chatEngine.findMessage(groupChatId, it) != null }
     }
 
-    suspend fun leaveGroup(groupChatId: ChatId): Result<Unit> = runCatching {
-        val groupId = SayLoGroupsExtension.groupIdOf(groupChatId) ?: error("Not a group chat")
-        val group = store.get(groupId) ?: return@runCatching
-        val leave = envelope(SayLoGroupEnvelope.Type.LEAVE, group)
-        recipients(group).forEach { sendEnvelope(it, leave, "") }
-        store.put(group.copy(left = true))
-        chatRoomRepository.deleteRoom(groupChatId)
+    suspend fun leaveGroup(groupChatId: ChatId): Result<Unit> = runCancellableCatching {
+        mutex.withLock {
+            val group = store.get(groupIdOf(groupChatId)) ?: return@withLock
+            if (!group.left) announceLeaving(group)
+            store.put(group.copy(left = true, removed = false, pending = emptyMap(), unrouted = emptyMap(), early = emptyList()))
+            chatRoomRepository.deleteRoom(groupChatId)
+        }
+    }
+
+    private suspend fun announceLeaving(group: SayLoGroup) {
+        val me = myId()
+        val heir = (group.members.filter { it in group.ready } + group.members).firstOrNull { it != me }
+
+        if (group.owner == me && heir != null) {
+            val handedOver = group.changedByOwner(group.name, group.members - me, heir, nextRevision(group.revision))
+            broadcast(handedOver, envelope(SayLoGroupEnvelope.Type.UPDATE, handedOver), "")
+        }
+        // Clients up to beta.6 only know this one.
+        val current = store.get(group.groupId) ?: group
+        broadcast(current, envelope(SayLoGroupEnvelope.Type.LEAVE, current), "")
     }
 
     suspend fun onEnvelopeReceived(sender: Contact, received: ChatMessage, envelope: SayLoGroupEnvelope) = mutex.withLock {
-        runCatching { handle(sender, received, envelope) }
-            .onFailure { Timber.w(it, "SayLo group envelope from ${sender.accountId} dropped") }
+        runCancellableCatching {
+            val senderId = sender.accountId.hex()
+            val relayed = envelope.relayed
+            if (relayed != null) {
+                handleRelayed(senderId, received, envelope.groupId, relayed)
+            } else if (envelope.type != SayLoGroupEnvelope.Type.RELAY) {
+                store.get(envelope.groupId)?.let { learnFrom(it, senderId, envelope) }
+                handle(senderId, received, envelope, ourId = ourIdFor(sender))
+            }
+        }.onFailure { Timber.w(it, "SayLo group envelope from ${sender.accountId} dropped") }
     }
 
-    private suspend fun handle(sender: Contact, received: ChatMessage, envelope: SayLoGroupEnvelope) {
-        val senderId = sender.accountId.hex()
-        val known = store.get(envelope.groupId)
+    private suspend fun handleRelayed(senderId: String, received: ChatMessage, groupId: String, relayed: SayLoGroupEnvelope.Relayed) {
+        val group = store.get(groupId)?.takeIf { !it.left } ?: return
+        val carried = SayLoGroupEnvelope.parsePayload(relayed.payload) ?: return
+        if (senderId !in group.members || carried.groupId != groupId || carried.type !in RELAYED_TYPES) return
+        if (!signer.isSignedBy(relayed.author, relayed.payload, relayed.signature)) {
+            Timber.w("Group message with a wrong signature dropped")
+            return
+        }
+        hideCarrierOfTransient(received, carried)
+
+        if (relayed.recipients.isNotEmpty()) {
+            if (relayed.author == senderId) passOn(group, relayed, carried)
+            return
+        }
+
+        val isBlocked = contactsRepository.getBlockedContacts().any { it.accountId.hex() == relayed.author }
+        if (relayed.author == myId() || isBlocked) return
+        if (!store.receiveOnce(carried.uniqueId ?: return)) return
+        // Should we become contacts one day, we already know that their client understands groups.
+        if (relayed.author in group.members) store.put(group.copy(ready = group.ready + relayed.author))
+
+        handle(relayed.author, received, carried, ourId = myId())
+    }
+
+    private suspend fun passOn(group: SayLoGroup, relayed: SayLoGroupEnvelope.Relayed, carried: SayLoGroupEnvelope) {
+        // Somebody the owner has just taken out must still receive the news.
+        val isUpdate = carried.type == SayLoGroupEnvelope.Type.UPDATE && relayed.author == group.owner
+        val recipients = relayed.recipients.filter { isUpdate || it in group.members }.toSet()
+        val contacts = reachable(group.copy(members = group.members + recipients))
+        val wire = envelope(SayLoGroupEnvelope.Type.RELAY, group)
+            .copy(members = emptyList(), relayed = relayed.copy(recipients = emptyList()))
+            .toWireText("")
+
+        val updated = recipients.mapNotNull(contacts::get).fold(group) { current, member ->
+            sendOrQueue(current, member, wire, lifetimeOf(carried.text))
+        }
+        store.put(updated)
+    }
+
+    private suspend fun handle(authorId: String, received: ChatMessage?, envelope: SayLoGroupEnvelope, ourId: String) {
+        hideCarrierOfTransient(received, envelope)
+
+        val before = store.get(envelope.groupId)
+        if (before == null) {
+            joinNewGroup(authorId, envelope, ourId)
+            return
+        }
+
+        val known = adoptOwnerChange(before, authorId, envelope, ourId)
+        if (known.left) return
+        if (authorId !in known.members) {
+            if (envelope.type in EARLY_TYPES) keepForLater(known, authorId, envelope)
+            return
+        }
+
+        val author = authorId.toAccountId()
+        val chatId = SayLoGroupsExtension.chatIdFor(known.groupId)
 
         when (envelope.type) {
-            SayLoGroupEnvelope.Type.INVITE,
-            SayLoGroupEnvelope.Type.JOIN -> {
-                if (known?.left == true) return
-                if (known != null) {
-                    if (senderId in known.members) markReady(known, sender.accountId)
-                    return
-                }
-
-                // A JOIN can overtake the creator's INVITE when there are 3+ members, so both may introduce a group.
-                if (senderId !in envelope.members) return
-                if (ourIdFor(sender) !in envelope.members && myId() !in envelope.members) return
-
-                val group = SayLoGroup(
-                    groupId = envelope.groupId,
-                    name = envelope.name,
-                    members = envelope.members.toSet(),
-                    ready = setOf(senderId),
-                    left = false,
-                    pending = emptyMap(),
-                )
-                store.put(group)
-                ensureRoom(group)
-
-                val join = envelope(SayLoGroupEnvelope.Type.JOIN, group)
-                reachable(group).forEach { sendEnvelope(it, join, "") }
+            SayLoGroupEnvelope.Type.MESSAGE -> {
+                val text = envelope.text ?: return
+                saveReceived(known, author, received, envelope) { authorName -> ChatMessage.Content.Text("$authorName\n$text") }
             }
 
-            SayLoGroupEnvelope.Type.MESSAGE -> {
-                if (known == null || known.left || senderId !in known.members) return
-                val text = envelope.text ?: return
-                val messageId = envelope.messageId ?: return
-                markReady(known, sender.accountId)
-                ensureRoom(known)
-
-                val chatId = SayLoGroupsExtension.chatIdFor(envelope.groupId)
-                val senderName = nicknameStore.nicknameOf(sender.accountId) ?: sender.username ?: senderId.take(10)
-                val copy = ChatMessage.new(
-                    messageId = "${envelope.groupId}:$messageId",
-                    chatId = chatId,
-                    content = ChatMessage.Content.Text("$senderName\n$text"),
-                    origin = ChatMessageOrigin.Contact(sender.accountId),
-                    status = ChatMessage.Status.NEW,
-                    replyToMessageId = envelope.replyTo?.let { localIdFor(chatId, envelope.groupId, it) },
-                )
-                chatEngine.saveMessage(copy, onConflict = ChatMessageSaveConflictStrategy.IGNORE)
+            SayLoGroupEnvelope.Type.MEDIA -> {
+                val media = envelope.media ?: return
+                val copy = saveReceived(known, author, received, envelope) { authorName ->
+                    ChatMessage.Content.RichText("$authorName\n${envelope.text.orEmpty()}", listOf(media))
+                } ?: return
+                download(copy, media)
             }
 
             SayLoGroupEnvelope.Type.POLL -> {
-                if (known == null || known.left || senderId !in known.members) return
                 val pollId = envelope.messageId ?: return
                 val question = envelope.text ?: return
                 if (envelope.options.size < 2 || polls.byPollId(known.groupId, pollId) != null) return
-                ensureRoom(known)
 
-                val chatId = SayLoGroupsExtension.chatIdFor(known.groupId)
                 val poll = SayLoPoll(known.groupId, pollId, "${known.groupId}:$pollId", question, envelope.options, emptyMap())
                 polls.put(poll)
-                val senderName = nicknameStore.nicknameOf(sender.accountId) ?: sender.username ?: senderId.take(10)
-                chatEngine.saveMessage(
-                    ChatMessage.new(
-                        messageId = poll.localMessageId,
-                        chatId = chatId,
-                        content = ChatMessage.Content.Text("$senderName\n" + polls.render(poll)),
-                        origin = ChatMessageOrigin.Contact(sender.accountId),
-                        status = ChatMessage.Status.NEW,
-                    ),
-                    onConflict = ChatMessageSaveConflictStrategy.IGNORE,
-                )
+                saveReceived(known, author, received, envelope) { authorName ->
+                    ChatMessage.Content.Text("$authorName\n" + polls.render(poll))
+                }
             }
 
             SayLoGroupEnvelope.Type.VOTE -> {
-                if (known == null || known.left || senderId !in known.members) return
                 val poll = envelope.messageId?.let { polls.byPollId(known.groupId, it) } ?: return
-                val updated = envelope.text?.toIntOrNull()?.let { polls.withVote(poll, senderId, it) } ?: return
+                val updated = envelope.text?.toIntOrNull()?.let { polls.withVote(poll, authorId, it) } ?: return
                 polls.put(updated)
-                rerender(SayLoGroupsExtension.chatIdFor(known.groupId), updated)
+                rerender(chatId, updated)
             }
 
             SayLoGroupEnvelope.Type.REACT,
             SayLoGroupEnvelope.Type.UNREACT -> {
-                if (known == null || known.left || senderId !in known.members) return
                 val emoji = envelope.text?.take(16) ?: return
-                val chatId = SayLoGroupsExtension.chatIdFor(known.groupId)
                 val localId = envelope.messageId?.let { localIdFor(chatId, known.groupId, it) } ?: return
                 val reaction = ChatMessageReaction(
                     messageId = localId,
                     content = ChatMessageReactionContent(emoji),
-                    origin = ChatMessageOrigin.Contact(sender.accountId),
+                    origin = ChatMessageOrigin.Contact(author),
                     timestamp = System.currentTimeMillis(),
                 )
                 if (envelope.type == SayLoGroupEnvelope.Type.REACT) {
@@ -310,32 +392,146 @@ class SayLoGroupService @Inject constructor(
             }
 
             SayLoGroupEnvelope.Type.EDIT -> {
-                if (known == null || known.left || senderId !in known.members) return
                 val text = envelope.text ?: return
-                val chatId = SayLoGroupsExtension.chatIdFor(known.groupId)
                 val copyId = "${known.groupId}:${envelope.messageId ?: return}"
                 val copy = chatEngine.findMessage(chatId, copyId) ?: return
-                if ((copy.origin as? ChatMessageOrigin.Contact)?.contactAccountId?.hex() != senderId) return
-                val senderName = nicknameStore.nicknameOf(sender.accountId) ?: sender.username ?: senderId.take(10)
-                chatEngine.updateMessageContent(chatId, copyId, ChatMessage.Content.Text("$senderName\n$text"))
+                if ((copy.origin as? ChatMessageOrigin.Contact)?.contactAccountId?.hex() != authorId) return
+
+                val newText = "${names.nameOf(author)}\n$text"
+                val content = when (val old = copy.content) {
+                    is ChatMessage.Content.RichText -> ChatMessage.Content.RichText(newText, old.attachments)
+                    else -> ChatMessage.Content.Text(newText)
+                }
+                chatEngine.updateMessageContent(chatId, copyId, content)
             }
 
             SayLoGroupEnvelope.Type.DELETE -> {
-                if (known == null || known.left || senderId !in known.members) return
                 val messageId = envelope.messageId ?: return
                 messageDeletion.onDeletionReceived(
-                    chatId = SayLoGroupsExtension.chatIdFor(known.groupId),
+                    chatId = chatId,
                     messageId = "${known.groupId}:$messageId",
-                    editor = ChatMessageOrigin.Contact(sender.accountId),
+                    editor = ChatMessageOrigin.Contact(author),
                 )
-                deleteEnvelopes(known.groupId, messageId, sender.accountId) { true }
+                deleteEnvelopes(known.groupId, messageId, author) { true }
             }
 
             SayLoGroupEnvelope.Type.LEAVE -> {
-                if (known == null || senderId !in known.members) return
-                store.put(known.copy(members = known.members - senderId, ready = known.ready - senderId, pending = known.pending - senderId))
+                val remaining = known.withoutMember(authorId)
+                store.put(remaining)
+                if (known.owner == myId()) confirmMembers(remaining)
             }
+
+            // What they say about the group itself has already been taken in.
+            SayLoGroupEnvelope.Type.INVITE,
+            SayLoGroupEnvelope.Type.JOIN,
+            SayLoGroupEnvelope.Type.UPDATE,
+            SayLoGroupEnvelope.Type.RELAY -> Unit
         }
+    }
+
+    /** Not everyone hears a goodbye, or hears it in the same order as our changes. */
+    private suspend fun confirmMembers(group: SayLoGroup) {
+        val confirmed = group.copy(revision = nextRevision(group.revision))
+        store.put(confirmed)
+        broadcast(confirmed, envelope(SayLoGroupEnvelope.Type.UPDATE, confirmed), "")
+    }
+
+    /** A JOIN can overtake the owner's INVITE when there are 3+ members, so both may introduce a group. */
+    private suspend fun joinNewGroup(senderId: String, envelope: SayLoGroupEnvelope, ourId: String) {
+        val isIntroduction = envelope.type == SayLoGroupEnvelope.Type.INVITE || envelope.type == SayLoGroupEnvelope.Type.JOIN
+        if (!isIntroduction || senderId !in envelope.members) return
+        if (ourId !in envelope.members && myId() !in envelope.members) return
+
+        val group = SayLoGroup.new(
+            groupId = envelope.groupId,
+            name = envelope.name,
+            members = envelope.members,
+            ready = setOf(senderId),
+            owner = envelope.owner ?: SayLoGroup.ownerOfOldGroup(envelope.members),
+            revision = envelope.revision,
+        ).copy(reach = envelope.reach?.let { mapOf(senderId to it) }.orEmpty())
+        store.put(group)
+        ensureRoom(group)
+        sendJoin(group)
+    }
+
+    private suspend fun sendJoin(group: SayLoGroup) {
+        val contacts = reachable(group)
+        val join = stamped(envelope(SayLoGroupEnvelope.Type.JOIN, group), group, contacts.keys).toWireText("")
+        contacts.values.forEach { sendWire(it, join, lifetime = null) }
+        store.put(group.copy(informed = group.informed + contacts.keys))
+    }
+
+    private suspend fun adoptOwnerChange(group: SayLoGroup, authorId: String, envelope: SayLoGroupEnvelope, ourId: String): SayLoGroup {
+        val isInvitedBack = group.left && envelope.type == SayLoGroupEnvelope.Type.INVITE
+        if (group.left && !isInvitedBack) return group
+        if (authorId != group.owner || envelope.revision <= group.revision) return group
+
+        val changed = group.changedByOwner(envelope.name, envelope.members, envelope.owner ?: group.owner, envelope.revision)
+        if (ourId !in envelope.members && myId() !in envelope.members) {
+            return changed.copy(left = true, removed = true).also { store.put(it) }
+        }
+
+        val adopted = changed.copy(left = false, removed = false)
+        store.put(adopted)
+        ensureRoom(adopted)
+        updateRoomName(group, adopted)
+        if (isInvitedBack) sendJoin(adopted)
+        handleEarly(adopted, ourId)
+        return store.get(group.groupId) ?: adopted
+    }
+
+    private fun keepForLater(group: SayLoGroup, authorId: String, envelope: SayLoGroupEnvelope) {
+        store.put(group.copy(early = (group.early + EarlyGroupMessage(authorId, envelope.toPayload())).takeLast(MAX_EARLY)))
+    }
+
+    private suspend fun handleEarly(group: SayLoGroup, ourId: String) {
+        val (due, waiting) = group.early.partition { it.author in group.members }
+        if (due.isEmpty()) return
+        store.put(group.copy(early = waiting))
+        due.forEach { early -> SayLoGroupEnvelope.parsePayload(early.payload)?.let { handle(early.author, null, it, ourId) } }
+    }
+
+    private suspend fun saveReceived(
+        group: SayLoGroup,
+        author: AccountId,
+        received: ChatMessage?,
+        envelope: SayLoGroupEnvelope,
+        content: (authorName: String) -> ChatMessage.Content,
+    ): ChatMessage? {
+        val messageId = envelope.messageId ?: return null
+        ensureRoom(group)
+
+        val chatId = SayLoGroupsExtension.chatIdFor(group.groupId)
+        val authorName = names.nameOf(author)
+        val copy = ChatMessage.new(
+            messageId = "${group.groupId}:$messageId",
+            chatId = chatId,
+            content = content(authorName),
+            origin = ChatMessageOrigin.Contact(author),
+            status = ChatMessage.Status.NEW,
+            replyToMessageId = envelope.replyTo?.let { localIdFor(chatId, group.groupId, it) },
+        )
+        if (!chatEngine.saveMessage(copy, onConflict = ChatMessageSaveConflictStrategy.IGNORE)) return null
+
+        envelope.text?.let(SayLoMessageMeta::extract)?.let { messageLifecycle.track(copy, it, incoming = true) }
+        runCancellableCatching { notifier.get().notifyGroupMessage(chatId, group.name, copy, sentAt = received?.timestamp ?: copy.timestamp) }
+            .onFailure { Timber.w(it, "Group message not notified") }
+        return copy
+    }
+
+    private suspend fun download(message: ChatMessage, media: Attachment.Hosted) {
+        fileDownloadRepository.addDownloadToQueue(
+            FileDownload.new(
+                messageId = message.id,
+                chatId = message.chatId,
+                identifier = media.identifier,
+                ticket = media.ticket,
+                nodeUrl = media.nodeUrl,
+                mimeType = media.meta.mimeType,
+            )
+        )
+        fileDownloadStarter.startDownloading()
     }
 
     private suspend fun ensureRoom(group: SayLoGroup) {
@@ -344,51 +540,156 @@ class SayLoGroupService @Inject constructor(
         )
     }
 
-    /** Members we can reach directly: everyone in the group we have a 1:1 chat with, except us. */
-    private suspend fun reachable(group: SayLoGroup): List<AccountId> {
+    private suspend fun updateRoomName(before: SayLoGroup, after: SayLoGroup) {
+        if (before.name == after.name) return
+        chatRoomRepository.updateRoomMetadata(SayLoGroupsExtension.chatIdFor(after.groupId), RoomMetadata(name = after.name, icon = null))
+    }
+
+    /** Members we can write to directly: everyone in the group we have a 1:1 chat with, except us. */
+    private suspend fun reachable(group: SayLoGroup): Map<String, AccountId> {
         val me = myId()
-        val contacts = contactsRepository.getContacts().associateBy { it.accountId.hex() }
-        return group.members.filter { it != me }.mapNotNull { contacts[it]?.accountId }
+        return contactsRepository.getContacts()
+            .filterNot { it.isBlocked || it.isPeerLeft }
+            .associate { it.accountId.hex() to it.accountId }
+            .filterKeys { it != me && it in group.members }
     }
 
-    private suspend fun recipients(group: SayLoGroup): List<AccountId> {
-        return reachable(group).filter { it.hex() in group.ready }
+    /** Who runs a client with groups, whom they can write to, and whatever was waiting to know it. */
+    private suspend fun learnFrom(group: SayLoGroup, senderId: String, envelope: SayLoGroupEnvelope) {
+        if (group.left || senderId !in group.members) return
+        val contacts = reachable(group)
+        val sender = contacts[senderId] ?: return
+        val queued = group.pending[senderId].orEmpty()
+
+        val isUninformed = envelope.reach != null && senderId !in group.informed
+        val updated = group.copy(
+            ready = group.ready + senderId,
+            pending = group.pending - senderId,
+            reach = if (envelope.reach != null) group.reach + (senderId to envelope.reach) else group.reach,
+            informed = if (isUninformed) group.informed + senderId else group.informed,
+        )
+        if (updated == group) return
+        store.put(updated)
+
+        if (isUninformed) {
+            val join = stamped(envelope(SayLoGroupEnvelope.Type.JOIN, updated), updated, contacts.keys)
+            sendWire(sender, join.toWireText(""), lifetime = null)
+        }
+        queued.forEach { sendWire(sender, it, lifetimeOf(SayLoGroupEnvelope.parse(it)?.text)) }
+        routeWaiting(updated, contacts)
     }
 
-    private suspend fun sendEnvelope(to: AccountId, envelope: SayLoGroupEnvelope, humanLine: String) {
-        sendWire(to, envelope.toWireText(humanLine))
-    }
-
-    private suspend fun sendWire(to: AccountId, wireText: String) {
-        runCatching {
-            chatEngine.sendUserMessage(chatId = ChatId.fromContact(to), content = ChatMessage.Content.Text(wireText))
-        }.onFailure { Timber.w(it, "SayLo group envelope to $to not queued") }
+    private suspend fun invite(group: SayLoGroup, invited: Set<String>) {
+        val contacts = reachable(group)
+        val invite = stamped(envelope(SayLoGroupEnvelope.Type.INVITE, group), group, contacts.keys).toWireText(inviteLine(group))
+        val current = store.get(group.groupId) ?: group
+        invited.mapNotNull(contacts::get).forEach { sendWire(it, invite, lifetime = null) }
+        store.put(current.copy(informed = current.informed + (invited intersect contacts.keys)))
     }
 
     /** Members who answered get it now; the others get it as soon as they join, instead of never. */
-    private suspend fun broadcast(group: SayLoGroup, envelope: SayLoGroupEnvelope, humanLine: String) {
-        val wire = envelope.toWireText(humanLine)
-        val (ready, waiting) = reachable(group).partition { it.hex() in group.ready }
-        ready.forEach { sendWire(it, wire) }
-        if (waiting.isEmpty()) return
-        mutex.withLock {
-            val current = store.get(group.groupId) ?: return@withLock
-            val pending = current.pending.toMutableMap()
-            waiting.forEach { member ->
-                val key = member.hex()
-                if (key in current.ready) sendWire(member, wire) else pending[key] = (pending[key].orEmpty() + wire).takeLast(MAX_PENDING)
-            }
-            store.put(current.copy(pending = pending))
+    private suspend fun broadcast(group: SayLoGroup, envelope: SayLoGroupEnvelope, humanLine: String, recipients: Set<String>? = null) {
+        val everyone = (recipients ?: group.members) - myId()
+        // Whoever is being removed is no longer a member, but still has to hear about it.
+        val contacts = reachable(group.copy(members = group.members + everyone))
+        val payload = stamped(envelope, group, contacts.keys).toPayload()
+        val wire = SayLoGroupEnvelope.wireTextOf(payload, humanLine)
+
+        val current = store.get(group.groupId) ?: group
+        val newContacts = (group.members intersect contacts.keys) - current.ready - current.informed
+        if (newContacts.isNotEmpty()) {
+            val invite = stamped(envelope(SayLoGroupEnvelope.Type.INVITE, group), group, contacts.keys).toWireText(inviteLine(group))
+            newContacts.forEach { sendWire(contacts.getValue(it), invite, lifetime = null) }
         }
+        val informed = current.copy(informed = current.informed + newContacts + (everyone intersect contacts.keys intersect current.ready))
+        val afterDirect = everyone.mapNotNull(contacts::get).fold(informed) { state, member ->
+            sendOrQueue(state, member, wire, lifetimeOf(envelope.text))
+        }
+
+        val missing = everyone - contacts.keys
+        val unrouted = missing.associateWith { (afterDirect.unrouted[it].orEmpty() + payload).takeLast(MAX_PENDING) }
+        val updated = afterDirect.copy(unrouted = afterDirect.unrouted + unrouted)
+        store.put(updated)
+        routeWaiting(updated, contacts)
     }
 
-    private suspend fun markReady(group: SayLoGroup, member: AccountId) {
-        val key = member.hex()
-        if (key in group.ready && key !in group.pending) return
-        val queued = group.pending[key].orEmpty()
-        store.put(group.copy(ready = group.ready + key, pending = group.pending - key))
-        queued.forEach { sendWire(member, it) }
+    /** Hands over what is waiting for members we have no chat with, as far as somebody can reach them. */
+    private suspend fun routeWaiting(group: SayLoGroup, contacts: Map<String, AccountId>) {
+        if (group.unrouted.isEmpty()) return
+
+        val nowDirect = group.unrouted.keys intersect contacts.keys
+        val afterDirect = nowDirect.fold(group) { state, member ->
+            group.unrouted.getValue(member).fold(state) { current, payload ->
+                sendOrQueue(current, contacts.getValue(member), SayLoGroupEnvelope.wireTextOf(payload, ""), lifetimeOfPayload(payload))
+            }
+        }
+
+        val waiting = group.unrouted - nowDirect
+        val routes = SayLoGroupRoutes.plan(
+            missing = waiting.keys,
+            relays = contacts.keys intersect group.ready,
+            reach = group.reach,
+            owner = group.owner,
+        )
+        // Payload by payload, not member by member: each one is signed once and keeps its place in the conversation.
+        waiting.filterKeys { it !in routes.unreachable }.values.flatten().distinct().forEach { payload ->
+            val relayed = SayLoGroupEnvelope.Relayed(author = myId(), payload = payload, signature = signer.sign(payload), recipients = emptyList())
+            routes.byRelay.forEach { (relay, members) ->
+                val recipients = members.filter { payload in waiting.getValue(it) }
+                if (recipients.isNotEmpty()) {
+                    val wire = envelope(SayLoGroupEnvelope.Type.RELAY, group)
+                        .copy(members = emptyList(), relayed = relayed.copy(recipients = recipients))
+                        .toWireText("")
+                    sendWire(contacts.getValue(relay), wire, lifetimeOfPayload(payload))
+                }
+            }
+        }
+
+        store.put(afterDirect.copy(unrouted = waiting.filterKeys { it in routes.unreachable }))
     }
+
+    private suspend fun sendOrQueue(group: SayLoGroup, member: AccountId, wire: String, lifetime: Duration?): SayLoGroup {
+        val key = member.hex()
+        if (key in group.ready) {
+            sendWire(member, wire, lifetime)
+            return group
+        }
+        // Their app may not have groups at all, and would show the wire text as it is.
+        if (key !in group.members) return group
+        return group.copy(pending = group.pending + (key to (group.pending[key].orEmpty() + wire).takeLast(MAX_PENDING)))
+    }
+
+    private suspend fun sendWire(to: AccountId, wireText: String, lifetime: Duration?) {
+        runCancellableCatching {
+            val carrier = chatEngine.sendUserMessage(chatId = ChatId.fromContact(to), content = ChatMessage.Content.Text(wireText))
+            if (lifetime != null) messageLifecycle.expireIn(carrier.id, lifetime)
+        }.onFailure { Timber.w(it, "SayLo group envelope to $to not queued") }
+    }
+
+    /** The text is now in the group, where it will vanish; the hidden message it came in must not outlive it. */
+    private fun hideCarrierOfTransient(received: ChatMessage?, envelope: SayLoGroupEnvelope) {
+        if (received != null && isTransient(envelope.text)) messageLifecycle.expireIn(received.id, RECEIVED_CARRIER_LIFETIME)
+    }
+
+    private fun isTransient(text: String?): Boolean = lifetimeOf(text) != null
+
+    private fun lifetimeOfPayload(payload: String): Duration? = lifetimeOf(SayLoGroupEnvelope.parsePayload(payload)?.text)
+
+    private fun lifetimeOf(text: String?): Duration? {
+        val meta = text?.let(SayLoMessageMeta::extract) ?: return null
+        val timer = meta[SayLoMessageMeta.EXPIRES_IN_SECONDS]?.toLongOrNull()?.takeIf { it > 0 }?.seconds
+        val viewOnce = VIEW_ONCE_CARRIER_LIFETIME.takeIf { SayLoMessageMeta.VIEW_ONCE in meta }
+        return listOfNotNull(timer, viewOnce).minOrNull()
+    }
+
+    private fun stamped(envelope: SayLoGroupEnvelope, group: SayLoGroup, reach: Set<String>) = envelope.copy(
+        name = group.name,
+        members = group.members.toList(),
+        owner = group.owner,
+        revision = group.revision,
+        reach = reach,
+        uniqueId = UUID.randomUUID().toString(),
+    )
 
     private fun envelope(
         type: SayLoGroupEnvelope.Type,
@@ -404,9 +705,16 @@ class SayLoGroupService @Inject constructor(
         text = text,
     )
 
+    private fun groupIdOf(chatId: ChatId): String = SayLoGroupsExtension.groupIdOf(chatId) ?: error("Not a group chat")
+
+    private fun activeGroup(groupId: String): SayLoGroup = store.get(groupId)?.takeIf { !it.left } ?: error("Unknown group $groupId")
+
+    // A clock value rather than a counter: a group restored from a backup has lost count.
+    private fun nextRevision(current: Long): Long = maxOf(System.currentTimeMillis() / 1000, current + 1)
+
     private fun inviteLine(group: SayLoGroup) = context.getString(RCommon.string.saylo_group_invite_line, group.name)
 
-    private suspend fun myId(): String = accountRepository.getWalletAccount().defaultAccountId().hex()
+    suspend fun myId(): String = accountRepository.getWalletAccount().defaultAccountId().hex()
 
     private suspend fun ourIdFor(contact: Contact): String {
         val account = accountRepository.getAccountById(contact.ourMetaAccountId) ?: accountRepository.getWalletAccount()
@@ -424,5 +732,19 @@ internal fun AccountId.hex(): String = toString().lowercase()
 internal fun String.toAccountId(): AccountId = hexToDataByteArray()
 
 private const val MAX_PENDING = 100
+private const val MAX_EARLY = 50
 
-private val TEXT_CARRIERS = setOf(SayLoGroupEnvelope.Type.MESSAGE, SayLoGroupEnvelope.Type.EDIT, SayLoGroupEnvelope.Type.POLL)
+private val RECEIVED_CARRIER_LIFETIME = 1.minutes
+private val VIEW_ONCE_CARRIER_LIFETIME = 1.days
+
+private val TEXT_CARRIERS = setOf(
+    SayLoGroupEnvelope.Type.MESSAGE,
+    SayLoGroupEnvelope.Type.MEDIA,
+    SayLoGroupEnvelope.Type.EDIT,
+    SayLoGroupEnvelope.Type.POLL,
+)
+
+private val EARLY_TYPES = setOf(SayLoGroupEnvelope.Type.MESSAGE, SayLoGroupEnvelope.Type.MEDIA, SayLoGroupEnvelope.Type.POLL)
+
+private val RELAYED_TYPES = SayLoGroupEnvelope.Type.entries.toSet() -
+    setOf(SayLoGroupEnvelope.Type.RELAY, SayLoGroupEnvelope.Type.INVITE, SayLoGroupEnvelope.Type.JOIN)

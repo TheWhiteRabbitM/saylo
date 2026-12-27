@@ -41,7 +41,8 @@ enum class ChatMenuAction {
     HIDE_CHAT,
     UNHIDE_CHAT,
     SECURITY_CHECK,
-    NEW_POLL
+    NEW_POLL,
+    GROUP_MEMBERS
 }
 
 enum class ChatToolbarAction {

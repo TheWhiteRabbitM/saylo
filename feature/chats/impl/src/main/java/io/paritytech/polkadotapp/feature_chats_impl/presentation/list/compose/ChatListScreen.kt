@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.list.compose
 
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.update.SayLoUpdateCard
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.newChat.NewChatDialog
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.groups.compose.NewGroupDialog
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.groups.GroupsViewModel
@@ -65,6 +66,7 @@ fun ChatListScreen() {
         onChatClick = viewModel::onChatClick,
         onNewRequestsClick = viewModel::onNewRequestsClick,
         onSearchBarClick = viewModel::onSearchBarClick,
+        updateCard = { SayLoUpdateCard() },
     )
 
     if (newChatOpen) {
@@ -100,6 +102,7 @@ private fun ChatListScreenInternal(
     onChatClick: (ChatListUiState.ChatItem) -> Unit,
     onNewRequestsClick: () -> Unit,
     onSearchBarClick: () -> Unit,
+    updateCard: @Composable () -> Unit,
 ) {
     val revealState = rememberSearchPullState()
     val statusBars = WindowInsets.statusBars
@@ -115,6 +118,8 @@ private fun ChatListScreenInternal(
                 onSearchClick = onSearchBarClick,
                 isLoading = loadingState is LoadingState.Loading
             )
+
+            updateCard()
 
             when (loadingState) {
                 is LoadingState.Loaded -> SearchRevealContainer(
@@ -197,6 +202,7 @@ private fun ChatListScreenPreview() {
             onChatClick = {},
             onNewRequestsClick = {},
             onSearchBarClick = {},
+            updateCard = {},
         )
     }
 }

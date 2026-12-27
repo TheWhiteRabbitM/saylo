@@ -1,5 +1,7 @@
 package io.paritytech.polkadotapp.feature_chats_impl.domain.interactors
 
+import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.hex
+import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoPeerStore
 import io.paritytech.polkadotapp.feature_chats_impl.domain.calls.SayLoCallNotice
 import kotlinx.coroutines.flow.distinctUntilChanged
 import io.paritytech.polkadotapp.feature_chats_impl.domain.sessions.signer.RealContactChatSigners
@@ -99,6 +101,7 @@ import kotlinx.coroutines.flow.flowOf as flowOfValue
 class ChatFeedInteractor @Inject internal constructor(
     private val groupService: SayLoGroupService,
     private val nicknameStore: SayLoNicknameStore,
+    private val peerStore: SayLoPeerStore,
     private val messageLifecycle: SayLoMessageLifecycle,
     private val messageDeletion: SayLoMessageDeletion,
     private val privacy: SayLoPrivacy,
@@ -170,8 +173,8 @@ class ChatFeedInteractor @Inject internal constructor(
         return chatEngine.subscribeReactions(chatId)
     }
 
-    suspend fun getMessageOriginDisplayResolver(request: OpenChatRequest): MessageOriginDisplayResolver {
-        return messageOriginDisplayResolverProvider.getResolver(request)
+    fun observeMessageOriginDisplayResolver(request: OpenChatRequest): Flow<MessageOriginDisplayResolver> {
+        return messageOriginDisplayResolverProvider.observeResolver(request)
     }
 
     suspend fun addUserReaction(chatId: ChatId, messageId: ChatMessageId, content: ChatMessageReactionContent) {
@@ -226,7 +229,10 @@ class ChatFeedInteractor @Inject internal constructor(
                 groupService.vote(chatId, replyToMessageId, vote - 1).getOrElse { Timber.w(it, "Vote not sent") }
                 return
             }
-            groupService.sendText(chatId, text, replyToMessageId).getOrElse { Timber.w(it, "Group message not sent") }
+            val meta = messageLifecycle.outgoingMeta(chatId, viewOnce)
+            groupService.sendText(chatId, SayLoMessageMeta.append(text, meta), replyToMessageId)
+                .onSuccess { sent -> messageLifecycle.track(sent, meta, incoming = false) }
+                .onFailure { Timber.w(it, "Group message not sent") }
             return
         }
 
@@ -234,7 +240,9 @@ class ChatFeedInteractor @Inject internal constructor(
 
         val contactId = (chatId.chatVariant() as? ChatVariant.Contact)?.contactAccountId
         val nickname = contactId?.let(nicknameStore::pendingNickname)
+        val sayLoMark = contactId?.let { peerStore.pendingMark(it) }
         val meta = buildMap {
+            if (sayLoMark != null) put(SayLoMessageMeta.SENT_WITH_SAYLO, sayLoMark)
             if (nickname != null) put(SayLoMessageMeta.NICKNAME, nickname)
             putAll(messageLifecycle.outgoingMeta(chatId, viewOnce))
         }
@@ -247,6 +255,13 @@ class ChatFeedInteractor @Inject internal constructor(
         )
         messageLifecycle.track(sent, meta, incoming = false)
         if (contactId != null && nickname != null) nicknameStore.markAnnounced(contactId)
+        if (contactId != null && sayLoMark != null) peerStore.markAnnounced(contactId)
+    }
+
+    /** Whether the other person has been seen using SayLo; null when the chat is not with one person. */
+    fun observePeerUsesSayLo(chatId: ChatId): Flow<Boolean?> {
+        val contactId = (chatId.chatVariant() as? ChatVariant.Contact)?.contactAccountId ?: return flowOf { null }
+        return peerStore.observe().map { contactId.hex() in it }
     }
 
     fun disappearingTimer(chatId: ChatId): Int = messageLifecycle.timerOf(chatId)

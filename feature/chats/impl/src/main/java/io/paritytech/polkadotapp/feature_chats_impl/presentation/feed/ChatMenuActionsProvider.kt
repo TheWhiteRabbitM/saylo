@@ -30,7 +30,11 @@ class ChatMenuActionsProvider @Inject constructor() {
         val isGroup = SayLoGroupsExtension.groupIdOf(chatId) != null
         return buildList {
             if (isGroup) {
-                add(ChatMenuAction.NEW_POLL)
+                add(ChatMenuAction.GROUP_MEMBERS)
+                if (userInputState.canSendMessage()) {
+                    add(ChatMenuAction.NEW_POLL)
+                    add(ChatMenuAction.DISAPPEARING)
+                }
             } else {
                 add(ChatMenuAction.COPY_USERNAME)
                 add(ChatMenuAction.SECURITY_CHECK)

@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.data.hop.download
 
+import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.SayLoGroupsExtension
 import io.novasama.substrate_sdk_android.extensions.fromHex
 import io.novasama.substrate_sdk_android.extensions.toHexString
 import io.paritytech.polkadotapp.common.data.storage.file.FileProvider
@@ -61,7 +62,7 @@ class HopFileDownloader @Inject constructor(
 
         fileDownloadRepository.resolveInline(download.messageId, file.absolutePath)
         updateMessage(download, file)
-        root.markPersisted()
+        root.releaseFor(download)
     }
 
     private suspend fun HopService.Session.downloadChunked(
@@ -76,7 +77,7 @@ class HopFileDownloader @Inject constructor(
             messageId = download.messageId,
             chunkHashes = chunkHashes.map { it.toHexString(withPrefix = true) }
         )
-        root.markPersisted()
+        root.releaseFor(download)
 
         val file = resolveFile(download)
 
@@ -142,9 +143,14 @@ class HopFileDownloader @Inject constructor(
                     filePath = file.absolutePath
                 )
 
-                fetched.markPersisted()
+                fetched.releaseFor(download)
             }
         }
+    }
+
+    /** The server deletes a file once its recipient has it, but a group file is still needed by the other members. */
+    private suspend fun HopService.FetchedEntry.releaseFor(download: FileDownload) {
+        if (SayLoGroupsExtension.groupIdOf(download.chatId) == null) markPersisted()
     }
 
     private suspend fun HopService.Session.fetchEntryOrRetry(

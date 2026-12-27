@@ -24,6 +24,8 @@ data class SayLoPrivacySettings(
     val hasHiddenPin: Boolean,
     val hasPanicPin: Boolean,
     val instantNotifications: Boolean,
+    val announceSayLo: Boolean,
+    val checkUpdates: Boolean,
 )
 
 /** What the current unlocked session may show. */
@@ -85,6 +87,10 @@ class SayLoPrivacy @Inject constructor(
     fun setIncognitoKeyboard(enabled: Boolean) = putBoolean(KEY_INCOGNITO_KEYBOARD, enabled)
 
     fun setInstantNotifications(enabled: Boolean) = putBoolean(KEY_INSTANT_NOTIFICATIONS, enabled)
+
+    fun setAnnounceSayLo(enabled: Boolean) = putBoolean(KEY_ANNOUNCE_SAYLO, enabled)
+
+    fun setCheckUpdates(enabled: Boolean) = putBoolean(KEY_CHECK_UPDATES, enabled)
 
     fun setBiometricUnlock(enabled: Boolean) = putBoolean(KEY_BIOMETRIC, enabled)
 
@@ -195,6 +201,8 @@ class SayLoPrivacy @Inject constructor(
         hasHiddenPin = prefs.contains(SayLoPinKind.HIDDEN.key),
         hasPanicPin = prefs.contains(SayLoPinKind.PANIC.key),
         instantNotifications = prefs.getBoolean(KEY_INSTANT_NOTIFICATIONS, false),
+        announceSayLo = prefs.getBoolean(KEY_ANNOUNCE_SAYLO, true),
+        checkUpdates = prefs.getBoolean(KEY_CHECK_UPDATES, true),
     )
 
     private fun encode(bytes: ByteArray) = Base64.encodeToString(bytes, Base64.NO_WRAP)
@@ -209,6 +217,8 @@ class SayLoPrivacy @Inject constructor(
         const val KEY_LOCK_AFTER = "lock_after"
         const val KEY_BIOMETRIC = "biometric_unlock"
         const val KEY_INSTANT_NOTIFICATIONS = "instant_notifications"
+        const val KEY_ANNOUNCE_SAYLO = "announce_saylo"
+        const val KEY_CHECK_UPDATES = "check_updates"
         const val KEY_HIDDEN = "hidden_chats"
     }
 }

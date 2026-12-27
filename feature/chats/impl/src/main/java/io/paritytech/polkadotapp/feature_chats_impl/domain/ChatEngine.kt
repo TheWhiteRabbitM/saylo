@@ -172,7 +172,7 @@ class ChatEngine @Inject constructor(
             if (isInputAllowed) {
                 ChatUserInputState.SendMessage(
                     paymentState = ChatUserInputState.SendMessage.Payment.NotAvailable,
-                    attachmentsSupported = false
+                    attachmentsSupported = supportsAttachments(chatId)
                 )
             } else ChatUserInputState.Nothing
         }

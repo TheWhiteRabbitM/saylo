@@ -1,5 +1,8 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.messages
 
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.utils.LocalMessageAuthors
+import io.paritytech.polkadotapp.design.components.text.NovaText
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -69,6 +72,22 @@ fun ChatMessageContainer(
                         Column(
                             modifier = Modifier.width(IntrinsicSize.Max)
                         ) {
+                            val author = LocalMessageAuthors.current[message.id]
+                            if (author != null && !grouping.isTopAttached) {
+                                NovaText(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .then(replyPreviewBackground)
+                                        .padding(horizontal = PolkadotTheme.spacings.small)
+                                        .padding(top = PolkadotTheme.spacings.small),
+                                    text = author,
+                                    style = PolkadotTheme.typography.body.smallEmphasized,
+                                    color = message.direction.subtitleTextColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+
                             if (replyPreview != null) {
                                 Column(
                                     modifier = Modifier

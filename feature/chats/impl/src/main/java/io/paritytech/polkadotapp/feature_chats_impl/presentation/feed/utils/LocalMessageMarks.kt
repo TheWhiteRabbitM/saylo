@@ -9,4 +9,7 @@ import kotlinx.collections.immutable.persistentMapOf
 
 val LocalMessageMarks = compositionLocalOf<ImmutableMap<ChatMessageId, MessageMark>> { persistentMapOf() }
 
+/** Names of the authors, only in groups. */
+val LocalMessageAuthors = compositionLocalOf<ImmutableMap<ChatMessageId, String>> { persistentMapOf() }
+
 val LocalViewOnceOpener = staticCompositionLocalOf<(ChatMessageId) -> Unit> { {} }

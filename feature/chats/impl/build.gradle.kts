@@ -46,9 +46,13 @@ dependencies {
     implementation(project(":tools:push-notifications:api"))
     implementation(project(":tools:ipfs:api"))
 
+    implementation(libs.squareup.okhttp3.core)
+
     testImplementation(project(":test-shared"))
     testImplementation(libs.mockk)
     testImplementation(libs.kotlinx.coroutines.test)
+    // The one in the Android stubs does nothing outside a phone.
+    testImplementation(libs.json)
 }
 
 tasks.register<JacocoReport>("chatsCoverage") {

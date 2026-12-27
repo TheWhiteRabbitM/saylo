@@ -17,6 +17,7 @@ class ChatFeedInteractorTest {
         realChatSigners = mockk(),
         groupService = mockk(),
         nicknameStore = mockk(relaxed = true),
+        peerStore = mockk(relaxed = true),
         messageLifecycle = mockk(relaxed = true),
         messageDeletion = mockk(),
         privacy = mockk(relaxed = true),

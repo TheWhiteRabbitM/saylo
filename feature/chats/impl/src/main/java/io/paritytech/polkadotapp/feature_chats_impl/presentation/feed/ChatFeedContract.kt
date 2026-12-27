@@ -64,6 +64,9 @@ interface ChatFeedContract {
     fun onPrivacyWarningClick()
 
     val canSendViewOnce: Boolean
+
+    /** Null when the chat is not with one person. */
+    val peerUsesSayLo: StateFlow<Boolean?>
     fun onSayLoMenuAction(action: ChatMenuAction)
     fun onDisappearingTimerSelected(seconds: Int)
     fun onSecurityVerifiedChange(verified: Boolean)
@@ -101,6 +104,11 @@ interface ChatFeedContract {
     fun onClearEdit()
 
     fun onMessageAction(action: MessageAction)
+
+    /** Who wrote each message, in chats with more than one other person. */
+    val messageAuthors: StateFlow<ImmutableMap<ChatMessageId, String>>
+    val openGroupId: StateFlow<String?>
+    fun onGroupClosed(hasLeft: Boolean)
 
     val messageMarks: StateFlow<ImmutableMap<ChatMessageId, MessageMark>>
     fun onDeleteMessageForMe()

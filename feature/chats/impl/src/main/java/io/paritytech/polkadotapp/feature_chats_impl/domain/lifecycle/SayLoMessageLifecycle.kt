@@ -204,6 +204,22 @@ class SayLoMessageLifecycle @Inject constructor(
         marks.value = readMarks()
     }
 
+    /** For the hidden messages that carry a vanishing group message from member to member. */
+    fun expireIn(messageId: String, lifetime: Duration) {
+        synchronized(expiries) { expiries[messageId] = System.currentTimeMillis() + lifetime.inWholeMilliseconds }
+        persistExpiries()
+    }
+
+    /** Meta for the new text of a message that is already counting down, or empty for an ordinary one. */
+    fun remainingMeta(messageId: String): Map<String, String> = buildMap {
+        val expiresAt = synchronized(expiries) { expiries[messageId] }
+        if (expiresAt != null) {
+            val seconds = ((expiresAt - System.currentTimeMillis()) / 1000).coerceAtLeast(1)
+            put(SayLoMessageMeta.EXPIRES_IN_SECONDS, seconds.toString())
+        }
+        if (isSentViewOnce(messageId)) put(SayLoMessageMeta.VIEW_ONCE, "1")
+    }
+
     private fun rememberLocalFiles(message: ChatMessage) {
         val localFiles = (message.content as? ChatMessage.Content.RichText)?.attachments.orEmpty().mapNotNull { it.uri?.toString() }
         if (localFiles.isNotEmpty()) prefs.edit().putStringSet(KEY_FILES_PREFIX + message.id, localFiles.toSet()).apply()

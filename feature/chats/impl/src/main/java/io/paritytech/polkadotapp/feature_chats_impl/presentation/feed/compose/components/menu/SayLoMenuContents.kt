@@ -1,5 +1,8 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.menu
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.unit.dp
 import io.paritytech.polkadotapp.design.components.qr.QrCode
@@ -47,12 +50,15 @@ import io.paritytech.polkadotapp.feature_chats_impl.domain.lifecycle.SayLoMessag
 @Composable
 internal fun DisappearingTimerContent(
     currentSeconds: Int,
+    mayLackSayLo: Boolean,
     onSelected: (Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
     SheetColumn(
         title = stringResource(RCommon.string.disappearing_title),
-        subtitle = stringResource(RCommon.string.disappearing_description),
+        subtitle = stringResource(
+            if (mayLackSayLo) RCommon.string.saylo_unknown_peer_note else RCommon.string.disappearing_description
+        ),
         onDismiss = onDismiss,
     ) {
         SayLoMessageLifecycle.TIMER_OPTIONS.forEach { seconds ->
@@ -256,10 +262,15 @@ internal fun PollComposerContent(
                 FieldPill(
                     value = option,
                     placeholder = stringResource(RCommon.string.groups_poll_option, index + 1),
-                ) { value ->
-                    options[index] = value.take(80)
-                    if (index == options.lastIndex && value.isNotBlank() && options.size < MAX_POLL_OPTIONS) options.add("")
-                }
+                ) { value -> options[index] = value.take(80) }
+            }
+            if (options.size < MAX_POLL_OPTIONS) {
+                PolkadotTextButton(
+                    modifier = Modifier.fillMaxWidth(),
+                    style = PolkadotButtonStyle.ghost(),
+                    text = stringResource(RCommon.string.groups_poll_add_option),
+                    onClick = { options.add("") },
+                )
             }
             VerticalSpacer { small }
             PolkadotButton(
@@ -276,13 +287,14 @@ internal fun PollComposerContent(
 @Composable
 internal fun SendOptionsContent(
     canViewOnce: Boolean,
+    mayLackSayLo: Boolean,
     onViewOnce: () -> Unit,
     onSchedule: (Long) -> Unit,
     onDismiss: () -> Unit,
 ) {
     SheetColumn(
         title = stringResource(RCommon.string.send_options_title),
-        subtitle = null,
+        subtitle = if (canViewOnce && mayLackSayLo) stringResource(RCommon.string.saylo_unknown_peer_note) else null,
         onDismiss = onDismiss,
     ) {
         if (canViewOnce) {
@@ -312,12 +324,13 @@ internal fun SendOptionsContent(
 
 @Composable
 internal fun PhotoSendOptionsContent(
+    mayLackSayLo: Boolean,
     onSend: (viewOnce: Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
     SheetColumn(
         title = stringResource(RCommon.string.photo_send_title),
-        subtitle = null,
+        subtitle = if (mayLackSayLo) stringResource(RCommon.string.saylo_unknown_peer_note) else null,
         onDismiss = onDismiss,
     ) {
         NovaMenuOption(
@@ -360,6 +373,8 @@ private fun SheetColumn(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .imePadding()
+            .verticalScroll(rememberScrollState())
             .padding(vertical = PolkadotTheme.spacings.mediumIncreased),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -409,6 +424,7 @@ private const val MAX_POLL_OPTIONS = 10
 
 class SayLoMenuCallbacks(
     val canViewOnce: Boolean,
+    val mayLackSayLo: Boolean,
     val onAction: (ChatMenuAction) -> Unit,
     val onTimerSelected: (Int) -> Unit,
     val onVerifiedChange: (Boolean) -> Unit,

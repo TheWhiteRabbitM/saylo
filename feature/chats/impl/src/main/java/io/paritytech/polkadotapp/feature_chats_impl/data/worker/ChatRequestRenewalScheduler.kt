@@ -14,5 +14,6 @@ class ChatRequestRenewalScheduler @Inject constructor(
     override fun initialize(): Result<Unit> = runCancellableCatching {
         ChatRequestRenewalWorker.schedule(appContext)
         SayLoBackgroundSyncWorker.schedule(appContext)
+        SayLoUpdateWorker.schedule(appContext)
     }
 }

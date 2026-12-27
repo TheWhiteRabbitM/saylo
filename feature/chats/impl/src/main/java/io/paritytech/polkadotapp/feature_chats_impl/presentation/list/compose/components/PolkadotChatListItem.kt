@@ -65,6 +65,7 @@ internal fun PolkadotChatListItem(
             ChatItemHeader(
                 title = chat.display.username,
                 timestamp = timestampText,
+                usesSayLo = chat.usesSayLo,
                 isMuted = chat.isMuted,
                 hasUnread = chat.badge is ChatListUiState.Badge.Unread,
             )
@@ -240,5 +241,6 @@ private fun previewChat(
         preview = preview,
         isMuted = isMuted,
         hasReaction = hasReaction,
+        usesSayLo = false,
     )
 }

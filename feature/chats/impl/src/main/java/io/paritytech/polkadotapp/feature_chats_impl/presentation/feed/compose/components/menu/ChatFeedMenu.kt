@@ -90,6 +90,7 @@ fun ChatFeedMenu(
 
                     is ChatMenuType.DisappearingTimer -> DisappearingTimerContent(
                         currentSeconds = it.currentSeconds,
+                        mayLackSayLo = sayLoCallbacks.mayLackSayLo,
                         onSelected = sayLoCallbacks.onTimerSelected,
                         onDismiss = onDismiss,
                     )
@@ -125,12 +126,14 @@ fun ChatFeedMenu(
 
                     ChatMenuType.SendOptions -> SendOptionsContent(
                         canViewOnce = sayLoCallbacks.canViewOnce,
+                        mayLackSayLo = sayLoCallbacks.mayLackSayLo,
                         onViewOnce = sayLoCallbacks.onSendViewOnce,
                         onSchedule = sayLoCallbacks.onScheduleSend,
                         onDismiss = onDismiss,
                     )
 
                     is ChatMenuType.PhotoSendOptions -> PhotoSendOptionsContent(
+                        mayLackSayLo = sayLoCallbacks.mayLackSayLo,
                         onSend = sayLoCallbacks.onSendPhoto,
                         onDismiss = onDismiss,
                     )

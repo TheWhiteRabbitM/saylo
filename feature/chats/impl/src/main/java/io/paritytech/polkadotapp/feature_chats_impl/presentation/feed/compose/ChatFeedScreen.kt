@@ -1,5 +1,7 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose
 
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.groups.compose.GroupMembersDialog
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.utils.LocalMessageAuthors
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.input.LocalVoiceInput
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.input.VoiceInput
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.menu.SayLoMenuCallbacks
@@ -74,6 +76,7 @@ fun ChatFeedScreen(contract: ChatFeedContract) {
     val chatMessagesState by contract.chatMessagesState.collectAsStateWithLifecycle()
     val menuState by contract.menuState.collectAsStateWithLifecycle()
     val displayState by contract.chatDisplay.collectAsStateWithLifecycle()
+    val peerUsesSayLo by contract.peerUsesSayLo.collectAsStateWithLifecycle()
     val toolbarActions by contract.toolbarActions.collectAsStateWithLifecycle()
     val showPrivacyWarning by contract.showPrivacyWarning.collectAsStateWithLifecycle()
     val footerRenderer by contract.footerRenderer.collectAsStateWithLifecycle()
@@ -107,6 +110,8 @@ fun ChatFeedScreen(contract: ChatFeedContract) {
     }
 
     val canSendImages = (chatInputState as? ChatInputUiState.SendMessage)?.showAttachButton == true
+    val messageAuthors by contract.messageAuthors.collectAsStateWithLifecycle()
+    val openGroupId by contract.openGroupId.collectAsStateWithLifecycle()
     val messageMarks by contract.messageMarks.collectAsStateWithLifecycle()
     val isViewOnceShown = chatMessagesState.dataOrNull?.messages.orEmpty()
         .any { it.isIncoming() && messageMarks[it.id]?.isViewOnce == true }
@@ -125,6 +130,7 @@ fun ChatFeedScreen(contract: ChatFeedContract) {
         LocalVoiceInput provides voiceInput,
         LocalVoicePlayer provides rememberVoicePlayer(),
         LocalMessageMarks provides messageMarks,
+        LocalMessageAuthors provides messageAuthors,
         LocalViewOnceOpener provides contract::onViewOnceOpen,
         LocalKeyboardImageReceiver provides contract::onKeyboardImage.takeIf { canSendImages },
     ) {
@@ -140,6 +146,7 @@ fun ChatFeedScreen(contract: ChatFeedContract) {
         onMessageRevealComplete = contract::onMessageRevealComplete,
         toolbarActions = toolbarActions,
         showPrivacyWarning = showPrivacyWarning,
+        usesSayLo = peerUsesSayLo == true,
         highlightEvents = contract.highlightEvents,
         scrollToPosition = contract.scrollToPosition,
         onBackClick = contract::onBackClick,
@@ -180,6 +187,7 @@ fun ChatFeedScreen(contract: ChatFeedContract) {
         onCancelChatRequestConfirm = contract::onCancelChatRequestConfirm,
         sayLoCallbacks = SayLoMenuCallbacks(
             canViewOnce = contract.canSendViewOnce,
+            mayLackSayLo = peerUsesSayLo == false,
             onAction = contract::onSayLoMenuAction,
             onTimerSelected = contract::onDisappearingTimerSelected,
             onVerifiedChange = contract::onSecurityVerifiedChange,
@@ -194,6 +202,8 @@ fun ChatFeedScreen(contract: ChatFeedContract) {
             onDeleteForEveryone = contract::onDeleteMessageForEveryone,
         ),
     )
+
+    openGroupId?.let { GroupMembersDialog(groupId = it, onClose = contract::onGroupClosed) }
 
     when (popupState) {
         is MessagePopUpUiState.ReactionsDetails -> {
@@ -229,6 +239,7 @@ private fun ChatFeedScreenInternal(
     onMessageRevealComplete: (ChatMessageId) -> Unit,
     toolbarActions: ImmutableList<ChatToolbarAction>,
     showPrivacyWarning: Boolean,
+    usesSayLo: Boolean,
     highlightEvents: Flow<HighlightedMessage>,
     scrollToPosition: Flow<Int>,
     onBackClick: () -> Unit,
@@ -276,6 +287,7 @@ private fun ChatFeedScreenInternal(
                     toolbarActions = toolbarActions,
                     showAvatar = config.showAvatar,
                     showPrivacyWarning = showPrivacyWarning,
+                    usesSayLo = usesSayLo,
                     onBack = onBackClick,
                     onStartCallClick = onStartCallClick,
                     onMenuClick = onMenuClick,
@@ -407,6 +419,7 @@ private fun ChatFeedPreview() {
                     onMessageRevealComplete = {},
                     toolbarActions = persistentListOf(ChatToolbarAction.VIDEO_CALL),
                     showPrivacyWarning = true,
+                    usesSayLo = true,
                     highlightEvents = emptyFlow(),
                     scrollToPosition = emptyFlow(),
                     onBackClick = {},

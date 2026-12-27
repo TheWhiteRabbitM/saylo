@@ -1,10 +1,12 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.list
 
+import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatVariant
+import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.hex
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.paritytech.polkadotapp.common.domain.model.Timestamp
 import io.paritytech.polkadotapp.common.presentation.loading.LoadingState
 import io.paritytech.polkadotapp.common.presentation.screens.BaseViewModel
-import io.paritytech.polkadotapp.common.utils.combineToPair
+import io.paritytech.polkadotapp.common.utils.combineToTriple
 import io.paritytech.polkadotapp.common.utils.inBackground
 import io.paritytech.polkadotapp.common.utils.launchUnit
 import io.paritytech.polkadotapp.common.utils.withLoading
@@ -60,17 +62,18 @@ class ChatListViewModel @Inject constructor(
     private val messageMappingHelper: ChatMessageMappingHelper,
 ) : BaseViewModel() {
     val state = combine(
-        combineToPair(
+        combineToTriple(
             interactor.subscribeChats(),
-            interactor.subscribeDrafts()
+            interactor.subscribeDrafts(),
+            interactor.subscribeSayLoPeers()
         ),
         interactor.subscribeAllCustomMessageRenderers(),
         interactor.subscribePendingIncomingRequestsCount(),
         interactor.subscribeCallSignaling(),
         interactor.subscribeActiveCall()
-    ) { (chatList, drafts), customMessageRenderers, pendingRequestsCount, callSignaling, activeCall ->
+    ) { (chatList, drafts, sayLoPeers), customMessageRenderers, pendingRequestsCount, callSignaling, activeCall ->
         val callContext = buildCallResolutionContext(callSignaling, activeCall)
-        val chats = chatList.map { it.toUi(drafts, customMessageRenderers, callContext) }
+        val chats = chatList.map { it.toUi(drafts, sayLoPeers, customMessageRenderers, callContext) }
 
         ChatListUiState(
             chats = chats.toImmutableList(),
@@ -105,6 +108,7 @@ class ChatListViewModel @Inject constructor(
 
     private suspend fun Chat.toUi(
         drafts: Map<ChatId, ChatDraft>,
+        sayLoPeers: Set<String>,
         customMessageRenderers: CustomChatMessageRenderersById,
         callContext: CallResolutionContext,
     ): ChatListUiState.ChatItem {
@@ -128,6 +132,7 @@ class ChatListViewModel @Inject constructor(
             // TODO: wire mute state from domain Chat once the field exists.
             isMuted = false,
             hasReaction = hasUnseenReaction,
+            usesSayLo = (id.chatVariant() as? ChatVariant.Contact)?.contactAccountId?.hex() in sayLoPeers,
         )
     }
 

@@ -11,26 +11,13 @@ import org.json.JSONObject
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/**
- * Group membership kept on this device only. Members are 0x-prefixed lowercase account ids;
- * [SayLoGroup.ready] holds the members we have seen a group envelope from, i.e. who run SayLo.
- */
-data class SayLoGroup(
-    val groupId: String,
-    val name: String,
-    val members: Set<String>,
-    val ready: Set<String>,
-    val left: Boolean,
-    /** Wire texts waiting for members who have not answered yet, delivered once they do. */
-    val pending: Map<String, List<String>>,
-)
-
 @Singleton
 class SayLoGroupStore @Inject constructor(
     @ApplicationContext context: Context,
 ) {
     private val prefs = context.getSharedPreferences("saylo_groups", Context.MODE_PRIVATE)
     private val state = MutableStateFlow(load())
+    private val receivedIds = LinkedHashSet(prefs.getString(KEY_RECEIVED, "")!!.split(',').filter { it.isNotEmpty() })
 
     fun observe(): StateFlow<Map<String, SayLoGroup>> = state.asStateFlow()
 
@@ -40,6 +27,15 @@ class SayLoGroupStore @Inject constructor(
     fun put(group: SayLoGroup) {
         state.update { it + (group.groupId to group) }
         prefs.edit().putString(KEY, encode(state.value.values)).apply()
+    }
+
+    /** False when a message that travelled through other members was already handled. */
+    @Synchronized
+    fun receiveOnce(uniqueId: String): Boolean {
+        if (!receivedIds.add(uniqueId)) return false
+        while (receivedIds.size > MAX_RECEIVED) receivedIds.remove(receivedIds.first())
+        prefs.edit().putString(KEY_RECEIVED, receivedIds.joinToString(",")).apply()
+        return true
     }
 
     private fun load(): Map<String, SayLoGroup> = runCatching {
@@ -57,26 +53,54 @@ class SayLoGroupStore @Inject constructor(
                     .put("m", JSONArray(group.members.toList()))
                     .put("r", JSONArray(group.ready.toList()))
                     .put("l", group.left)
-                    .put("p", JSONObject().apply { group.pending.forEach { (member, texts) -> put(member, JSONArray(texts)) } })
+                    .put("p", group.pending.toJson())
+                    .put("a", group.owner)
+                    .put("b", group.revision)
+                    .put("c", group.reach.toJson())
+                    .put("d", JSONArray(group.informed.toList()))
+                    .put("e", JSONArray(group.early.map { JSONArray(listOf(it.author, it.payload)) }))
+                    .put("k", group.removed)
+                    .put("w", group.unrouted.toJson())
             )
         }
         return array.toString()
     }
 
-    private fun decode(json: JSONObject) = SayLoGroup(
-        groupId = json.getString("g"),
-        name = json.getString("n"),
-        members = json.getJSONArray("m").strings(),
-        ready = json.getJSONArray("r").strings(),
-        left = json.optBoolean("l"),
-        pending = json.optJSONObject("p")?.let { pending ->
-            pending.keys().asSequence().associateWith { key -> pending.getJSONArray(key).let { a -> (0 until a.length()).map { a.getString(it) } } }
-        }.orEmpty(),
-    )
+    private fun decode(json: JSONObject): SayLoGroup {
+        val members = json.getJSONArray("m").strings()
+        return SayLoGroup(
+            groupId = json.getString("g"),
+            name = json.getString("n"),
+            members = members.toSet(),
+            ready = json.getJSONArray("r").strings().toSet(),
+            left = json.optBoolean("l"),
+            pending = json.optJSONObject("p").toLists(),
+            owner = json.optString("a").takeIf { it.isNotEmpty() } ?: SayLoGroup.ownerOfOldGroup(members),
+            revision = json.optLong("b"),
+            reach = json.optJSONObject("c").toLists().mapValues { it.value.toSet() },
+            informed = json.optJSONArray("d")?.strings().orEmpty().toSet(),
+            early = json.optJSONArray("e")?.let { array ->
+                (0 until array.length()).map { array.getJSONArray(it).strings() }.map { EarlyGroupMessage(it[0], it[1]) }
+            }.orEmpty(),
+            removed = json.optBoolean("k"),
+            unrouted = json.optJSONObject("w").toLists(),
+        )
+    }
 
-    private fun JSONArray.strings(): Set<String> = (0 until length()).map { getString(it) }.toSet()
+    private fun Map<String, Collection<String>>.toJson() = JSONObject().also { json ->
+        forEach { (key, values) -> json.put(key, JSONArray(values.toList())) }
+    }
+
+    private fun JSONObject?.toLists(): Map<String, List<String>> {
+        if (this == null) return emptyMap()
+        return keys().asSequence().associateWith { getJSONArray(it).strings() }
+    }
+
+    private fun JSONArray.strings(): List<String> = (0 until length()).map { getString(it) }
 
     private companion object {
         const val KEY = "groups"
+        const val KEY_RECEIVED = "received"
+        const val MAX_RECEIVED = 2000
     }
 }

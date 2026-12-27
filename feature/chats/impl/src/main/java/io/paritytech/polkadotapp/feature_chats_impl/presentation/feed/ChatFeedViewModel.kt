@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed
 
+import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.SayLoGroupsExtension
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableMap
 import io.paritytech.polkadotapp.common.presentation.keyboard.KeyboardImage
@@ -148,7 +149,7 @@ class ChatFeedViewModel @Inject constructor(
     override val scrollToPosition = MutableSharedFlow<Int>()
     private val lastReadMessageTimestamp = MutableStateFlow<Timestamp>(0)
 
-    private val originDisplayResolver = flowOf { interactor.getMessageOriginDisplayResolver(openChatRequest) }
+    private val originDisplayResolver = interactor.observeMessageOriginDisplayResolver(openChatRequest)
         .shareInBackground()
 
     private val reactions = interactor.subscribeChatReactions(chatId).shareInBackground()
@@ -301,6 +302,12 @@ class ChatFeedViewModel @Inject constructor(
     }
         .withLoading()
         .stateIn(CoroutineScope(coroutineContext + dispatchers.computation), SharingStarted.Eagerly, LoadingState.Loading)
+
+    override val messageAuthors = combine(messages, originDisplayResolver) { messages, resolver ->
+        if (!interactor.isGroup(chatId)) return@combine persistentMapOf()
+
+        messages.filter { it.direction == ChatMessageUiModel.Direction.INCOMING }.associate { it.id to resolver.displayOf(it.origin).name }.toImmutableMap()
+    }.stateInBackground(initialValue = persistentMapOf())
 
     override val messageMarks = interactor.observeMessageMarks()
         .map { it.toImmutableMap() }
@@ -554,13 +561,19 @@ class ChatFeedViewModel @Inject constructor(
         menuState.update { it.copy(isVisible = true, type = type) }
     }
 
-    override val canSendViewOnce: Boolean = chatId.chatVariant() is ChatVariant.Contact
+    override val canSendViewOnce: Boolean = chatId.chatVariant() is ChatVariant.Contact || interactor.isGroup(chatId)
+
+    override val peerUsesSayLo = interactor.observePeerUsesSayLo(chatId).stateInBackground(initialValue = null)
 
     override fun onSayLoMenuAction(action: ChatMenuAction) = launchUnit {
         val type = when (action) {
             ChatMenuAction.DISAPPEARING -> ChatMenuType.DisappearingTimer(interactor.disappearingTimer(chatId))
             ChatMenuAction.SECURITY_CHECK -> interactor.securityCode(chatId)?.let { (code, verified) -> ChatMenuType.SecurityCheck(code, verified) }
             ChatMenuAction.NEW_POLL -> ChatMenuType.PollComposer
+            ChatMenuAction.GROUP_MEMBERS -> {
+                openGroupId.value = SayLoGroupsExtension.groupIdOf(chatId)
+                null
+            }
             ChatMenuAction.HIDE_CHAT, ChatMenuAction.UNHIDE_CHAT -> {
                 interactor.setChatHidden(chatId, hidden = action == ChatMenuAction.HIDE_CHAT)
                 null
@@ -572,6 +585,13 @@ class ChatFeedViewModel @Inject constructor(
         } else {
             onCloseMenu()
         }
+    }
+
+    override val openGroupId = MutableStateFlow<String?>(null)
+
+    override fun onGroupClosed(hasLeft: Boolean) {
+        openGroupId.value = null
+        if (hasLeft) router.back()
     }
 
     override fun onDisappearingTimerSelected(seconds: Int) {

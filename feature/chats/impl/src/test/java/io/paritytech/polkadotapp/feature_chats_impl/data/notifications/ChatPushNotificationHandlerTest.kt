@@ -86,7 +86,6 @@ class ChatPushNotificationHandlerTest {
         activeInstallationStateProvider = object : ActiveInstallationStateProvider {
             override fun observeState() = installationState
         },
-        groupStore = mockk(relaxed = true),
         nicknameStore = mockk(relaxed = true) { every { nicknameOf(any()) } returns null },
         privacy = mockk(relaxed = true),
         appContext = appContext,

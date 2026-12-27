@@ -55,6 +55,8 @@ interface ChatExtension {
      */
     fun animatesMessageReveal(chatId: ChatId): Boolean = false
 
+    fun supportsAttachments(chatId: ChatId): Boolean = false
+
     fun observeUserInputAllowed(chatId: ChatId): Flow<Boolean> = flowOf(true)
     fun observeChatConfig(chatId: ChatId): Flow<ChatConfig> = flowOf(ChatConfig.Default)
 }

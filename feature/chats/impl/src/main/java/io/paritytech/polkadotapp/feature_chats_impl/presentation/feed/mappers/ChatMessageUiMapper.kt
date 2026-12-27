@@ -1,8 +1,11 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.mappers
 
+import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.withoutAuthorLine
+import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.hasAuthorLine
 import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoPhotoLink
 import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoMessageMeta
 import io.paritytech.polkadotapp.common.utils.mapToSet
+import io.paritytech.polkadotapp.feature_chats_api.domain.model.isInternal
 import io.paritytech.polkadotapp.common.utils.nullIfEmpty
 import io.paritytech.polkadotapp.feature_calls_api.domain.models.ActiveCallState
 import io.paritytech.polkadotapp.feature_chats_api.domain.middleware.bot.CustomChatMessageRenderer
@@ -56,7 +59,7 @@ class ChatMessageUiMapper @Inject constructor(
         val callContext = buildCallResolutionContext(messages, activeCall)
         val canCall = !userInputState.isPeerLeft()
 
-        return messages.mapNotNull { message ->
+        return messages.filterNot { it.content.isInternal() }.mapNotNull { message ->
             val messageReactions = reactions[message.id].orEmpty()
                 .groupBy { it.content.emoji }
                 .map { (emoji, reactions) ->
@@ -69,7 +72,7 @@ class ChatMessageUiMapper @Inject constructor(
                 .toImmutableList()
 
             val revision = revisions[message.id]
-            val latestContent = revision?.content ?: message.content
+            val latestContent = message.withoutAuthor(revision?.content ?: message.content)
             val isEdited = revision != null
 
             message.toUi(
@@ -597,13 +600,16 @@ private suspend fun ChatMessage.Content.quoteOf(
     message: ChatMessage,
     mappingHelper: ChatMessageMappingHelper
 ): ReplyPreview.Content? = mappingHelper.viewOnceQuote(message.id)?.let { ReplyPreview.Content.Text(it) }
-    ?: toReplyPreviewContent(message.direction, mappingHelper)
+    ?: message.withoutAuthor(this).toReplyPreviewContent(message.direction, mappingHelper)
+
+private fun ChatMessage.withoutAuthor(content: ChatMessage.Content): ChatMessage.Content =
+    if (hasAuthorLine()) content.withoutAuthorLine() else content
 
 private suspend fun ChatMessage.Content.toReplyPreviewContent(
     direction: ChatMessageDirection,
     mappingHelper: ChatMessageMappingHelper
 ): ReplyPreview.Content? = when (this) {
-    is ChatMessage.Content.Text -> ReplyPreview.Content.Text(text)
+    is ChatMessage.Content.Text -> ReplyPreview.Content.Text(SayLoMessageMeta.strip(text))
     is ChatMessage.Content.ChatRequest -> welcome?.text?.let { ReplyPreview.Content.Text(it) }
     is ChatMessage.Content.RichText -> toReplyPreviewContent()
     is ChatMessage.Content.CoinagePayment -> ReplyPreview.Content.Payment(mappingHelper.extractTokenAmount(this), direction.toUi())
@@ -629,7 +635,7 @@ private suspend fun ChatMessage.Content.toReplyPreviewContent(
 }
 
 private fun ChatMessage.Content.RichText.toReplyPreviewContent(): ReplyPreview.Content {
-    val caption = text.nullIfEmpty()
+    val caption = text?.let(SayLoMessageMeta::strip)?.let(SayLoPhotoLink::strip).nullIfEmpty()
 
     return when (val meta = attachments.firstOrNull()?.meta) {
         is Attachment.Meta.Image -> ReplyPreview.Content.Image(

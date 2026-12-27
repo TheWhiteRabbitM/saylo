@@ -8,14 +8,15 @@ import io.paritytech.polkadotapp.feature_chats_impl.data.storage.MediaGallerySto
 import io.paritytech.polkadotapp.feature_chats_impl.domain.models.MediaType
 import io.paritytech.polkadotapp.feature_chats_impl.domain.originDisplay.MessageOriginDisplayResolver
 import io.paritytech.polkadotapp.feature_chats_impl.domain.originDisplay.MessageOriginDisplayResolverProvider
+import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 
 class ChatMediaViewerInteractor @Inject constructor(
     private val mediaGalleryStorage: MediaGalleryStorage,
     private val messageOriginDisplayResolverProvider: MessageOriginDisplayResolverProvider
 ) {
-    suspend fun getMessageOriginDisplayResolver(request: OpenChatRequest): MessageOriginDisplayResolver {
-        return messageOriginDisplayResolverProvider.getResolver(request)
+    fun observeMessageOriginDisplayResolver(request: OpenChatRequest): Flow<MessageOriginDisplayResolver> {
+        return messageOriginDisplayResolverProvider.observeResolver(request)
     }
 
     suspend fun saveToGallery(media: Uri, type: MediaType): Result<Unit> {

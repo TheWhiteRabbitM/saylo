@@ -1,11 +1,13 @@
 package io.paritytech.polkadotapp.feature_chats_impl.domain.groups
 
 import android.util.Base64
+import io.paritytech.polkadotapp.feature_chats_api.domain.model.Attachment
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.SAYLO_GROUP_MARKER
 import org.json.JSONArray
 import org.json.JSONObject
 
-class SayLoGroupEnvelope(
+/** Clients up to beta.6 ignore the types and fields they don't know. */
+data class SayLoGroupEnvelope(
     val type: Type,
     val groupId: String,
     val name: String,
@@ -14,17 +16,32 @@ class SayLoGroupEnvelope(
     val text: String?,
     val options: List<String> = emptyList(),
     val replyTo: String? = null,
+    val media: Attachment.Hosted? = null,
+    /** Who may change the group, and the number of their last change. */
+    val owner: String? = null,
+    val revision: Long = 0,
+    /** Members the sender can write to directly, or null from a client that can't pass messages on. */
+    val reach: Set<String>? = null,
+    val relayed: Relayed? = null,
+    /** Tells apart the copies of a message that arrive through different members. */
+    val uniqueId: String? = null,
 ) {
+    /** A message on its way between two members who have no chat with each other. */
+    data class Relayed(val author: String, val payload: String, val signature: String, val recipients: List<String>)
+
     enum class Type(val wire: String) {
         INVITE("invite"), JOIN("join"), MESSAGE("msg"), LEAVE("leave"),
-        POLL("poll"), VOTE("vote"), REACT("react"), UNREACT("unreact"), EDIT("edit"), DELETE("delete");
+        POLL("poll"), VOTE("vote"), REACT("react"), UNREACT("unreact"), EDIT("edit"), DELETE("delete"),
+        MEDIA("media"), UPDATE("update"), RELAY("relay");
 
         companion object {
             fun fromWire(value: String): Type? = entries.firstOrNull { it.wire == value }
         }
     }
 
-    fun toWireText(humanLine: String): String {
+    fun toWireText(humanLine: String): String = wireTextOf(toPayload(), humanLine)
+
+    fun toPayload(): String {
         val json = JSONObject()
             .put("v", 1)
             .put("t", type.wire)
@@ -35,42 +52,80 @@ class SayLoGroupEnvelope(
         if (text != null) json.put("x", text)
         if (options.isNotEmpty()) json.put("o", JSONArray(options))
         if (replyTo != null) json.put("r", replyTo)
-
-        val payload = Base64.encodeToString(json.toString().encodeToByteArray(), Base64.NO_WRAP)
-        return "$humanLine\n$SAYLO_GROUP_MARKER$payload"
+        if (media != null) json.put("f", SayLoGroupMedia.encode(media))
+        if (owner != null) json.put("a", owner)
+        if (revision > 0) json.put("b", revision)
+        if (reach != null) json.put("c", JSONArray(members.indices.filter { members[it] in reach }))
+        if (uniqueId != null) json.put("u", uniqueId)
+        if (relayed != null) {
+            json.put(
+                "y",
+                JSONObject()
+                    .put("a", relayed.author)
+                    .put("p", relayed.payload)
+                    .put("s", relayed.signature)
+                    .put("to", JSONArray(relayed.recipients))
+            )
+        }
+        return json.toString()
     }
 
     companion object {
+        const val MAX_MEMBERS = 64
         private val GROUP_ID_REGEX = Regex("^[0-9a-f]{32}$")
-        private const val MAX_MEMBERS = 64
         private const val MAX_OPTIONS = 10
+        private const val MAX_NAME_LENGTH = 64
+        private const val MAX_ID_LENGTH = 80
 
-        fun parse(text: String): SayLoGroupEnvelope? = runCatching {
+        fun wireTextOf(payload: String, humanLine: String): String {
+            val encoded = Base64.encodeToString(payload.encodeToByteArray(), Base64.NO_WRAP)
+            return "$humanLine\n$SAYLO_GROUP_MARKER$encoded"
+        }
+
+        fun parse(text: String): SayLoGroupEnvelope? {
             val start = text.indexOf(SAYLO_GROUP_MARKER)
             if (start < 0) return null
             val payload = text.substring(start + SAYLO_GROUP_MARKER.length).trim()
-            val json = JSONObject(Base64.decode(payload, Base64.NO_WRAP).decodeToString())
+            return runCatching { Base64.decode(payload, Base64.NO_WRAP).decodeToString() }.getOrNull()?.let(::parsePayload)
+        }
+
+        fun parsePayload(payload: String): SayLoGroupEnvelope? = runCatching {
+            val json = JSONObject(payload)
 
             val type = Type.fromWire(json.getString("t")) ?: return null
             val groupId = json.getString("g")
             if (!GROUP_ID_REGEX.matches(groupId)) return null
 
-            val membersJson = json.getJSONArray("m")
-            if (membersJson.length() > MAX_MEMBERS) return null
-            val members = (0 until membersJson.length()).map { membersJson.getString(it).lowercase() }
+            val members = json.getJSONArray("m").strings().map { it.lowercase() }
+            if (members.size > MAX_MEMBERS) return null
 
             SayLoGroupEnvelope(
                 type = type,
                 groupId = groupId,
-                name = json.optString("n").take(64),
+                name = json.optString("n").take(MAX_NAME_LENGTH),
                 members = members,
                 messageId = json.optString("i").takeIf { it.isNotEmpty() },
                 text = if (json.has("x")) json.getString("x") else null,
-                options = json.optJSONArray("o")?.let { array ->
-                    (0 until minOf(array.length(), MAX_OPTIONS)).map { array.getString(it).take(80) }
-                }.orEmpty(),
-                replyTo = json.optString("r").takeIf { it.isNotEmpty() }?.take(80),
+                options = json.optJSONArray("o")?.strings().orEmpty().take(MAX_OPTIONS).map { it.take(80) },
+                replyTo = json.optString("r").takeIf { it.isNotEmpty() }?.take(MAX_ID_LENGTH),
+                media = json.optJSONObject("f")?.let(SayLoGroupMedia::decode),
+                owner = json.optString("a").takeIf { it.isNotEmpty() }?.lowercase(),
+                revision = json.optLong("b"),
+                reach = json.optJSONArray("c")?.let { array ->
+                    (0 until array.length()).mapNotNull { members.getOrNull(array.getInt(it)) }.toSet()
+                },
+                relayed = json.optJSONObject("y")?.let { relayed ->
+                    Relayed(
+                        author = relayed.getString("a").lowercase(),
+                        payload = relayed.getString("p"),
+                        signature = relayed.getString("s"),
+                        recipients = relayed.getJSONArray("to").strings().map { it.lowercase() }.take(MAX_MEMBERS),
+                    )
+                },
+                uniqueId = json.optString("u").takeIf { it.isNotEmpty() }?.take(MAX_ID_LENGTH),
             )
         }.getOrNull()
+
+        private fun JSONArray.strings(): List<String> = (0 until length()).map { getString(it) }
     }
 }

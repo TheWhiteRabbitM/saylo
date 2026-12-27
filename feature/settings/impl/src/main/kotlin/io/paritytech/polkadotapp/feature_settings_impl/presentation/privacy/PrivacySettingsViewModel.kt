@@ -30,6 +30,10 @@ class PrivacySettingsViewModel @Inject constructor(
 
     fun setInstantNotifications(enabled: Boolean) = privacy.setInstantNotifications(enabled)
 
+    fun onAnnounceSayLoClick() = privacy.setAnnounceSayLo(!settings.value.announceSayLo)
+
+    fun onCheckUpdatesClick() = privacy.setCheckUpdates(!settings.value.checkUpdates)
+
     fun onBiometricClick() {
         if (!isDecoy) privacy.setBiometricUnlock(!settings.value.biometricUnlock)
     }

@@ -1,5 +1,9 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components
 
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.common.SayLoContactBadge
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
@@ -33,6 +37,7 @@ internal fun ChatFeedToolbar(
     toolbarActions: ImmutableList<ChatToolbarAction>,
     showAvatar: Boolean,
     showPrivacyWarning: Boolean,
+    usesSayLo: Boolean,
     onBack: () -> Unit,
     onStartCallClick: (withVideo: Boolean) -> Unit,
     onMenuClick: () -> Unit,
@@ -77,14 +82,26 @@ internal fun ChatFeedToolbar(
         subtitle = null,
         actions = resolvedActions,
         leadingContent = leadingAvatar,
-        titleTrailingContent = privacyWarningContent(showPrivacyWarning, onPrivacyWarningClick),
+        titleTrailingContent = titleBadges(usesSayLo, showPrivacyWarning, onPrivacyWarningClick),
     )
 }
 
-private fun privacyWarningContent(isVisible: Boolean, onClick: () -> Unit): (@Composable () -> Unit)? {
-    if (!isVisible) return null
+private fun titleBadges(
+    usesSayLo: Boolean,
+    showPrivacyWarning: Boolean,
+    onPrivacyWarningClick: () -> Unit,
+): (@Composable () -> Unit)? {
+    if (!usesSayLo && !showPrivacyWarning) return null
 
-    return { PrivacyWarningIcon(onClick) }
+    return {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(PolkadotTheme.spacings.tiny),
+        ) {
+            if (usesSayLo) SayLoContactBadge()
+            if (showPrivacyWarning) PrivacyWarningIcon(onPrivacyWarningClick)
+        }
+    }
 }
 
 @Composable

@@ -165,6 +165,8 @@ private fun LastMessageUiModel.Attachments.attachmentsPreviewBody(): ChatPreview
     val isViewOnce = message?.let(SayLoMessageMeta::extract)?.containsKey(SayLoMessageMeta.VIEW_ONCE) == true
     val labelText = when {
         isViewOnce -> stringResource(R.string.view_once_photo_label)
+        // In a group the caption starts with the author's name, here with nothing after it.
+        caption != null && caption.endsWith('\n') -> "${caption.trim()}: ${stringResource(type.nameRes())}"
         !caption.isNullOrBlank() -> caption
         count > 1 -> pluralStringResource(type.collectionPluralRes(), count, count)
         else -> stringResource(type.nameRes())

@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.list.compose.components
 
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.common.SayLoContactBadge
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
@@ -20,6 +21,7 @@ private val MuteIconSize = 20.dp
 internal fun ChatItemHeader(
     title: String,
     timestamp: String,
+    usesSayLo: Boolean,
     isMuted: Boolean,
     hasUnread: Boolean,
 ) {
@@ -40,6 +42,8 @@ internal fun ChatItemHeader(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+
+            if (usesSayLo) SayLoContactBadge()
 
             if (isMuted) {
                 NovaIcon(

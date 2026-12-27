@@ -1,5 +1,8 @@
 package io.paritytech.polkadotapp.feature_chats_impl.data.hop
 
+import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.SayLoGroupsExtension
+import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.SayLoGroupService
+import dagger.Lazy
 import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoPhotoLink
 import android.net.Uri
 import io.paritytech.polkadotapp.common.domain.model.DataByteArray
@@ -11,7 +14,8 @@ import io.paritytech.polkadotapp.feature_chats_impl.domain.ChatEngine
 import javax.inject.Inject
 
 class ChatMessageAttachmentUpdater @Inject constructor(
-    private val chatEngine: ChatEngine
+    private val chatEngine: ChatEngine,
+    private val groupService: Lazy<SayLoGroupService>,
 ) {
     suspend fun updateSentAttachment(
         chatId: ChatId,
@@ -23,14 +27,20 @@ class ChatMessageAttachmentUpdater @Inject constructor(
         val existingContent = message.content as? ChatMessage.Content.RichText
 
         val caption = existingContent?.text
+        val isGroup = SayLoGroupsExtension.groupIdOf(chatId) != null
 
         val updatedContent = ChatMessage.Content.RichText(
-            text = if (captionLink == null) caption else SayLoPhotoLink.addTo(caption, captionLink),
+            text = if (captionLink == null || isGroup) caption else SayLoPhotoLink.addTo(caption, captionLink),
             attachments = listOf(attachment)
         )
 
         chatEngine.updateMessageContent(chatId, messageId, updatedContent)
-        chatEngine.updateMessageStatus(messageId, ChatMessage.Status.NEW)
+        if (isGroup) {
+            groupService.get().onAttachmentUploaded(chatId, messageId, attachment)
+            chatEngine.updateMessageStatus(messageId, ChatMessage.Status.IS_DELIVERED)
+        } else {
+            chatEngine.updateMessageStatus(messageId, ChatMessage.Status.NEW)
+        }
     }
 
     suspend fun updateReceivedAttachment(

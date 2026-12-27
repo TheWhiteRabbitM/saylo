@@ -118,7 +118,8 @@ class RealChatBackupContentUseCase @Inject constructor(
     private fun SayLoGroup.toBackup() = ChatBackupLocalState.Group(
         groupId = groupId,
         name = name,
-        members = members.toList(),
+        // Kept last: that is how a group without a written owner tells who it is.
+        members = (members - setOfNotNull(owner)).toList() + listOfNotNull(owner),
         ready = ready.toList(),
         polls = polls.ofGroup(groupId).map { poll ->
             BackupPoll(
@@ -136,13 +137,13 @@ class RealChatBackupContentUseCase @Inject constructor(
         if (groups.get(state.groupId) != null) return
 
         groups.put(
-            SayLoGroup(
+            SayLoGroup.new(
                 groupId = state.groupId,
                 name = state.name,
-                members = state.members.toSet(),
+                members = state.members,
                 ready = state.ready.toSet(),
-                left = false,
-                pending = emptyMap(),
+                owner = SayLoGroup.ownerOfOldGroup(state.members),
+                revision = 0,
             )
         )
         chatRoomRepository.createRoom(
