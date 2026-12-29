@@ -1,5 +1,8 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.list
 
+import io.paritytech.polkadotapp.feature_chats_impl.domain.pinned.pinnedFirst
+import io.paritytech.polkadotapp.feature_chats_api.domain.model.privacyKey
+import io.paritytech.polkadotapp.common.utils.combineToPair
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatVariant
 import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.hex
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -63,7 +66,7 @@ class ChatListViewModel @Inject constructor(
 ) : BaseViewModel() {
     val state = combine(
         combineToTriple(
-            interactor.subscribeChats(),
+            combineToPair(interactor.subscribeChats(), interactor.subscribePinnedChats()),
             interactor.subscribeDrafts(),
             interactor.subscribeSayLoPeers()
         ),
@@ -71,9 +74,12 @@ class ChatListViewModel @Inject constructor(
         interactor.subscribePendingIncomingRequestsCount(),
         interactor.subscribeCallSignaling(),
         interactor.subscribeActiveCall()
-    ) { (chatList, drafts, sayLoPeers), customMessageRenderers, pendingRequestsCount, callSignaling, activeCall ->
+    ) { (chatsAndPins, drafts, sayLoPeers), customMessageRenderers, pendingRequestsCount, callSignaling, activeCall ->
         val callContext = buildCallResolutionContext(callSignaling, activeCall)
-        val chats = chatList.map { it.toUi(drafts, sayLoPeers, customMessageRenderers, callContext) }
+        val (chatList, pinned) = chatsAndPins
+        val chats = chatList
+            .pinnedFirst(pinned) { it.id.privacyKey() }
+            .map { it.toUi(drafts, sayLoPeers, pinned, customMessageRenderers, callContext) }
 
         ChatListUiState(
             chats = chats.toImmutableList(),
@@ -98,6 +104,10 @@ class ChatListViewModel @Inject constructor(
         }
     }
 
+    fun canPinMore(): Boolean = interactor.canPinMore()
+
+    fun onPinnedChange(chat: ChatListUiState.ChatItem, pinned: Boolean) = interactor.setPinned(chat.chatId, pinned)
+
     fun onAddContactClick() {
         router.openAddContact()
     }
@@ -109,6 +119,7 @@ class ChatListViewModel @Inject constructor(
     private suspend fun Chat.toUi(
         drafts: Map<ChatId, ChatDraft>,
         sayLoPeers: Set<String>,
+        pinned: List<String>,
         customMessageRenderers: CustomChatMessageRenderersById,
         callContext: CallResolutionContext,
     ): ChatListUiState.ChatItem {
@@ -133,6 +144,7 @@ class ChatListViewModel @Inject constructor(
             isMuted = false,
             hasReaction = hasUnseenReaction,
             usesSayLo = (id.chatVariant() as? ChatVariant.Contact)?.contactAccountId?.hex() in sayLoPeers,
+            isPinned = id.privacyKey() in pinned,
         )
     }
 

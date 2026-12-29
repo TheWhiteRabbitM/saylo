@@ -1,5 +1,8 @@
 package io.paritytech.polkadotapp.feature_chats_impl.domain.groups
 
+import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.invite.SayLoJoinRequest
+import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.invite.SayLoGroupLink
+import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.invite.SayLoGroupInvites
 import io.paritytech.polkadotapp.common.domain.model.DataByteArray
 import android.net.Uri
 import android.util.Base64
@@ -278,6 +281,71 @@ class SayLoGroupNetworkTest {
     private val chatId: ChatId get() = SayLoGroupsExtension.chatIdFor(groupId)
 
     /** Anna and Carla both know Bruno, who made the group, but not each other. */
+    @Test
+    fun `whoever has the link gets in only after the owner agrees`() = runBlocking {
+        val (anna, bruno, dario) = pairAndOutsider()
+        val link = SayLoGroupLink.parse(bruno.createLink().toWebUrl())!!
+
+        dario.askToJoin(link)
+        dario.askToJoin(link)
+
+        assertEquals(listOf(dario.id), bruno.joinRequests())
+        assertFalse(dario.hasGroup())
+        assertFalse(dario.id in anna.group().members)
+
+        bruno.service.changeGroup(groupId, name = "", added = setOf(dario.id), removed = emptySet()).getOrThrow()
+        deliver()
+        dario.say("hi all")
+
+        assertEquals("Group", dario.group().name)
+        assertEquals(listOf("dario\nhi all"), bruno.received().filter { it.startsWith("dario") })
+    }
+
+    @Test
+    fun `a link that was turned off or made up asks nobody`() = runBlocking {
+        val (_, bruno, dario) = pairAndOutsider()
+        val link = bruno.createLink()
+
+        dario.askToJoin(link.copy(token = "f".repeat(32)))
+        bruno.invites.removeToken(groupId)
+        dario.askToJoin(link)
+
+        assertTrue(bruno.joinRequests().isEmpty())
+    }
+
+    @Test
+    fun `whoever is turned down can ask again only with a new link`() = runBlocking {
+        val (_, bruno, dario) = pairAndOutsider()
+        val link = bruno.createLink()
+        dario.askToJoin(link)
+        bruno.invites.decline(SayLoJoinRequest(groupId, dario.id))
+
+        dario.askToJoin(link)
+        assertTrue(bruno.joinRequests().isEmpty())
+
+        bruno.invites.removeToken(groupId)
+        dario.askToJoin(bruno.createLink())
+        assertEquals(listOf(dario.id), bruno.joinRequests())
+    }
+
+    @Test
+    fun `only the owner can create a link`() = runBlocking {
+        val (anna, _, _) = pairAndOutsider()
+
+        assertTrue(anna.service.createInviteLink(groupId).isFailure)
+    }
+
+    /** Bruno owns a group with Anna; Dario only knows Bruno. */
+    private suspend fun pairAndOutsider(): List<Phone> {
+        val anna = phone("anna")
+        val bruno = phone("bruno")
+        val dario = phone("dario")
+        meet(anna, bruno)
+        meet(bruno, dario)
+        bruno.createGroup(anna)
+        return listOf(anna, bruno, dario)
+    }
+
     private suspend fun lineOfThree(warmUp: Boolean = true): List<Phone> {
         val anna = phone("anna")
         val bruno = phone("bruno")
@@ -329,6 +397,7 @@ class SayLoGroupNetworkTest {
 
         private val context = contextWithPreferences()
         private val store = SayLoGroupStore(context)
+        val invites = SayLoGroupInvites(context)
 
         val engine: ChatEngine = mockk {
             coEvery { sendUserMessage(any(), any(), any(), any(), any()) } answers {
@@ -377,7 +446,20 @@ class SayLoGroupNetworkTest {
             fileDownloadRepository = downloads,
             fileDownloadStarter = mockk(relaxed = true),
             notifier = { mockk(relaxed = true) },
+            invites = invites,
         )
+
+        suspend fun createLink(): SayLoGroupLink {
+            service.createInviteLink(groupId).getOrThrow()
+            return SayLoGroupLink(id, invites.tokenOf(groupId)!!, group().name)
+        }
+
+        suspend fun askToJoin(link: SayLoGroupLink) {
+            service.askToJoin(link).getOrThrow()
+            deliver()
+        }
+
+        fun joinRequests(): List<String> = invites.observe().value.requests.map { it.member }
 
         fun hasGroup() = store.observe().value.isNotEmpty()
 

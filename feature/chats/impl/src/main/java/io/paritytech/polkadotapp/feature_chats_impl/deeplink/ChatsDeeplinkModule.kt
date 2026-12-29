@@ -21,7 +21,16 @@ internal interface ChatsDeeplinkModule {
     @IntoSet
     fun bindChatListDeepLinkHandler(impl: ChatListDeepLinkHandler): DeepLinkHandler
 
+    @Binds
+    @IntoSet
+    fun bindGroupInviteDeepLinkHandler(impl: GroupInviteDeepLinkHandler): DeepLinkHandler
+
     companion object {
+        @Provides
+        @IntoSet
+        fun provideGroupInviteScanContentParser(handler: GroupInviteDeepLinkHandler): ScanContentParser =
+            DeeplinkScanContentParser(handler)
+
         @Provides
         @IntoSet
         fun provideChatScanContentParser(handler: ChatDeepLinkHandler): ScanContentParser =

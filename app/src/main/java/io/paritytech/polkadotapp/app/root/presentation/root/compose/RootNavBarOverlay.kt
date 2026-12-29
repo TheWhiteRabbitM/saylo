@@ -1,5 +1,7 @@
 package io.paritytech.polkadotapp.app.root.presentation.root.compose
 
+import io.paritytech.polkadotapp.design.utils.SayLoMotion
+import androidx.compose.animation.core.tween
 import io.paritytech.polkadotapp.design.components.docklet.DockletGlassTheme
 import androidx.compose.ui.Alignment
 import androidx.compose.animation.shrinkVertically
@@ -101,6 +103,8 @@ internal val SWIPE_AREA_EXPANSION = 32.dp
 // how far it was dragged. Matches Material's swipeable velocity threshold.
 private val FLING_VELOCITY_THRESHOLD = 125.dp
 
+private const val BAR_EXIT_MILLIS = 160
+
 private const val BEHIND_CARD_DIM = 1f - DockletMaterials.BehindCardBrightness
 
 /**
@@ -142,7 +146,8 @@ fun RootNavBarOverlay(
     }
 
     LaunchedEffect(Unit) { onOffset(0.dp) }
-    LaunchedEffect(barVisible) { if (!barVisible) onBarHeight(0.dp) }
+    var barHeight by remember { mutableStateOf(0.dp) }
+    LaunchedEffect(barVisible, barHeight) { onBarHeight(if (barVisible) barHeight else 0.dp) }
     LaunchedEffect(screenKey) { networkStatusExpanded = false }
 
     openScanPanelRequests.collectAsEffect { _, _ ->
@@ -160,7 +165,12 @@ fun RootNavBarOverlay(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        if (barVisible) {
+        AnimatedVisibility(
+            modifier = Modifier.align(Alignment.BottomCenter),
+            visible = barVisible,
+            enter = slideInVertically(SayLoMotion.smooth()) { height -> height } + fadeIn(),
+            exit = slideOutVertically(tween(BAR_EXIT_MILLIS)) { height -> height } + fadeOut(tween(BAR_EXIT_MILLIS)),
+        ) {
             val tabItems = BottomTab.availableEntries.map { tab ->
                 SayLoTabItem(
                     key = tab,
@@ -187,7 +197,7 @@ fun RootNavBarOverlay(
                 tabItems + network
             }
 
-            Column(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 AnimatedVisibility(
                     visible = networkStatusExpanded,
                     enter = expandVertically(expandFrom = Alignment.Bottom) + fadeIn(),
@@ -205,7 +215,7 @@ fun RootNavBarOverlay(
                     }
                 }
                 SayLoTabBar(
-                    modifier = Modifier.onSizeChanged { size -> onBarHeight(with(density) { size.height.toDp() }) },
+                    modifier = Modifier.onSizeChanged { size -> barHeight = with(density) { size.height.toDp() } },
                     items = items,
                 )
             }

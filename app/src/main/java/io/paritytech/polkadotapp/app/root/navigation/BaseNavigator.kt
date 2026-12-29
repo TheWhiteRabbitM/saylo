@@ -52,8 +52,8 @@ abstract class BaseNavigator(private val navigationHolder: NavigationHolder) : R
                 cases.find { (startDestination, _) -> startDestination == currentDestination.id }
                     ?: throw IllegalArgumentException("Unknown case for ${currentDestination.label}")
 
-            currentDestination.getAction(case)?.let {
-                navController.navigate(case, args, navOptions)
+            currentDestination.getAction(case)?.let { action ->
+                navController.navigate(case, args, navOptions ?: action.optionsWithTransition(navController.graph.id))
             }
         }
     }
@@ -113,8 +113,8 @@ abstract class BaseNavigator(private val navigationHolder: NavigationHolder) : R
         args: Bundle? = null,
         navOptions: NavOptions? = null
     ) {
-        currentDestination?.getAction(actionId)?.let {
-            navigate(actionId, args, navOptions)
+        currentDestination?.getAction(actionId)?.let { action ->
+            navigate(actionId, args, navOptions ?: action.optionsWithTransition(graph.id))
         }
     }
 }

@@ -1,6 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.list.compose.components
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -39,6 +39,7 @@ internal fun PolkadotChatListItem(
     modifier: Modifier = Modifier,
     chat: ChatListUiState.ChatItem,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
     currentTimestamp: Long,
 ) {
     val timestampText = chat.preview?.let { preview ->
@@ -49,7 +50,7 @@ internal fun PolkadotChatListItem(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(horizontal = PolkadotTheme.spacings.extraMedium, vertical = PolkadotTheme.spacings.small),
         horizontalArrangement = Arrangement.spacedBy(PolkadotTheme.spacings.extraMedium),
         verticalAlignment = Alignment.CenterVertically,
@@ -67,6 +68,7 @@ internal fun PolkadotChatListItem(
                 timestamp = timestampText,
                 usesSayLo = chat.usesSayLo,
                 isMuted = chat.isMuted,
+                isPinned = chat.isPinned,
                 hasUnread = chat.badge is ChatListUiState.Badge.Unread,
             )
 
@@ -113,8 +115,10 @@ private fun PolkadotChatListItemPreview() {
                             isIncoming = true,
                             message = "Text",
                         ),
+                        isPinned = true,
                     ),
                     onClick = {},
+                    onLongClick = {},
                     currentTimestamp = 0L,
                 )
                 PolkadotChatListItem(
@@ -132,6 +136,7 @@ private fun PolkadotChatListItemPreview() {
                         badge = ChatListUiState.Badge.Unread(1),
                     ),
                     onClick = {},
+                    onLongClick = {},
                     currentTimestamp = 0L,
                 )
                 PolkadotChatListItem(
@@ -148,6 +153,7 @@ private fun PolkadotChatListItemPreview() {
                         badge = ChatListUiState.Badge.Unread(10),
                     ),
                     onClick = {},
+                    onLongClick = {},
                     currentTimestamp = 0L,
                 )
                 PolkadotChatListItem(
@@ -163,6 +169,7 @@ private fun PolkadotChatListItemPreview() {
                         badge = ChatListUiState.Badge.Unread(3),
                     ),
                     onClick = {},
+                    onLongClick = {},
                     currentTimestamp = 0L,
                 )
                 PolkadotChatListItem(
@@ -177,6 +184,7 @@ private fun PolkadotChatListItemPreview() {
                         badge = ChatListUiState.Badge.Unread(1),
                     ),
                     onClick = {},
+                    onLongClick = {},
                     currentTimestamp = 0L,
                 )
                 PolkadotChatListItem(
@@ -191,6 +199,7 @@ private fun PolkadotChatListItemPreview() {
                         badge = ChatListUiState.Badge.Unread(2),
                     ),
                     onClick = {},
+                    onLongClick = {},
                     currentTimestamp = 0L,
                 )
                 PolkadotChatListItem(
@@ -206,6 +215,7 @@ private fun PolkadotChatListItemPreview() {
                         hasReaction = true,
                     ),
                     onClick = {},
+                    onLongClick = {},
                     currentTimestamp = 0L,
                 )
                 PolkadotChatListItem(
@@ -217,6 +227,7 @@ private fun PolkadotChatListItemPreview() {
                         ),
                     ),
                     onClick = {},
+                    onLongClick = {},
                     currentTimestamp = 0L,
                 )
             }
@@ -229,6 +240,7 @@ private fun previewChat(
     preview: ChatPreviewUiModel,
     isMuted: Boolean = false,
     hasReaction: Boolean = false,
+    isPinned: Boolean = false,
     badge: ChatListUiState.Badge = ChatListUiState.Badge.None,
 ): ChatListUiState.ChatItem {
     return ChatListUiState.ChatItem(
@@ -242,5 +254,6 @@ private fun previewChat(
         isMuted = isMuted,
         hasReaction = hasReaction,
         usesSayLo = false,
+        isPinned = isPinned,
     )
 }

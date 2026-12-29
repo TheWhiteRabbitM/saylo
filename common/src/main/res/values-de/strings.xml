@@ -1350,4 +1350,27 @@
     <string name="update_notification_text">Tippe, um die Download-Seite zu öffnen.</string>
     <string name="update_later">Später</string>
     <string name="update_download">Herunterladen</string>
+    <string name="chat_pin">Oben anheften</string>
+    <string name="chat_unpin">Nicht mehr anheften</string>
+    <string name="chat_pinned">Oben angeheftet</string>
+    <string name="chat_pin_limit">Du kannst bis zu 5 Chats anheften. Löse einen, um Platz zu schaffen.</string>
+    <string name="group_invite_link">Mit einem Link einladen</string>
+    <string name="group_invite_description">Wer den Link öffnet oder den Code scannt, kann um Aufnahme bitten. Du entscheidest, wer hineinkommt. Zu sehen sind dein Konto und der Gruppenname, sonst nichts.</string>
+    <string name="group_invite_create">Link erstellen</string>
+    <string name="group_invite_share">Link teilen</string>
+    <string name="group_invite_turn_off">Link deaktivieren</string>
+    <string name="group_invite_turn_off_title">Diesen Link deaktivieren?</string>
+    <string name="group_invite_turn_off_message">Er funktioniert dann für niemanden mehr. Du kannst jederzeit einen neuen erstellen.</string>
+    <string name="group_join_request_text">%1$s möchte %2$s beitreten</string>
+    <string name="group_join_request_more">Weitere warten: %1$d</string>
+    <string name="group_join_accept">Annehmen</string>
+    <string name="group_join_title">%1$s beitreten?</string>
+    <string name="group_join_description">%1$s verwaltet die Gruppe, erhält deine Anfrage und entscheidet. Wirst du aufgenommen, sehen die Mitglieder deinen Namen.</string>
+    <string name="group_join_ask">Um Aufnahme bitten</string>
+    <string name="group_join_asked">Anfrage gesendet. Wird sie angenommen, erscheint die Gruppe in deinen Chats.</string>
+    <string name="group_join_waiting">%1$s muss zuerst deine Chatanfrage annehmen. Danach wird die Beitrittsanfrage automatisch gesendet.</string>
+    <string name="group_join_own">Das ist der Link zu deiner eigenen Gruppe.</string>
+    <string name="group_join_no_chat">Du hast keinen offenen Chat mit dem Admin dieser Gruppe, deshalb kann die Anfrage nicht gesendet werden.</string>
+    <string name="group_join_failed">Die Anfrage konnte nicht gesendet werden. Prüfe die Verbindung und versuche es erneut.</string>
+    <string name="group_join_welcome">Hallo! Ich möchte der Gruppe %1$s beitreten.</string>
 </resources>

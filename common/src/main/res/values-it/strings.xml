@@ -1354,4 +1354,27 @@
     <string name="update_notification_text">Tocca per aprire la pagina di download.</string>
     <string name="update_later">Più tardi</string>
     <string name="update_download">Scarica</string>
+    <string name="chat_pin">Fissa in alto</string>
+    <string name="chat_unpin">Non fissare più</string>
+    <string name="chat_pinned">Fissata in alto</string>
+    <string name="chat_pin_limit">Puoi fissare al massimo 5 chat. Togline una per fare posto.</string>
+    <string name="group_invite_link">Invita con un link</string>
+    <string name="group_invite_description">Chi apre il link o scansiona il codice può chiedere di entrare. Decidi tu chi entra. Vede il tuo account e il nome del gruppo, nient\'altro.</string>
+    <string name="group_invite_create">Crea link</string>
+    <string name="group_invite_share">Condividi link</string>
+    <string name="group_invite_turn_off">Disattiva link</string>
+    <string name="group_invite_turn_off_title">Disattivare questo link?</string>
+    <string name="group_invite_turn_off_message">Non funzionerà più per nessuno. Puoi crearne uno nuovo quando vuoi.</string>
+    <string name="group_join_request_text">%1$s chiede di entrare in %2$s</string>
+    <string name="group_join_request_more">Altri in attesa: %1$d</string>
+    <string name="group_join_accept">Accetta</string>
+    <string name="group_join_title">Entrare in %1$s?</string>
+    <string name="group_join_description">%1$s, admin del gruppo, riceve la tua richiesta e decide. Se entri, i membri vedono il tuo nome.</string>
+    <string name="group_join_ask">Chiedi di entrare</string>
+    <string name="group_join_asked">Richiesta inviata. Se l\'admin accetta, il gruppo appare tra le tue chat.</string>
+    <string name="group_join_waiting">%1$s deve prima accettare la tua richiesta di chat. Poi la richiesta di entrare parte da sola.</string>
+    <string name="group_join_own">Questo è il link del tuo gruppo.</string>
+    <string name="group_join_no_chat">Non hai una chat aperta con l\'admin di questo gruppo, quindi la richiesta non può partire.</string>
+    <string name="group_join_failed">Impossibile inviare la richiesta. Controlla la connessione e riprova.</string>
+    <string name="group_join_welcome">Ciao! Vorrei entrare nel gruppo %1$s.</string>
 </resources>

@@ -149,6 +149,7 @@ private fun MessageResultRow(
                 timestamp = timestampText,
                 usesSayLo = false,
                 isMuted = row.status.isMuted,
+                isPinned = false,
                 hasUnread = false,
             )
 

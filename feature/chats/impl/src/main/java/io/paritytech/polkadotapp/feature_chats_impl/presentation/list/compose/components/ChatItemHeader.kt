@@ -1,5 +1,8 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.list.compose.components
 
+import io.paritytech.polkadotapp.common.R as RCommon
+import androidx.compose.ui.res.stringResource
+import io.paritytech.polkadotapp.design.components.icon.vectors.Pin
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.common.SayLoContactBadge
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -16,6 +19,7 @@ import io.paritytech.polkadotapp.design.components.text.NovaText
 import io.paritytech.polkadotapp.design.theme.PolkadotTheme
 
 private val MuteIconSize = 20.dp
+private val PinIconSize = 16.dp
 
 @Composable
 internal fun ChatItemHeader(
@@ -23,6 +27,7 @@ internal fun ChatItemHeader(
     timestamp: String,
     usesSayLo: Boolean,
     isMuted: Boolean,
+    isPinned: Boolean,
     hasUnread: Boolean,
 ) {
     Row(
@@ -52,6 +57,17 @@ internal fun ChatItemHeader(
                     tint = PolkadotTheme.colors.fg.tertiary,
                 )
             }
+        }
+
+        if (isPinned) {
+            NovaIcon(
+                modifier = Modifier
+                    .size(PinIconSize)
+                    .align(Alignment.CenterVertically),
+                imageVector = NovaIcons.Pin,
+                tint = PolkadotTheme.colors.fg.tertiary,
+                contentDescription = stringResource(RCommon.string.chat_pinned),
+            )
         }
 
         NovaText(

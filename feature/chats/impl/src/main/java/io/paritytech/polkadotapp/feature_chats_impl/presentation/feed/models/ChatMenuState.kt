@@ -40,6 +40,8 @@ enum class ChatMenuAction {
     DISAPPEARING,
     HIDE_CHAT,
     UNHIDE_CHAT,
+    PIN_CHAT,
+    UNPIN_CHAT,
     SECURITY_CHECK,
     NEW_POLL,
     GROUP_MEMBERS

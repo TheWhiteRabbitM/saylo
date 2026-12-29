@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.app.root.presentation.root
 
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.groups.compose.GroupJoinHost
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.drop.SecretDropHost
 import io.paritytech.polkadotapp.app.root.presentation.root.compose.SayLoLockOverlay
 import kotlinx.coroutines.launch
@@ -140,6 +141,7 @@ class RootActivity : AppCompatActivity(R.layout.activity_root) {
         setupChatExtensionOverlay()
         setupChainHealthBar()
         setupSecretDropHost()
+        setupGroupJoinHost()
         setupLockOverlay()
     }
 
@@ -158,6 +160,16 @@ class RootActivity : AppCompatActivity(R.layout.activity_root) {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
                 PolkadotTheme { SecretDropHost() }
+            }
+        }
+        addContentView(composeView, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+    }
+
+    private fun setupGroupJoinHost() {
+        val composeView = ComposeView(this).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                PolkadotTheme { GroupJoinHost() }
             }
         }
         addContentView(composeView, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))

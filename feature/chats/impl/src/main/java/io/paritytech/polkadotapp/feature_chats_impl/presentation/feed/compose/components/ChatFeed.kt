@@ -1,5 +1,8 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components
 
+import androidx.compose.ui.graphics.TransformOrigin
+import io.paritytech.polkadotapp.design.utils.entrance
+import io.paritytech.polkadotapp.design.utils.SayLoMotion
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessageOrigin
 import io.paritytech.polkadotapp.common.domain.model.AccountId
 import androidx.compose.animation.AnimatedVisibility
@@ -71,6 +74,11 @@ private const val HEADER_INFO_KEY = "chat_header_info"
 
 private val SLIDE_IN_OFFSET = 24.dp
 private const val SLIDE_IN_DURATION_MS = 500
+
+private const val LAST_ARRIVALS_INDEX = 2
+private val ArrivalOffset = 16.dp
+private val IncomingOrigin = TransformOrigin(0f, 1f)
+private val OutgoingOrigin = TransformOrigin(1f, 1f)
 
 @Composable
 internal fun ChatFeed(
@@ -176,7 +184,22 @@ internal fun ChatFeed(
                     initialMessageIds?.contains(message.id) == false &&
                     message.id !in animatedMessageIds
 
-                val messageModifier = dust.track(message.id)
+                // Only the newest few: older pages loaded while scrolling up are not news.
+                val hasJustArrived = !slideInNewMessages &&
+                    index <= LAST_ARRIVALS_INDEX &&
+                    initialMessageIds?.let { it.isNotEmpty() && message.id !in it } == true &&
+                    message.id !in animatedMessageIds
+                LaunchedEffect(hasJustArrived) { if (hasJustArrived) animatedMessageIds.add(message.id) }
+
+                val messageModifier = Modifier
+                    .animateItem(fadeInSpec = null, placementSpec = SayLoMotion.smooth(), fadeOutSpec = null)
+                    .entrance(
+                        animate = hasJustArrived,
+                        fromScale = 0.9f,
+                        origin = if (message.isIncoming()) IncomingOrigin else OutgoingOrigin,
+                        fromBelow = ArrivalOffset,
+                    )
+                    .then(dust.track(message.id))
                     .fillMaxWidth()
                     .padding(horizontal = PolkadotTheme.spacings.mediumIncreased)
                     .padding(bottom = spacing)

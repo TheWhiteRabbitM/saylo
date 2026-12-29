@@ -1,5 +1,10 @@
 package io.paritytech.polkadotapp.feature_chats_impl.domain.groups
 
+import io.paritytech.polkadotapp.feature_chats_impl.data.notifications.ChatNotificationPublisher
+import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.invite.SayLoJoinRequest
+import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.invite.SayLoGroupLink
+import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.invite.SayLoGroupInvites
+import io.paritytech.polkadotapp.feature_chats_impl.domain.pinned.SayLoPinnedChats
 import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoPeerStore
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -13,13 +18,16 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import javax.inject.Inject
 
-class GroupsInteractor @Inject constructor(
+class GroupsInteractor @Inject internal constructor(
     private val contactsRepository: ContactsRepository,
     private val groupService: SayLoGroupService,
     private val store: SayLoGroupStore,
     private val names: SayLoGroupNames,
     private val privacy: SayLoPrivacy,
     private val peerStore: SayLoPeerStore,
+    private val pinnedChats: SayLoPinnedChats,
+    private val invites: SayLoGroupInvites,
+    private val notifications: ChatNotificationPublisher,
 ) {
     fun observeContacts(): Flow<List<Contact>> = combine(
         contactsRepository.subscribeContacts(),
@@ -45,9 +53,42 @@ class GroupsInteractor @Inject constructor(
     suspend fun changeGroup(groupId: String, name: String, added: Set<String>, removed: Set<String>): Result<Unit> =
         groupService.changeGroup(groupId, name, added, removed)
 
+    /** Null when there is no active link, or the group is no longer ours. */
+    fun observeInviteLink(groupId: String): Flow<String?> = combine(store.observe(), invites.observe()) { groups, invites ->
+        val group = groups[groupId]?.takeIf { it.isOurs() } ?: return@combine null
+        invites.tokens[groupId]?.let { SayLoGroupLink(myId(), it, group.name).toWebUrl() }
+    }.distinctUntilChanged()
+
+    suspend fun createInviteLink(groupId: String): Result<Unit> = groupService.createInviteLink(groupId)
+
+    fun turnOffInviteLink(groupId: String) = invites.removeToken(groupId)
+
+    fun observeJoinRequests(): Flow<List<Pair<SayLoJoinRequest, SayLoGroup>>> = combine(observeGroups(), invites.observe()) { groups, invites ->
+        val ours = groups.filter { it.isOurs() }.associateBy { it.groupId }
+        invites.requests.mapNotNull { request ->
+            ours[request.groupId]?.takeIf { request.member !in it.members }?.let { request to it }
+        }
+    }.distinctUntilChanged()
+
+    suspend fun acceptJoinRequest(request: SayLoJoinRequest): Result<Unit> =
+        groupService.changeGroup(request.groupId, name = "", added = setOf(request.member), removed = emptySet()).onSuccess {
+            invites.removeRequest(request)
+            notifications.cancelJoinRequest(SayLoGroupsExtension.chatIdFor(request.groupId), request.member)
+        }
+
+    fun declineJoinRequest(request: SayLoJoinRequest) {
+        invites.decline(request)
+        notifications.cancelJoinRequest(SayLoGroupsExtension.chatIdFor(request.groupId), request.member)
+    }
+
+    private suspend fun SayLoGroup.isOurs(): Boolean = !left && owner == myId()
+
     suspend fun myId(): String = groupService.myId()
 
     suspend fun nameOf(member: String): String = names.nameOf(member.toAccountId())
 
-    suspend fun leaveGroup(groupId: String): Result<Unit> = groupService.leaveGroup(SayLoGroupsExtension.chatIdFor(groupId))
+    suspend fun leaveGroup(groupId: String): Result<Unit> {
+        val chatId = SayLoGroupsExtension.chatIdFor(groupId)
+        return groupService.leaveGroup(chatId).onSuccess { pinnedChats.unpin(chatId) }
+    }
 }

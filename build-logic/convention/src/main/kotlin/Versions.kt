@@ -1,7 +1,7 @@
 import org.gradle.api.Project
 
-private const val DefaultVersionName = "0.1.0-beta.7"
-private const val DefaultVersionCode = 106
+private const val DefaultVersionName = "0.1.0-beta.8"
+private const val DefaultVersionCode = 107
 
 fun Project.computeVersionName(): String = DefaultVersionName
 fun Project.computeVersionCode(): Int = System.getenv("CI_BUILD_ID")?.toIntOrNull() ?: DefaultVersionCode

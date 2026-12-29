@@ -1,5 +1,8 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.list.compose.components
 
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.foundation.lazy.rememberLazyListState
+import io.paritytech.polkadotapp.design.utils.SayLoMotion
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.rememberScrollableState
 import androidx.compose.foundation.gestures.scrollable
@@ -33,6 +36,7 @@ import io.paritytech.polkadotapp.common.R as RCommon
 internal fun ChatListContent(
     state: ChatListUiState,
     onChatClick: (ChatListUiState.ChatItem) -> Unit,
+    onChatLongClick: (ChatListUiState.ChatItem) -> Unit,
     onNewRequestsClick: () -> Unit
 ) {
     val hasContent = state.chats.isNotEmpty() || state.hasNewRequests
@@ -63,8 +67,15 @@ internal fun ChatListContent(
     } else {
         val currentTimestamp by rememberCurrentTimeMillisWithDelay(1.minutes)
 
+        val listState = rememberLazyListState()
+        // Whoever is at the top stays there when a chat moves above the first one.
+        Snapshot.withoutReadObservation {
+            if (listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0) listState.requestScrollToItem(0)
+        }
+
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
+            state = listState,
             contentPadding = WindowInsets(
                 bottom = PolkadotTheme.spacings.medium
             ).add(LocalAppNavigationBarInsets.current).asPaddingValues()
@@ -89,12 +100,13 @@ internal fun ChatListContent(
             ) { i ->
                 val chat = state.chats[i]
 
-                Column(modifier = Modifier.animateItem()) {
+                Column(modifier = Modifier.animateItem(placementSpec = SayLoMotion.smooth())) {
                     PolkadotChatListItem(
                         modifier = Modifier.fillMaxWidth(),
                         chat = chat,
                         currentTimestamp = currentTimestamp,
                         onClick = { onChatClick(chat) },
+                        onLongClick = { onChatLongClick(chat) },
                     )
 
                     if (i < state.chats.lastIndex) {

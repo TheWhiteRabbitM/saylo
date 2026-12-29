@@ -1368,4 +1368,27 @@
     <string name="update_notification_text">Tap to open the download page.</string>
     <string name="update_later">Later</string>
     <string name="update_download">Download</string>
+    <string name="chat_pin">Pin to top</string>
+    <string name="chat_unpin">Unpin</string>
+    <string name="chat_pinned">Pinned</string>
+    <string name="chat_pin_limit">You can pin up to 5 chats. Unpin one to make room.</string>
+    <string name="group_invite_link">Invite with a link</string>
+    <string name="group_invite_description">Whoever opens this link or scans the code can ask to join. You decide who gets in. They see your account and the group name, nothing else.</string>
+    <string name="group_invite_create">Create link</string>
+    <string name="group_invite_share">Share link</string>
+    <string name="group_invite_turn_off">Turn off link</string>
+    <string name="group_invite_turn_off_title">Turn off this link?</string>
+    <string name="group_invite_turn_off_message">It will stop working for everyone. You can create a new one at any time.</string>
+    <string name="group_join_request_text">%1$s asks to join %2$s</string>
+    <string name="group_join_request_more">Others waiting: %1$d</string>
+    <string name="group_join_accept">Accept</string>
+    <string name="group_join_title">Join %1$s?</string>
+    <string name="group_join_description">%1$s, the group admin, gets your request and decides. If you are let in, the members see your name.</string>
+    <string name="group_join_ask">Ask to join</string>
+    <string name="group_join_asked">Request sent. If the admin accepts, the group appears in your chats.</string>
+    <string name="group_join_waiting">%1$s has to accept your chat request first. Your request to join is then sent by itself.</string>
+    <string name="group_join_own">This is the link to your own group.</string>
+    <string name="group_join_no_chat">You have no open chat with the admin of this group, so the request can\'t be sent.</string>
+    <string name="group_join_failed">The request could not be sent. Check your connection and try again.</string>
+    <string name="group_join_welcome">Hi! I\'d like to join the group %1$s.</string>
 </resources>

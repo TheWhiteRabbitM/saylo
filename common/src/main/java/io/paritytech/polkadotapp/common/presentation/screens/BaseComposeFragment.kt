@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.common.presentation.screens
 
+import androidx.compose.foundation.background
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -67,6 +68,8 @@ abstract class BaseComposeFragment<T : BaseViewModel> : Fragment() {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
+                            // Opaque, so the previous screen never shows through during a transition.
+                            .background(PolkadotTheme.colors.bg.surface.main)
                             .semantics { testTagsAsResourceId = true }
                     ) {
                         ObserveViewModelEvents(viewModel, appNotifier)

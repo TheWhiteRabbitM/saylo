@@ -1,5 +1,7 @@
 package io.paritytech.polkadotapp.feature_chats_impl.domain.interactors
 
+import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatId
+import io.paritytech.polkadotapp.feature_chats_impl.domain.pinned.SayLoPinnedChats
 import io.paritytech.polkadotapp.common.domain.model.AccountId
 import io.paritytech.polkadotapp.feature_chats_api.domain.interactors.RemoveContactUseCase
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatRequestId
@@ -14,16 +16,19 @@ class RealRemoveContactUseCase @Inject constructor(
     private val contactsRepository: ContactsRepository,
     private val removedChatsRepository: RemovedChatsRepository,
     private val chatRequestRepository: ChatRequestRepository,
+    private val pinnedChats: SayLoPinnedChats,
 ) : RemoveContactUseCase {
     override suspend fun removeContact(accountId: AccountId) {
         val pendingRequestId = contactsRepository.getContact(accountId)?.pendingChatRequestId
         contactsRepository.deleteContact(accountId)
+        pinnedChats.unpin(ChatId.fromContact(accountId))
         removedChatsRepository.recordRemoval(accountId, System.currentTimeMillis())
         pendingRequestId?.let { recordOutgoingRequestCancellation(it) }
     }
 
     override suspend fun recordRemoteContactRemoval(accountId: AccountId, removedAt: Long) {
         contactsRepository.deleteContact(accountId)
+        pinnedChats.unpin(ChatId.fromContact(accountId))
         removedChatsRepository.recordRemoval(accountId, removedAt)
     }
 

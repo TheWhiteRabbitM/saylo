@@ -2,6 +2,8 @@
 
 package io.paritytech.polkadotapp.design.components.dialog
 
+import androidx.compose.ui.platform.LocalInspectionMode
+import io.paritytech.polkadotapp.design.utils.entrance
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -66,6 +68,7 @@ private fun AlertDialogContent(
     onNegativeButtonClick: () -> Unit,
 ) {
     PolkadotSurface(
+        modifier = Modifier.entrance(animate = !LocalInspectionMode.current, fromScale = 0.92f),
         color = PolkadotTheme.colors.bg.surface.container,
         shape = PolkadotTheme.shapes.extraLarge,
         shadowElevation = DialogShadowElevation

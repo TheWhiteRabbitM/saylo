@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.domain.interactors
 
+import io.paritytech.polkadotapp.feature_chats_impl.domain.pinned.SayLoPinnedChats
 import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoPeerStore
 import io.paritytech.polkadotapp.common.data.memory.ComputationalScope
 import io.paritytech.polkadotapp.feature_calls_api.domain.CallStateTracker
@@ -34,6 +35,12 @@ interface ChatListInteractor {
     fun subscribeDrafts(): Flow<Map<ChatId, ChatDraft>>
 
     fun subscribeSayLoPeers(): Flow<Set<String>>
+
+    fun subscribePinnedChats(): Flow<List<String>>
+
+    fun canPinMore(): Boolean
+
+    fun setPinned(chatId: ChatId, pinned: Boolean)
 }
 
 class RealChatListInteractor @Inject constructor(
@@ -42,6 +49,7 @@ class RealChatListInteractor @Inject constructor(
     private val callStateTracker: CallStateTracker,
     private val chatDraftRepository: ChatDraftRepository,
     private val peerStore: SayLoPeerStore,
+    private val pinnedChats: SayLoPinnedChats,
     private val subscribeActiveChats: SubscribeActiveChatsUseCase,
 ) : ChatListInteractor {
     context(scope: ComputationalScope)
@@ -62,4 +70,12 @@ class RealChatListInteractor @Inject constructor(
     override fun subscribeDrafts(): Flow<Map<ChatId, ChatDraft>> = chatDraftRepository.subscribeDrafts()
 
     override fun subscribeSayLoPeers(): Flow<Set<String>> = peerStore.observe()
+
+    override fun subscribePinnedChats(): Flow<List<String>> = pinnedChats.observe()
+
+    override fun canPinMore(): Boolean = pinnedChats.canPinMore()
+
+    override fun setPinned(chatId: ChatId, pinned: Boolean) {
+        if (pinned) pinnedChats.pin(chatId) else pinnedChats.unpin(chatId)
+    }
 }

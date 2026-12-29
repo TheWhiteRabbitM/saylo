@@ -552,6 +552,7 @@ class ChatFeedViewModel @Inject constructor(
             val actions = menuActionsProvider.getChatMenuActions(
                 userInputState = chatInputState,
                 chatId = chatId,
+                isPinned = interactor.isChatPinned(chatId),
                 isHidden = interactor.isChatHidden(chatId),
                 canHide = interactor.canHideChats(),
             )
@@ -574,6 +575,14 @@ class ChatFeedViewModel @Inject constructor(
                 openGroupId.value = SayLoGroupsExtension.groupIdOf(chatId)
                 null
             }
+            ChatMenuAction.PIN_CHAT -> {
+                if (!interactor.pinChat(chatId)) showMessage(RCommon.string.chat_pin_limit)
+                null
+            }
+            ChatMenuAction.UNPIN_CHAT -> {
+                interactor.unpinChat(chatId)
+                null
+            }
             ChatMenuAction.HIDE_CHAT, ChatMenuAction.UNHIDE_CHAT -> {
                 interactor.setChatHidden(chatId, hidden = action == ChatMenuAction.HIDE_CHAT)
                 null
@@ -588,6 +597,8 @@ class ChatFeedViewModel @Inject constructor(
     }
 
     override val openGroupId = MutableStateFlow<String?>(null)
+
+    override val groupId: String? = SayLoGroupsExtension.groupIdOf(chatId)
 
     override fun onGroupClosed(hasLeft: Boolean) {
         openGroupId.value = null

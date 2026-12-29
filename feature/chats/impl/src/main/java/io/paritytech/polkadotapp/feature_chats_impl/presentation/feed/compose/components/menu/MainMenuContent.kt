@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.menu
 
+import io.paritytech.polkadotapp.design.components.icon.vectors.Pin
 import io.paritytech.polkadotapp.design.components.icon.vectors.PeopleOutline
 import io.paritytech.polkadotapp.design.components.icon.vectors.PollOutlined
 import io.paritytech.polkadotapp.design.components.icon.vectors.ShieldCheck
@@ -65,6 +66,18 @@ fun MainMenuContent(
                 ChatMenuAction.DISAPPEARING -> NovaMenuOption(
                     text = stringResource(RCommon.string.disappearing_title),
                     icon = NovaIcons.Clock,
+                    onClick = { onSayLoAction(action) }
+                )
+
+                ChatMenuAction.PIN_CHAT -> NovaMenuOption(
+                    text = stringResource(RCommon.string.chat_pin),
+                    icon = NovaIcons.Pin,
+                    onClick = { onSayLoAction(action) }
+                )
+
+                ChatMenuAction.UNPIN_CHAT -> NovaMenuOption(
+                    text = stringResource(RCommon.string.chat_unpin),
+                    icon = NovaIcons.Pin,
                     onClick = { onSayLoAction(action) }
                 )
 

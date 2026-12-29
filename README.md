@@ -9,7 +9,7 @@ Free and open source software (FOSS), self-custodial, peer-to-peer where it can 
 SayLo's own code is all open source, but the app still includes a few closed Google libraries inherited from the original: see [Google parts](./PRIVACY.md#google-parts).
 
 > [!WARNING]
-> Version 0.1.0-beta.7 is a test version. Its newest features passed automatic tests but have had little use on real phones. It has not been audited and it uses the real Polkadot network. Don't rely on it where a mistake could put you at risk.
+> Version 0.1.0-beta.8 is a test version. Its newest features passed automatic tests but have had little use on real phones. It has not been audited and it uses the real Polkadot network. Don't rely on it where a mistake could put you at risk.
 
 SayLo is an independent project. It is a modified version of [polkadot-android-community](https://github.com/paritytech/polkadot-android-community), the open source code of the Polkadot app published by Parity, taken at commit `735d7550` (that repository is now archived, and we follow its successor, [trinity-user-agents](https://github.com/paritytech/trinity-user-agents), for fixes) and changed from December 2026 onwards. Parity, the Web3 Foundation and the Polkadot Community Foundation did not make, review or endorse it. If something is wrong with SayLo, please report it here and not to them.
 
@@ -18,6 +18,8 @@ SayLo is an independent project. It is a modified version of [polkadot-android-c
 - One-to-one chat with people on SayLo and on the Polkadot app, end-to-end encrypted
 - View-once messages and photos between SayLo users, and scheduled messages
 - Groups between SayLo users, with photos, voice messages, polls and timers. Members who aren't contacts reach each other through a member who knows both
+- Invite people to a group with a link or a QR code. Whoever made the group decides who gets in
+- Up to five chats pinned at the top of the list
 - A badge on contacts who use SayLo, and a notice when a new version is out
 - Photos, GIFs (also from the keyboard), voice messages, voice and video calls
 - Contact check by scanning a QR code, to be sure nobody is in the middle

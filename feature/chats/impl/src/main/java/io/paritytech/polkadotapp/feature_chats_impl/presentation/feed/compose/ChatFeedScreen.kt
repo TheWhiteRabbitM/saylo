@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose
 
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.groups.compose.FirstJoinRequestCard
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.groups.compose.GroupMembersDialog
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.utils.LocalMessageAuthors
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.input.LocalVoiceInput
@@ -147,6 +148,7 @@ fun ChatFeedScreen(contract: ChatFeedContract) {
         toolbarActions = toolbarActions,
         showPrivacyWarning = showPrivacyWarning,
         usesSayLo = peerUsesSayLo == true,
+        joinRequestCard = { contract.groupId?.let { FirstJoinRequestCard(groupId = it) } },
         highlightEvents = contract.highlightEvents,
         scrollToPosition = contract.scrollToPosition,
         onBackClick = contract::onBackClick,
@@ -240,6 +242,7 @@ private fun ChatFeedScreenInternal(
     toolbarActions: ImmutableList<ChatToolbarAction>,
     showPrivacyWarning: Boolean,
     usesSayLo: Boolean,
+    joinRequestCard: @Composable () -> Unit,
     highlightEvents: Flow<HighlightedMessage>,
     scrollToPosition: Flow<Int>,
     onBackClick: () -> Unit,
@@ -294,6 +297,8 @@ private fun ChatFeedScreenInternal(
                     onPrivacyWarningClick = onPrivacyWarningClick,
                 )
             }
+
+            joinRequestCard()
 
             Box(
                 modifier = Modifier
@@ -420,6 +425,7 @@ private fun ChatFeedPreview() {
                     toolbarActions = persistentListOf(ChatToolbarAction.VIDEO_CALL),
                     showPrivacyWarning = true,
                     usesSayLo = true,
+                    joinRequestCard = {},
                     highlightEvents = emptyFlow(),
                     scrollToPosition = emptyFlow(),
                     onBackClick = {},

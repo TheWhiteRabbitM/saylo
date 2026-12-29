@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.dialog
 
+import io.paritytech.polkadotapp.design.utils.entrance
 import android.content.res.Configuration
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -75,6 +76,7 @@ fun MessageActionMenuDropdown(
                 modifier = Modifier
                     .fillMaxWidth(widthFraction)
                     .padding(horizontal = PolkadotTheme.spacings.mediumIncreased)
+                    .entrance(animate = true, fromScale = 0.92f)
                     .pointerInput(Unit) {
                         detectTapGestures(onTap = {})
                     }

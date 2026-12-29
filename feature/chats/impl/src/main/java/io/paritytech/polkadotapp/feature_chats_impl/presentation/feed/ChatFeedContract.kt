@@ -108,6 +108,9 @@ interface ChatFeedContract {
     /** Who wrote each message, in chats with more than one other person. */
     val messageAuthors: StateFlow<ImmutableMap<ChatMessageId, String>>
     val openGroupId: StateFlow<String?>
+
+    /** Null when this is not a group. */
+    val groupId: String?
     fun onGroupClosed(hasLeft: Boolean)
 
     val messageMarks: StateFlow<ImmutableMap<ChatMessageId, MessageMark>>

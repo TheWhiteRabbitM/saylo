@@ -1,5 +1,11 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.groups.compose
 
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.fadeOut
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import io.paritytech.polkadotapp.common.presentation.privacy.SayLoProtectedWindow
 import androidx.compose.runtime.remember
 import androidx.compose.animation.slideInHorizontally
@@ -41,17 +47,26 @@ import io.paritytech.polkadotapp.design.theme.PolkadotTheme
 internal fun SayLoFullScreenDialog(
     title: String,
     onDismiss: () -> Unit,
+    animateExit: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val shown = remember { MutableTransitionState(false) }
+    var closing by remember { mutableStateOf(false) }
+    shown.targetState = !closing
+    val requestClose = { if (animateExit) closing = true else onDismiss() }
+    if (closing && shown.isIdle && !shown.currentState) {
+        LaunchedEffect(Unit) { onDismiss() }
+    }
+
     Dialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = requestClose,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         SayLoProtectedWindow(onLocked = onDismiss)
-        val shown = remember { MutableTransitionState(false) }.apply { targetState = true }
         AnimatedVisibility(
             visibleState = shown,
             enter = fadeIn(tween(EnterMillis)) + slideInHorizontally(tween(EnterMillis)) { width -> width / 5 },
+            exit = fadeOut(tween(ExitMillis)) + slideOutHorizontally(tween(ExitMillis)) { width -> width / 5 },
         ) {
         PolkadotSurface(
             modifier = Modifier.fillMaxSize(),
@@ -73,7 +88,7 @@ internal fun SayLoFullScreenDialog(
                     PolkadotIconButton(
                         modifier = Modifier.semantics { contentDescription = backDescription },
                         icon = NovaIcons.ArrowLeft,
-                        onClick = onDismiss,
+                        onClick = requestClose,
                         style = PolkadotButtonStyle.ghost(),
                         size = PolkadotIconButtonSize.small(),
                         shape = PolkadotButtonShape.pill,
@@ -93,3 +108,4 @@ internal fun SayLoFullScreenDialog(
 }
 
 private const val EnterMillis = 260
+private const val ExitMillis = 180

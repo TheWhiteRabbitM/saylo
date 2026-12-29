@@ -26,7 +26,7 @@ class ChatMenuActionsProvider @Inject constructor() {
         }
     }
 
-    fun getChatMenuActions(userInputState: ChatUserInputState, chatId: ChatId, isHidden: Boolean, canHide: Boolean): ImmutableList<ChatMenuAction> {
+    fun getChatMenuActions(userInputState: ChatUserInputState, chatId: ChatId, isPinned: Boolean, isHidden: Boolean, canHide: Boolean): ImmutableList<ChatMenuAction> {
         val isGroup = SayLoGroupsExtension.groupIdOf(chatId) != null
         return buildList {
             if (isGroup) {
@@ -40,6 +40,7 @@ class ChatMenuActionsProvider @Inject constructor() {
                 add(ChatMenuAction.SECURITY_CHECK)
                 add(ChatMenuAction.DISAPPEARING)
             }
+            add(if (isPinned) ChatMenuAction.UNPIN_CHAT else ChatMenuAction.PIN_CHAT)
             if (canHide || isHidden) add(if (isHidden) ChatMenuAction.UNHIDE_CHAT else ChatMenuAction.HIDE_CHAT)
             if (isGroup) return@buildList
 

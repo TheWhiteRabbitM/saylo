@@ -22,6 +22,7 @@ data class ChatListUiState(
         val isMuted: Boolean,
         val hasReaction: Boolean,
         val usesSayLo: Boolean,
+        val isPinned: Boolean,
     ) {
         val uniqueKey: String = chatId.value.value.toHexString()
     }

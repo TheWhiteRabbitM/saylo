@@ -1,5 +1,8 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.messages.components
 
+import io.paritytech.polkadotapp.design.utils.entrance
+import io.paritytech.polkadotapp.design.utils.SayLoMotion
+import androidx.compose.runtime.key
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -22,6 +25,7 @@ import kotlinx.collections.immutable.persistentListOf
 fun MessageReactions(
     modifier: Modifier = Modifier,
     reactions: ImmutableList<ChatMessageUiModel.Reaction>,
+    animateNew: Boolean = false,
     onReactionClick: (String) -> Unit,
 ) {
     FlowRow(
@@ -30,24 +34,29 @@ fun MessageReactions(
         verticalArrangement = Arrangement.spacedBy(PolkadotTheme.spacings.tiny)
     ) {
         reactions.forEach { reaction ->
-            ReactionChip(
-                emoji = reaction.emoji,
-                count = reaction.count,
-                isReactedByTheUser = reaction.reactedByUser,
-                onClick = { onReactionClick(reaction.emoji) },
-            )
+            key(reaction.emoji) {
+                ReactionChip(
+                    modifier = Modifier.entrance(animate = animateNew, fromScale = 0.3f, spec = SayLoMotion.lively()),
+                    emoji = reaction.emoji,
+                    count = reaction.count,
+                    isReactedByTheUser = reaction.reactedByUser,
+                    onClick = { onReactionClick(reaction.emoji) },
+                )
+            }
         }
     }
 }
 
 @Composable
 private fun ReactionChip(
+    modifier: Modifier,
     emoji: String,
     count: Int,
     isReactedByTheUser: Boolean,
     onClick: () -> Unit,
 ) {
     PolkadotSurface(
+        modifier = modifier,
         shape = PolkadotTheme.shapes.full,
         color = if (isReactedByTheUser) PolkadotTheme.colors.bg.surface.container else PolkadotTheme.colors.bg.action.tertiary,
         border = BorderStroke(PolkadotTheme.borders.default, PolkadotTheme.colors.stroke.cutout),

@@ -1,5 +1,7 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.list.compose
 
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.groups.compose.FirstJoinRequestCard
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.list.compose.components.ChatListItemMenu
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.update.SayLoUpdateCard
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.newChat.NewChatDialog
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.groups.compose.NewGroupDialog
@@ -58,15 +60,27 @@ fun ChatListScreen() {
     val groupsState by groupsViewModel.state.collectAsStateWithLifecycle()
     var newChatOpen by remember { mutableStateOf(false) }
     var newGroupOpen by remember { mutableStateOf(false) }
+    var chatWithMenu by remember { mutableStateOf<ChatListUiState.ChatItem?>(null) }
 
     ChatListScreenInternal(
         loadingState = state,
         onAddContactClick = viewModel::onAddContactClick,
         onNewChatClick = { newChatOpen = true },
         onChatClick = viewModel::onChatClick,
+        onChatLongClick = { chatWithMenu = it },
         onNewRequestsClick = viewModel::onNewRequestsClick,
         onSearchBarClick = viewModel::onSearchBarClick,
-        updateCard = { SayLoUpdateCard() },
+        updateCard = {
+            SayLoUpdateCard()
+            FirstJoinRequestCard(groupId = null)
+        },
+    )
+
+    ChatListItemMenu(
+        chat = chatWithMenu,
+        canPinMore = viewModel::canPinMore,
+        onPinnedChange = viewModel::onPinnedChange,
+        onDismiss = { chatWithMenu = null },
     )
 
     if (newChatOpen) {
@@ -100,6 +114,7 @@ private fun ChatListScreenInternal(
     onAddContactClick: () -> Unit,
     onNewChatClick: () -> Unit,
     onChatClick: (ChatListUiState.ChatItem) -> Unit,
+    onChatLongClick: (ChatListUiState.ChatItem) -> Unit,
     onNewRequestsClick: () -> Unit,
     onSearchBarClick: () -> Unit,
     updateCard: @Composable () -> Unit,
@@ -135,6 +150,7 @@ private fun ChatListScreenInternal(
                         ChatListContent(
                             state = loadingState.data,
                             onChatClick = onChatClick,
+                            onChatLongClick = onChatLongClick,
                             onNewRequestsClick = onNewRequestsClick
                         )
                     },
@@ -200,6 +216,7 @@ private fun ChatListScreenPreview() {
             onAddContactClick = {},
             onNewChatClick = {},
             onChatClick = {},
+            onChatLongClick = {},
             onNewRequestsClick = {},
             onSearchBarClick = {},
             updateCard = {},

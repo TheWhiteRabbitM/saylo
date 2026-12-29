@@ -1,5 +1,9 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.groups.compose
 
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.ImmutableList
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.groups.JoinRequestUiModel
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.groups.JoinRequestsViewModel
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -52,14 +56,30 @@ internal fun GroupMembersDialog(
     val viewModel = hiltViewModel<GroupMembersViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
     var isAdding by rememberSaveable { mutableStateOf(false) }
+    var isInviting by rememberSaveable { mutableStateOf(false) }
+    val joinRequestsViewModel = hiltViewModel<JoinRequestsViewModel>()
+    val joinRequests by joinRequestsViewModel.requests.collectAsStateWithLifecycle()
     var removing by remember { mutableStateOf<GroupMemberUiModel?>(null) }
     var isLeaving by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(groupId) { viewModel.onOpen(groupId) }
 
     SayLoFullScreenDialog(
-        title = stringResource(if (isAdding) RCommon.string.groups_add_members else RCommon.string.groups_info_title),
-        onDismiss = { if (isAdding) isAdding = false else onClose(false) },
+        title = stringResource(
+            when {
+                isAdding -> RCommon.string.groups_add_members
+                isInviting -> RCommon.string.group_invite_link
+                else -> RCommon.string.groups_info_title
+            }
+        ),
+        onDismiss = {
+            when {
+                isAdding -> isAdding = false
+                isInviting -> isInviting = false
+                else -> onClose(false)
+            }
+        },
+        animateExit = !isAdding && !isInviting,
     ) {
         state?.let { group ->
             if (isAdding) {
@@ -68,9 +88,20 @@ internal fun GroupMembersDialog(
                     onToggle = { viewModel.onToggleContact(it.accountId) },
                     onAdd = { viewModel.onAddSelected { isAdding = false } },
                 )
+            } else if (isInviting) {
+                InviteLinkContent(
+                    link = group.inviteLink,
+                    onCreate = viewModel::onCreateLink,
+                    onShare = viewModel::onShareLink,
+                    onTurnOff = viewModel::onTurnOffLink,
+                )
             } else {
                 MembersContent(
                     state = group,
+                    joinRequests = joinRequests.filter { it.request.groupId == groupId }.toImmutableList(),
+                    onAcceptRequest = { joinRequestsViewModel.onAccept(it.request) },
+                    onDeclineRequest = { joinRequestsViewModel.onDecline(it.request) },
+                    onInviteClick = { isInviting = true },
                     onRename = viewModel::onRename,
                     onAddClick = { isAdding = true },
                     onRemoveClick = { removing = it },
@@ -110,6 +141,10 @@ internal fun GroupMembersDialog(
 @Composable
 private fun ColumnScope.MembersContent(
     state: GroupMembersUiState,
+    joinRequests: ImmutableList<JoinRequestUiModel>,
+    onAcceptRequest: (JoinRequestUiModel) -> Unit,
+    onDeclineRequest: (JoinRequestUiModel) -> Unit,
+    onInviteClick: () -> Unit,
     onRename: (String) -> Unit,
     onAddClick: () -> Unit,
     onRemoveClick: (GroupMemberUiModel) -> Unit,
@@ -134,6 +169,14 @@ private fun ColumnScope.MembersContent(
     )
 
     LazyColumn(modifier = Modifier.weight(1f)) {
+        items(joinRequests, key = { "request:${it.request.member}" }) { request ->
+            JoinRequestCard(
+                model = request,
+                moreCount = 0,
+                onAccept = { onAcceptRequest(request) },
+                onDecline = { onDeclineRequest(request) },
+            )
+        }
         items(state.members, key = { it.id }) { member ->
             MemberRow(
                 member = member,
@@ -152,6 +195,9 @@ private fun ColumnScope.MembersContent(
         if (state.canManage) {
             PolkadotButton(modifier = Modifier.fillMaxWidth(), loading = state.isChanging, onClick = onAddClick) {
                 NovaText(text = stringResource(RCommon.string.groups_add_members))
+            }
+            PolkadotButton(modifier = Modifier.fillMaxWidth(), style = PolkadotButtonStyle.secondary(), onClick = onInviteClick) {
+                NovaText(text = stringResource(RCommon.string.group_invite_link))
             }
         }
         PolkadotButton(modifier = Modifier.fillMaxWidth(), style = PolkadotButtonStyle.ghost(), onClick = onLeaveClick) {
@@ -280,7 +326,7 @@ private fun ChangeFailedText() {
 }
 
 @Composable
-private fun ConfirmationDialog(
+internal fun ConfirmationDialog(
     title: String,
     message: String,
     confirm: String,

@@ -1,5 +1,7 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.messages
 
+import androidx.compose.runtime.getValue
+import io.paritytech.polkadotapp.design.utils.rememberSettled
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.utils.LocalMessageAuthors
 import io.paritytech.polkadotapp.design.components.text.NovaText
 import androidx.compose.ui.text.style.TextOverflow
@@ -111,6 +113,7 @@ fun ChatMessageContainer(
                         }
                     }
 
+                    val settled by rememberSettled()
                     if (reactions.isNotEmpty()) {
                         val overlapDp = PolkadotTheme.spacings.tiny
 
@@ -126,6 +129,7 @@ fun ChatMessageContainer(
                                 }
                                 .padding(horizontal = PolkadotTheme.spacings.extraMedium),
                             reactions = reactions,
+                            animateNew = settled,
                             onReactionClick = { emoji -> onMessageAction(MessageAction.Reaction(message, emoji)) }
                         )
                     }

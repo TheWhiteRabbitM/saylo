@@ -1,5 +1,7 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.groups
 
+import io.paritytech.polkadotapp.common.utils.combineToPair
+import io.paritytech.polkadotapp.common.presentation.sharing.SharingManager
 import androidx.compose.runtime.Immutable
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.paritytech.polkadotapp.common.domain.model.AccountId
@@ -46,12 +48,14 @@ data class GroupMembersUiState(
     val canManage: Boolean,
     val isChanging: Boolean,
     val hasFailed: Boolean,
+    val inviteLink: String?,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class GroupMembersViewModel @Inject constructor(
     private val interactor: GroupsInteractor,
+    private val sharingManager: SharingManager,
 ) : BaseViewModel() {
     private class Change(val isRunning: Boolean, val hasFailed: Boolean)
 
@@ -78,7 +82,15 @@ class GroupMembersViewModel @Inject constructor(
         }.sortedForPicking()
     }
 
-    val state: StateFlow<GroupMembersUiState?> = combine(group, members, candidates, selected, change) { group, members, candidates, selected, change ->
+    private val inviteLink = groupId.filterNotNull().flatMapLatest(interactor::observeInviteLink)
+
+    val state: StateFlow<GroupMembersUiState?> = combine(
+        group,
+        members,
+        candidates,
+        selected,
+        combineToPair(change, inviteLink),
+    ) { group, members, candidates, selected, (change, inviteLink) ->
         GroupMembersUiState(
             name = group.name,
             members = members.toImmutableList(),
@@ -87,6 +99,7 @@ class GroupMembersViewModel @Inject constructor(
             canManage = !group.left && group.owner == interactor.myId(),
             isChanging = change.isRunning,
             hasFailed = change.hasFailed,
+            inviteLink = inviteLink,
         )
     }.stateIn(scope = this, started = SharingStarted.Eagerly, initialValue = null)
 
@@ -108,6 +121,18 @@ class GroupMembersViewModel @Inject constructor(
     fun onRemove(member: GroupMemberUiModel) = changeGroup(removed = setOf(member.id)) {}
 
     fun onRename(name: String) = changeGroup(name = name) {}
+
+    fun onCreateLink() = launchUnit {
+        val groupId = groupId.value ?: return@launchUnit
+        interactor.createInviteLink(groupId)
+            .onFailure { change.value = Change(isRunning = false, hasFailed = true) }
+    }
+
+    fun onTurnOffLink() {
+        groupId.value?.let(interactor::turnOffInviteLink)
+    }
+
+    fun onShareLink(link: String) = sharingManager.shareText(link)
 
     fun onLeave(onDone: () -> Unit) = launchUnit {
         val groupId = groupId.value ?: return@launchUnit

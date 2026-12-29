@@ -1,5 +1,10 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.messages.components
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import io.paritytech.polkadotapp.design.utils.rememberSettled
+import io.paritytech.polkadotapp.design.utils.entrance
+import io.paritytech.polkadotapp.design.utils.SayLoMotion
 import io.paritytech.polkadotapp.design.theme.SayLoChatColors
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -99,17 +104,24 @@ private fun MessageTimestampContent(
         if (message.direction == ChatMessageUiModel.Direction.OUTGOING) {
             val isFailed = message.status == ChatMessageUiModel.Status.FAILED
 
-            NovaIcon(
-                modifier = Modifier.size(12.dp),
-                imageVector = when (message.status) {
-                    ChatMessageUiModel.Status.PENDING -> MessageStatusPending
-                    ChatMessageUiModel.Status.SENT,
-                    ChatMessageUiModel.Status.DELIVERED -> MessageStatusSent
-                    ChatMessageUiModel.Status.SEEN -> MessageStatusRead
-                    ChatMessageUiModel.Status.FAILED -> MessageStatusFailed
-                },
-                tint = if (isFailed) PolkadotTheme.colors.fg.error else iconColor
-            )
+            val statusIcon = when (message.status) {
+                ChatMessageUiModel.Status.PENDING -> MessageStatusPending
+                ChatMessageUiModel.Status.SENT,
+                ChatMessageUiModel.Status.DELIVERED -> MessageStatusSent
+                ChatMessageUiModel.Status.SEEN -> MessageStatusRead
+                ChatMessageUiModel.Status.FAILED -> MessageStatusFailed
+            }
+            val settled by rememberSettled()
+
+            key(statusIcon) {
+                NovaIcon(
+                    modifier = Modifier
+                        .entrance(animate = settled, fromScale = 0.5f, spec = SayLoMotion.lively())
+                        .size(12.dp),
+                    imageVector = statusIcon,
+                    tint = if (isFailed) PolkadotTheme.colors.fg.error else iconColor
+                )
+            }
         }
     }
 }

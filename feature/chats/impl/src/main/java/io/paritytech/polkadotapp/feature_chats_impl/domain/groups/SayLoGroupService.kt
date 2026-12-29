@@ -1,5 +1,8 @@
 package io.paritytech.polkadotapp.feature_chats_impl.domain.groups
 
+import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.invite.SayLoJoinRequest
+import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.invite.SayLoGroupLink
+import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.invite.SayLoGroupInvites
 import io.paritytech.polkadotapp.common.R as RCommon
 import dagger.hilt.android.qualifiers.ApplicationContext
 import android.content.Context
@@ -68,6 +71,7 @@ class SayLoGroupService @Inject internal constructor(
     private val fileDownloadRepository: FileDownloadRepository,
     private val fileDownloadStarter: FileDownloadStarter,
     private val notifier: Lazy<ChatPushNotificationHandler>,
+    private val invites: SayLoGroupInvites,
 ) {
     private val mutex = Mutex()
     private val chatEngine: ChatEngine get() = chatEngineLazy.get()
@@ -274,13 +278,50 @@ class SayLoGroupService @Inject internal constructor(
         runCancellableCatching {
             val senderId = sender.accountId.hex()
             val relayed = envelope.relayed
-            if (relayed != null) {
+            if (envelope.type == SayLoGroupEnvelope.Type.ASK) {
+                if (!sender.isBlocked) handleAsk(sender.accountId, token = envelope.groupId)
+            } else if (relayed != null) {
                 handleRelayed(senderId, received, envelope.groupId, relayed)
             } else if (envelope.type != SayLoGroupEnvelope.Type.RELAY) {
                 store.get(envelope.groupId)?.let { learnFrom(it, senderId, envelope) }
                 handle(senderId, received, envelope, ourId = ourIdFor(sender))
             }
         }.onFailure { Timber.w(it, "SayLo group envelope from ${sender.accountId} dropped") }
+    }
+
+    suspend fun createInviteLink(groupId: String): Result<Unit> = runCancellableCatching {
+        require(activeGroup(groupId).owner == myId()) { "Only the owner can invite with a link" }
+        invites.createToken(groupId)
+    }
+
+    suspend fun askToJoin(link: SayLoGroupLink): Result<Unit> = runCancellableCatching {
+        val ask = SayLoGroupEnvelope(
+            type = SayLoGroupEnvelope.Type.ASK,
+            groupId = link.token,
+            name = link.groupName,
+            members = emptyList(),
+            messageId = null,
+            text = null,
+        )
+        chatEngine.sendUserMessage(
+            chatId = ChatId.fromContact(link.owner.toAccountId()),
+            content = ChatMessage.Content.Text(ask.toWireText("")),
+        )
+    }
+
+    private suspend fun handleAsk(sender: AccountId, token: String) {
+        val group = invites.groupOf(token)?.let(store::get)?.takeIf { !it.left && it.owner == myId() } ?: return
+        val senderId = sender.hex()
+
+        // They may have lost the group, for instance with a new phone.
+        if (senderId in group.members) {
+            invite(group, setOf(senderId))
+            return
+        }
+        if (!invites.addRequest(SayLoJoinRequest(group.groupId, senderId))) return
+
+        runCancellableCatching { notifier.get().notifyJoinRequest(group.groupId, senderId, names.nameOf(sender), group.name) }
+            .onFailure { Timber.w(it, "Request to join not notified") }
     }
 
     private suspend fun handleRelayed(senderId: String, received: ChatMessage, groupId: String, relayed: SayLoGroupEnvelope.Relayed) {
@@ -421,7 +462,8 @@ class SayLoGroupService @Inject internal constructor(
                 if (known.owner == myId()) confirmMembers(remaining)
             }
 
-            // What they say about the group itself has already been taken in.
+            // What they say about the group itself has already been taken in; ASK never gets here.
+            SayLoGroupEnvelope.Type.ASK,
             SayLoGroupEnvelope.Type.INVITE,
             SayLoGroupEnvelope.Type.JOIN,
             SayLoGroupEnvelope.Type.UPDATE,
@@ -747,4 +789,4 @@ private val TEXT_CARRIERS = setOf(
 private val EARLY_TYPES = setOf(SayLoGroupEnvelope.Type.MESSAGE, SayLoGroupEnvelope.Type.MEDIA, SayLoGroupEnvelope.Type.POLL)
 
 private val RELAYED_TYPES = SayLoGroupEnvelope.Type.entries.toSet() -
-    setOf(SayLoGroupEnvelope.Type.RELAY, SayLoGroupEnvelope.Type.INVITE, SayLoGroupEnvelope.Type.JOIN)
+    setOf(SayLoGroupEnvelope.Type.ASK, SayLoGroupEnvelope.Type.RELAY, SayLoGroupEnvelope.Type.INVITE, SayLoGroupEnvelope.Type.JOIN)

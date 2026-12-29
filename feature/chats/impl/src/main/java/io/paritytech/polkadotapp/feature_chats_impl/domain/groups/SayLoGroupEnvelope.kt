@@ -32,7 +32,10 @@ data class SayLoGroupEnvelope(
     enum class Type(val wire: String) {
         INVITE("invite"), JOIN("join"), MESSAGE("msg"), LEAVE("leave"),
         POLL("poll"), VOTE("vote"), REACT("react"), UNREACT("unreact"), EDIT("edit"), DELETE("delete"),
-        MEDIA("media"), UPDATE("update"), RELAY("relay");
+        MEDIA("media"), UPDATE("update"), RELAY("relay"),
+
+        /** Somebody with an invite link asks to be let in; the group id is the token of the link. */
+        ASK("ask");
 
         companion object {
             fun fromWire(value: String): Type? = entries.firstOrNull { it.wire == value }

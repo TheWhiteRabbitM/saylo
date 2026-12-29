@@ -1355,4 +1355,27 @@
     <string name="update_notification_text">Toca para abrir la página de descarga.</string>
     <string name="update_later">Más tarde</string>
     <string name="update_download">Descargar</string>
+    <string name="chat_pin">Fijar arriba</string>
+    <string name="chat_unpin">Dejar de fijar</string>
+    <string name="chat_pinned">Fijado arriba</string>
+    <string name="chat_pin_limit">Puedes fijar hasta 5 chats. Quita uno para hacer sitio.</string>
+    <string name="group_invite_link">Invitar con un enlace</string>
+    <string name="group_invite_description">Quien abra el enlace o escanee el código puede pedir entrar. Tú decides quién entra. Ve tu cuenta y el nombre del grupo, nada más.</string>
+    <string name="group_invite_create">Crear enlace</string>
+    <string name="group_invite_share">Compartir enlace</string>
+    <string name="group_invite_turn_off">Desactivar enlace</string>
+    <string name="group_invite_turn_off_title">¿Desactivar este enlace?</string>
+    <string name="group_invite_turn_off_message">Dejará de funcionar para todos. Puedes crear uno nuevo cuando quieras.</string>
+    <string name="group_join_request_text">%1$s pide entrar en %2$s</string>
+    <string name="group_join_request_more">Otros en espera: %1$d</string>
+    <string name="group_join_accept">Aceptar</string>
+    <string name="group_join_title">¿Entrar en %1$s?</string>
+    <string name="group_join_description">%1$s, admin del grupo, recibe tu solicitud y decide. Si entras, los miembros ven tu nombre.</string>
+    <string name="group_join_ask">Pedir entrar</string>
+    <string name="group_join_asked">Solicitud enviada. Si el admin acepta, el grupo aparece en tus chats.</string>
+    <string name="group_join_waiting">%1$s tiene que aceptar antes tu solicitud de chat. Después, la solicitud para entrar se envía sola.</string>
+    <string name="group_join_own">Este es el enlace de tu propio grupo.</string>
+    <string name="group_join_no_chat">No tienes un chat abierto con el admin de este grupo, así que la solicitud no puede enviarse.</string>
+    <string name="group_join_failed">No se pudo enviar la solicitud. Comprueba la conexión e inténtalo de nuevo.</string>
+    <string name="group_join_welcome">¡Hola! Me gustaría entrar en el grupo %1$s.</string>
 </resources>

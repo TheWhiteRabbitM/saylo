@@ -21,6 +21,7 @@ class ChatFeedInteractorTest {
         messageLifecycle = mockk(relaxed = true),
         messageDeletion = mockk(),
         privacy = mockk(relaxed = true),
+        pinnedChats = mockk(relaxed = true),
         securityCheck = mockk(relaxed = true),
         scheduledMessages = mockk(relaxed = true),
         accountRepository = mockk(relaxed = true),

@@ -1370,4 +1370,27 @@
     <string name="update_notification_text">Touchez pour ouvrir la page de téléchargement.</string>
     <string name="update_later">Plus tard</string>
     <string name="update_download">Télécharger</string>
+    <string name="chat_pin">Épingler en haut</string>
+    <string name="chat_unpin">Ne plus épingler</string>
+    <string name="chat_pinned">Épinglée en haut</string>
+    <string name="chat_pin_limit">Vous pouvez épingler 5 conversations au maximum. Retirez-en une pour faire de la place.</string>
+    <string name="group_invite_link">Inviter avec un lien</string>
+    <string name="group_invite_description">Toute personne qui ouvre le lien ou scanne le code peut demander à entrer. Vous décidez qui entre. Elle voit votre compte et le nom du groupe, rien d\'autre.</string>
+    <string name="group_invite_create">Créer un lien</string>
+    <string name="group_invite_share">Partager le lien</string>
+    <string name="group_invite_turn_off">Désactiver le lien</string>
+    <string name="group_invite_turn_off_title">Désactiver ce lien ?</string>
+    <string name="group_invite_turn_off_message">Il ne fonctionnera plus pour personne. Vous pouvez en créer un nouveau à tout moment.</string>
+    <string name="group_join_request_text">%1$s demande à rejoindre %2$s</string>
+    <string name="group_join_request_more">Autres en attente : %1$d</string>
+    <string name="group_join_accept">Accepter</string>
+    <string name="group_join_title">Rejoindre %1$s ?</string>
+    <string name="group_join_description">%1$s, admin du groupe, reçoit votre demande et décide. Si vous entrez, les membres voient votre nom.</string>
+    <string name="group_join_ask">Demander à entrer</string>
+    <string name="group_join_asked">Demande envoyée. Si l\'admin accepte, le groupe apparaît dans vos conversations.</string>
+    <string name="group_join_waiting">%1$s doit d\'abord accepter votre demande de conversation. La demande pour rejoindre le groupe part ensuite toute seule.</string>
+    <string name="group_join_own">C\'est le lien de votre propre groupe.</string>
+    <string name="group_join_no_chat">Vous n\'avez pas de conversation ouverte avec l\'admin de ce groupe, la demande ne peut donc pas être envoyée.</string>
+    <string name="group_join_failed">La demande n\'a pas pu être envoyée. Vérifiez la connexion et réessayez.</string>
+    <string name="group_join_welcome">Bonjour ! J\'aimerais rejoindre le groupe %1$s.</string>
 </resources>

@@ -40,6 +40,23 @@ internal class ChatNotificationPublisher @Inject constructor(
         publishSummaryNotification(channel.id, channel)
     }
 
+    /** Opens the group, where the request can be answered. */
+    fun publishJoinRequest(groupChatId: ChatId, member: String, title: String, text: String) {
+        val channel = PolkadotNotificationChannel.CHAT
+        val notification = NotificationCompat.Builder(appContext, channel.id)
+            .setupDefaultNotification(deepLink = chatDeeplinkMapper.toDeeplink(groupChatId))
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setAutoCancel(true)
+            .setCategory(Notification.CATEGORY_SOCIAL)
+            .build()
+
+        publish(joinRequestNotificationId(groupChatId, member), channel, notification)
+    }
+
+    fun cancelJoinRequest(groupChatId: ChatId, member: String) = cancel(joinRequestNotificationId(groupChatId, member))
+
     fun cancelChatNotification(chatId: ChatId) {
         val notificationId = chatId.toNotificationId()
 
@@ -130,6 +147,8 @@ internal class ChatNotificationPublisher @Inject constructor(
 
             isSameGroup && isNotSummary && isNotTheDeletedOne
         }
+
+    private fun joinRequestNotificationId(groupChatId: ChatId, member: String): Int = "join:${groupChatId.toNotificationId()}:$member".hashCode()
 
     private fun ChatId.toNotificationId(): Int = this.value.value.contentHashCode()
 }

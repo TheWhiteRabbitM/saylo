@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.domain.interactors
 
+import io.paritytech.polkadotapp.feature_chats_impl.domain.pinned.SayLoPinnedChats
 import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.hex
 import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoPeerStore
 import io.paritytech.polkadotapp.feature_chats_impl.domain.calls.SayLoCallNotice
@@ -105,6 +106,7 @@ class ChatFeedInteractor @Inject internal constructor(
     private val messageLifecycle: SayLoMessageLifecycle,
     private val messageDeletion: SayLoMessageDeletion,
     private val privacy: SayLoPrivacy,
+    private val pinnedChats: SayLoPinnedChats,
     private val securityCheck: SayLoSecurityCheck,
     private val noPushHint: SayLoNoPushHint,
     private val callNotice: SayLoCallNotice,
@@ -289,6 +291,12 @@ class ChatFeedInteractor @Inject internal constructor(
 
     fun setChatHidden(chatId: ChatId, hidden: Boolean) = privacy.setHidden(chatId.privacyKey(), hidden)
 
+    fun isChatPinned(chatId: ChatId): Boolean = pinnedChats.isPinned(chatId)
+
+    fun pinChat(chatId: ChatId): Boolean = pinnedChats.pin(chatId)
+
+    fun unpinChat(chatId: ChatId) = pinnedChats.unpin(chatId)
+
     suspend fun securityCode(chatId: ChatId): Pair<String, Boolean>? {
         val contactId = (chatId.chatVariant() as? ChatVariant.Contact)?.contactAccountId ?: return null
         val contact = contactsRepository.getContact(contactId) ?: return null
@@ -419,6 +427,7 @@ class ChatFeedInteractor @Inject internal constructor(
                 identitySigningConsent.revoke(contactChat.contactAccountId)
             }
             releaseChatSigner(contactChat.contactAccountId)
+            pinnedChats.unpin(chatId)
         }
     }
 

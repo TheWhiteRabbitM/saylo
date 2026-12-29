@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.design.components.button.default
 
+import io.paritytech.polkadotapp.design.utils.pressScale
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.LocalIndication
@@ -233,7 +234,9 @@ internal fun PolkadotButtonInternal(
     ) {
         PolkadotSurface(
             onClick = onClick,
-            modifier = modifier.semantics { role = Role.Button },
+            modifier = modifier
+                .pressScale(resolvedInteractionSource)
+                .semantics { role = Role.Button },
             enabled = enabled,
             shape = shape,
             brush = containerBrush,

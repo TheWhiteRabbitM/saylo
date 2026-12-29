@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.data.notifications
 
+import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.SayLoGroupsExtension
 import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.withoutAuthorLine
 import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.authorLine
 import io.paritytech.polkadotapp.feature_chats_impl.domain.calls.missedCalls
@@ -239,6 +240,22 @@ internal class ChatPushNotificationHandler @Inject constructor(
         publishIncomingMessageNotification(chatId, groupName) {
             message.content.withoutAuthorLine().toMessageText(chatId)?.let { "${message.content.authorLine()}: $it" }
         }
+    }
+
+    fun notifyJoinRequest(groupId: String, member: String, memberName: String, groupName: String) {
+        val groupChatId = SayLoGroupsExtension.chatIdFor(groupId)
+        val masked = privacy.shouldMaskNotification(groupChatId.privacyKey())
+
+        chatNotificationPublisher.publishJoinRequest(
+            groupChatId = groupChatId,
+            member = member,
+            title = if (masked) appContext.getString(RCommon.string.app_brand_name) else groupName,
+            text = if (masked) {
+                appContext.getString(RCommon.string.privacy_notification_masked)
+            } else {
+                appContext.getString(RCommon.string.group_join_request_text, memberName, groupName)
+            },
+        )
     }
 
     private suspend fun publishIncomingMessageNotification(

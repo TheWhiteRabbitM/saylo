@@ -1,5 +1,11 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.messages.components
 
+import androidx.compose.ui.text.LinkInteractionListener
+import androidx.compose.ui.platform.LocalContext
+import android.net.Uri
+import android.content.Intent
+import android.content.Context
+import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.invite.SayLoGroupLink
 import android.text.SpannableString
 import android.text.style.URLSpan
 import android.text.util.Linkify
@@ -202,6 +208,7 @@ private fun rememberTextWithLinks(
     text: String,
     direction: ChatMessageUiModel.Direction
 ): AnnotatedString {
+    val context = LocalContext.current
     return remember(text, direction) {
         val spannable = SpannableString(text)
         LinkifyCompat.addLinks(spannable, Linkify.WEB_URLS or Linkify.EMAIL_ADDRESSES)
@@ -212,6 +219,8 @@ private fun rememberTextWithLinks(
             spannable.getSpans(0, spannable.length, URLSpan::class.java).forEach { span ->
                 val start = spannable.getSpanStart(span)
                 val end = spannable.getSpanEnd(span)
+
+                val groupLink = SayLoGroupLink.parse(span.url)
 
                 addLink(
                     url = LinkAnnotation.Url(
@@ -224,7 +233,8 @@ private fun rememberTextWithLinks(
                             style = SpanStyle(
                                 textDecoration = TextDecoration.Underline
                             )
-                        )
+                        ),
+                        linkInteractionListener = groupLink?.let { link -> LinkInteractionListener { context.openInSayLo(link) } },
                     ),
                     start = start,
                     end = end
@@ -232,6 +242,10 @@ private fun rememberTextWithLinks(
             }
         }
     }
+}
+
+private fun Context.openInSayLo(link: SayLoGroupLink) {
+    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link.toAppUrl())).setPackage(packageName))
 }
 
 private fun normalize(url: String): String = if (!url.startsWith("http://") && !url.startsWith("https://")) {

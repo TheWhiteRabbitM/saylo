@@ -16,9 +16,14 @@ import io.paritytech.polkadotapp.common.presentation.keyboard.KeyboardImage
 import io.paritytech.polkadotapp.common.presentation.keyboard.ReceiveKeyboardImages
 import io.paritytech.polkadotapp.common.presentation.privacy.IncognitoKeyboard
 import io.paritytech.polkadotapp.design.components.icon.vectors.Send
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import io.paritytech.polkadotapp.design.utils.SayLoMotion
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -82,49 +87,65 @@ internal fun ChatInputField(
             }
         }
 
-        if (text.isEmpty() && onVoiceStart != null) {
-            VoiceStartButton(onClick = onVoiceStart)
+        val action = when {
+            text.isNotEmpty() -> InputAction.Send
+            onVoiceStart != null -> InputAction.Voice
+            else -> InputAction.None
         }
 
-        AnimatedVisibility(
+        AnimatedContent(
             modifier = Modifier.align(Alignment.Bottom),
-            visible = text.isNotEmpty(),
-            enter = scaleIn(),
-            exit = scaleOut()
-        ) {
-            val onSendLongPress = LocalSendLongPress.current
-            val haptics = LocalHapticFeedback.current
-            Box(
-                modifier = Modifier
-                    .padding(PolkadotTheme.spacings.small)
-                    .testTag(ChatTestTags.CHAT_SEND_BUTTON)
-                    .size(36.dp)
-                    .clip(PolkadotTheme.shapes.full)
-                    .background(PolkadotTheme.colors.bg.action.primary)
-                    .combinedClickable(
-                        role = Role.Button,
-                        onClickLabel = stringResource(RCommon.string.common_send),
-                        onLongClickLabel = onSendLongPress?.let { stringResource(RCommon.string.schedule_send_title) },
-                        onClick = onSendAction,
-                        onLongClick = onSendLongPress?.let { action ->
-                            {
-                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                action()
-                            }
-                        },
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    modifier = Modifier.size(18.dp),
-                    imageVector = NovaIcons.Send,
-                    contentDescription = stringResource(RCommon.string.common_send),
-                    tint = PolkadotTheme.colors.fg.staticWhite,
-                )
+            targetState = action,
+            transitionSpec = {
+                (scaleIn(SayLoMotion.lively(), initialScale = 0.5f) + fadeIn()) togetherWith
+                    (scaleOut(targetScale = 0.5f) + fadeOut()) using SizeTransform(clip = false)
+            },
+            contentAlignment = Alignment.Center,
+            label = "inputAction",
+        ) { shownAction ->
+            when (shownAction) {
+                InputAction.None -> Unit
+
+                InputAction.Voice -> VoiceStartButton(onClick = { onVoiceStart?.invoke() })
+
+                InputAction.Send -> {
+                    val onSendLongPress = LocalSendLongPress.current
+                    val haptics = LocalHapticFeedback.current
+                    Box(
+                        modifier = Modifier
+                            .padding(PolkadotTheme.spacings.small)
+                            .testTag(ChatTestTags.CHAT_SEND_BUTTON)
+                            .size(36.dp)
+                            .clip(PolkadotTheme.shapes.full)
+                            .background(PolkadotTheme.colors.bg.action.primary)
+                            .combinedClickable(
+                                role = Role.Button,
+                                onClickLabel = stringResource(RCommon.string.common_send),
+                                onLongClickLabel = onSendLongPress?.let { stringResource(RCommon.string.schedule_send_title) },
+                                onClick = onSendAction,
+                                onLongClick = onSendLongPress?.let { action ->
+                                    {
+                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        action()
+                                    }
+                                },
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            modifier = Modifier.size(18.dp),
+                            imageVector = NovaIcons.Send,
+                            contentDescription = stringResource(RCommon.string.common_send),
+                            tint = PolkadotTheme.colors.fg.staticWhite,
+                        )
+                    }
+                }
             }
         }
     }
 }
+
+private enum class InputAction { None, Voice, Send }
 
 @Composable
 private fun MessageTextField(

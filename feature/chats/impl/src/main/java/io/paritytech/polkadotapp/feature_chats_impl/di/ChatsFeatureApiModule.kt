@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.di
 
+import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.invite.SayLoGroupJoiner
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -416,6 +417,11 @@ internal interface ChatsFeatureApiModule {
     @IntoSet
     @ActiveInstallationOnly
     fun bindContactSessionLifecycleBinder(impl: ContactSessionLifecycleBinder): AppInitializer
+
+    @Binds
+    @IntoSet
+    @ActiveInstallationOnly
+    fun bindSayLoGroupJoiner(impl: SayLoGroupJoiner): AppInitializer
 
     @Binds
     @IntoSet

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The arriving screen settles in from the side over the held one (see no_op). -->
+<set xmlns:android="http://schemas.android.com/apk/res/android">
+    <translate
+        android:duration="280"
+        android:fromXDelta="12%p"
+        android:interpolator="@anim/screen_open_interpolator"
+        android:toXDelta="0" />
+    <alpha
+        android:duration="140"
+        android:fromAlpha="0"
+        android:interpolator="@android:interpolator/linear"
+        android:toAlpha="1" />
+</set>
