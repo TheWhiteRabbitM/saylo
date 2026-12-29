@@ -42,6 +42,7 @@ data class GroupMemberUiModel(
 @Immutable
 data class GroupMembersUiState(
     val name: String,
+    val description: String?,
     val members: ImmutableList<GroupMemberUiModel>,
     val candidates: ImmutableList<ContactPickUiModel>,
     val selected: ImmutableSet<AccountId>,
@@ -93,6 +94,7 @@ class GroupMembersViewModel @Inject constructor(
     ) { group, members, candidates, selected, (change, inviteLink) ->
         GroupMembersUiState(
             name = group.name,
+            description = group.description,
             members = members.toImmutableList(),
             candidates = candidates.toImmutableList(),
             selected = selected.toImmutableSet(),
@@ -121,6 +123,22 @@ class GroupMembersViewModel @Inject constructor(
     fun onRemove(member: GroupMemberUiModel) = changeGroup(removed = setOf(member.id)) {}
 
     fun onRename(name: String) = changeGroup(name = name) {}
+
+    fun onDescription(description: String) = launchUnit {
+        val groupId = groupId.value ?: return@launchUnit
+        if (change.value.isRunning) return@launchUnit
+
+        change.value = Change(isRunning = true, hasFailed = false)
+        val result = interactor.setGroupDescription(groupId, description)
+        change.value = Change(isRunning = false, hasFailed = result.isFailure)
+    }
+
+    fun onDissolve(onDone: () -> Unit) = launchUnit {
+        val groupId = groupId.value ?: return@launchUnit
+        interactor.dissolveGroup(groupId)
+            .onSuccess { onDone() }
+            .onFailure { change.value = Change(isRunning = false, hasFailed = true) }
+    }
 
     fun onCreateLink() = launchUnit {
         val groupId = groupId.value ?: return@launchUnit

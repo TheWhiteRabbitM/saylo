@@ -1172,6 +1172,11 @@
     <string name="groups_remove_title">Remove %1$s from the group?</string>
     <string name="groups_remove_message">They keep the messages already received but get no new ones.</string>
     <string name="groups_remove_confirm">Remove</string>
+    <string name="groups_description_placeholder">Group description</string>
+    <string name="groups_dissolve">Dissolve group</string>
+    <string name="groups_dissolve_title">Dissolve %1$s?</string>
+    <string name="groups_dissolve_message">The group will be removed for everyone. This can\'t be undone.</string>
+    <string name="groups_dissolve_confirm">Dissolve</string>
     <string name="groups_change_failed">The change could not be sent. Try again.</string>
     <string name="groups_no_candidates">All your contacts are already in this group.</string>
     <string name="groups_saylo_only_hint">Everyone needs an up-to-date SayLo. Members who aren\'t in each other\'s contacts get messages through a member who knows both.</string>

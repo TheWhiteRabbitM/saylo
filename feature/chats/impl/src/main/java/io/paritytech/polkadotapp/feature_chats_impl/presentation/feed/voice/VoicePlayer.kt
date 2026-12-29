@@ -36,6 +36,9 @@ internal class VoicePlayer(private val context: Context) {
     var progress by mutableFloatStateOf(0f)
         private set
 
+    /** Given the voice that just finished, the next one to play on its own, or null to stop. */
+    var nextAfter: ((ChatMessageId) -> Pair<ChatMessageId, Uri>?)? = null
+
     private var player: MediaPlayer? = null
     private val audioManager = context.getSystemService(AudioManager::class.java)
     private val speech = AudioAttributes.Builder()
@@ -87,7 +90,10 @@ internal class VoicePlayer(private val context: Context) {
         runCatching {
             newPlayer.setAudioAttributes(speech)
             newPlayer.setDataSource(context, uri)
-            newPlayer.setOnCompletionListener { close() }
+            newPlayer.setOnCompletionListener {
+                val next = currentId?.let { finished -> nextAfter?.invoke(finished) }
+                if (next != null) open(next.first, next.second) else close()
+            }
             newPlayer.setOnErrorListener { _, _, _ ->
                 close()
                 true

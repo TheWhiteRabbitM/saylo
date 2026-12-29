@@ -140,6 +140,7 @@ class RealChatBackupContentUseCase @Inject constructor(
             SayLoGroup.new(
                 groupId = state.groupId,
                 name = state.name,
+                description = null,
                 members = state.members,
                 ready = state.ready.toSet(),
                 owner = SayLoGroup.ownerOfOldGroup(state.members),

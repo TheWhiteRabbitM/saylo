@@ -10,6 +10,8 @@ class EarlyGroupMessage(val author: String, val payload: String)
 data class SayLoGroup(
     val groupId: String,
     val name: String,
+    /** A short description set by the owner, or null when there is none. */
+    val description: String?,
     val members: Set<String>,
     val ready: Set<String>,
     val left: Boolean,
@@ -26,6 +28,8 @@ data class SayLoGroup(
     val early: List<EarlyGroupMessage>,
     /** The owner took us out: the chat stays readable, unlike when we leave. */
     val removed: Boolean,
+    /** The owner dissolved the group for everyone; it never comes back, not even on a stray invite. */
+    val dissolved: Boolean,
     /** Payloads for members we can't reach yet, not even through somebody else. */
     val unrouted: Map<String, List<String>>,
 ) {
@@ -44,6 +48,10 @@ data class SayLoGroup(
         )
     }
 
+    /** What is kept of a dissolved group, so that nothing late can bring it back. */
+    fun asDissolved(): SayLoGroup =
+        copy(left = true, removed = false, dissolved = true, pending = emptyMap(), unrouted = emptyMap(), early = emptyList())
+
     /** An owner who left without naming the next one is followed by the same member on every phone. */
     fun withoutMember(member: String): SayLoGroup {
         val remaining = members - member
@@ -51,9 +59,10 @@ data class SayLoGroup(
     }
 
     companion object {
-        fun new(groupId: String, name: String, members: Collection<String>, ready: Set<String>, owner: String?, revision: Long) = SayLoGroup(
+        fun new(groupId: String, name: String, description: String?, members: Collection<String>, ready: Set<String>, owner: String?, revision: Long) = SayLoGroup(
             groupId = groupId,
             name = name,
+            description = description,
             members = members.toSet(),
             ready = ready,
             left = false,
@@ -64,6 +73,7 @@ data class SayLoGroup(
             informed = emptySet(),
             early = emptyList(),
             removed = false,
+            dissolved = false,
             unrouted = emptyMap(),
         )
 

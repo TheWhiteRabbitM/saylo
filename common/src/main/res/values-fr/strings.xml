@@ -1175,6 +1175,11 @@
     <string name="groups_remove_title">Retirer %1$s du groupe ?</string>
     <string name="groups_remove_message">Cette personne garde les messages déjà reçus, mais ne recevra plus les nouveaux.</string>
     <string name="groups_remove_confirm">Retirer</string>
+    <string name="groups_description_placeholder">Description du groupe</string>
+    <string name="groups_dissolve">Dissoudre le groupe</string>
+    <string name="groups_dissolve_title">Dissoudre %1$s ?</string>
+    <string name="groups_dissolve_message">Le groupe sera supprimé pour tout le monde. Cette action est irréversible.</string>
+    <string name="groups_dissolve_confirm">Dissoudre</string>
     <string name="groups_change_failed">La modification n\'a pas pu être envoyée. Réessayez.</string>
     <string name="groups_no_candidates">Tous vos contacts sont déjà dans ce groupe.</string>
     <string name="groups_saylo_only_hint">Chacun doit avoir SayLo à jour. Les membres qui ne sont pas dans leurs contacts respectifs reçoivent les messages via un membre qui connaît les deux.</string>

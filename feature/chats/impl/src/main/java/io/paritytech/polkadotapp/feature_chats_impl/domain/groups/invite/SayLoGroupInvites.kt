@@ -50,7 +50,13 @@ class SayLoGroupInvites @Inject constructor(
     }
 
     @Synchronized
-    fun removeToken(groupId: String) = write(state.value.copy(tokens = state.value.tokens - groupId))
+    fun removeToken(groupId: String) = write(
+        state.value.copy(
+            tokens = state.value.tokens - groupId,
+            requests = state.value.requests.filterNot { it.groupId == groupId },
+            declined = state.value.declined.outsideOf(groupId),
+        )
+    )
 
     /** False when it is not news, or there are already too many. */
     @Synchronized

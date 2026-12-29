@@ -53,6 +53,17 @@ class GroupsInteractor @Inject internal constructor(
     suspend fun changeGroup(groupId: String, name: String, added: Set<String>, removed: Set<String>): Result<Unit> =
         groupService.changeGroup(groupId, name, added, removed)
 
+    suspend fun setGroupDescription(groupId: String, description: String): Result<Unit> =
+        groupService.setGroupDescription(groupId, description)
+
+    suspend fun dissolveGroup(groupId: String): Result<Unit> {
+        val chatId = SayLoGroupsExtension.chatIdFor(groupId)
+        return groupService.dissolveGroup(chatId).onSuccess {
+            pinnedChats.unpin(chatId)
+            turnOffInviteLink(groupId)
+        }
+    }
+
     /** Null when there is no active link, or the group is no longer ours. */
     fun observeInviteLink(groupId: String): Flow<String?> = combine(store.observe(), invites.observe()) { groups, invites ->
         val group = groups[groupId]?.takeIf { it.isOurs() } ?: return@combine null
@@ -61,7 +72,14 @@ class GroupsInteractor @Inject internal constructor(
 
     suspend fun createInviteLink(groupId: String): Result<Unit> = groupService.createInviteLink(groupId)
 
-    fun turnOffInviteLink(groupId: String) = invites.removeToken(groupId)
+    /** Closing the link to new joiners also dismisses the requests still waiting. */
+    fun turnOffInviteLink(groupId: String) {
+        val chatId = SayLoGroupsExtension.chatIdFor(groupId)
+        invites.observe().value.requests
+            .filter { it.groupId == groupId }
+            .forEach { notifications.cancelJoinRequest(chatId, it.member) }
+        invites.removeToken(groupId)
+    }
 
     fun observeJoinRequests(): Flow<List<Pair<SayLoJoinRequest, SayLoGroup>>> = combine(observeGroups(), invites.observe()) { groups, invites ->
         val ours = groups.filter { it.isOurs() }.associateBy { it.groupId }

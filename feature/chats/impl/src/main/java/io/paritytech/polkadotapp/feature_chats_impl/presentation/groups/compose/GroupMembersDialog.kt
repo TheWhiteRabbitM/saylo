@@ -61,6 +61,7 @@ internal fun GroupMembersDialog(
     val joinRequests by joinRequestsViewModel.requests.collectAsStateWithLifecycle()
     var removing by remember { mutableStateOf<GroupMemberUiModel?>(null) }
     var isLeaving by rememberSaveable { mutableStateOf(false) }
+    var isDissolving by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(groupId) { viewModel.onOpen(groupId) }
 
@@ -103,9 +104,11 @@ internal fun GroupMembersDialog(
                     onDeclineRequest = { joinRequestsViewModel.onDecline(it.request) },
                     onInviteClick = { isInviting = true },
                     onRename = viewModel::onRename,
+                    onDescription = viewModel::onDescription,
                     onAddClick = { isAdding = true },
                     onRemoveClick = { removing = it },
                     onLeaveClick = { isLeaving = true },
+                    onDissolveClick = { isDissolving = true },
                 )
             }
         }
@@ -136,6 +139,19 @@ internal fun GroupMembersDialog(
             onDismiss = { isLeaving = false },
         )
     }
+
+    if (isDissolving) {
+        ConfirmationDialog(
+            title = stringResource(RCommon.string.groups_dissolve_title, state?.name.orEmpty()),
+            message = stringResource(RCommon.string.groups_dissolve_message),
+            confirm = stringResource(RCommon.string.groups_dissolve_confirm),
+            onConfirm = {
+                isDissolving = false
+                viewModel.onDissolve { onClose(true) }
+            },
+            onDismiss = { isDissolving = false },
+        )
+    }
 }
 
 @Composable
@@ -146,12 +162,15 @@ private fun ColumnScope.MembersContent(
     onDeclineRequest: (JoinRequestUiModel) -> Unit,
     onInviteClick: () -> Unit,
     onRename: (String) -> Unit,
+    onDescription: (String) -> Unit,
     onAddClick: () -> Unit,
     onRemoveClick: (GroupMemberUiModel) -> Unit,
     onLeaveClick: () -> Unit,
+    onDissolveClick: () -> Unit,
 ) {
     if (state.canManage) {
         GroupNameEditor(name = state.name, onRename = onRename)
+        GroupDescriptionEditor(description = state.description, onSave = onDescription)
     } else {
         NovaText(
             modifier = Modifier.padding(horizontal = PolkadotTheme.spacings.large),
@@ -159,6 +178,14 @@ private fun ColumnScope.MembersContent(
             style = PolkadotTheme.typography.title.medium,
             color = PolkadotTheme.colors.fg.primary,
         )
+        if (!state.description.isNullOrBlank()) {
+            NovaText(
+                modifier = Modifier.padding(horizontal = PolkadotTheme.spacings.large, vertical = PolkadotTheme.spacings.small),
+                text = state.description,
+                style = PolkadotTheme.typography.body.medium,
+                color = PolkadotTheme.colors.fg.secondary,
+            )
+        }
     }
 
     NovaText(
@@ -203,6 +230,11 @@ private fun ColumnScope.MembersContent(
         PolkadotButton(modifier = Modifier.fillMaxWidth(), style = PolkadotButtonStyle.ghost(), onClick = onLeaveClick) {
             NovaText(text = stringResource(RCommon.string.groups_leave_confirm), color = PolkadotTheme.colors.fg.error)
         }
+        if (state.canManage) {
+            PolkadotButton(modifier = Modifier.fillMaxWidth(), style = PolkadotButtonStyle.ghost(), onClick = onDissolveClick) {
+                NovaText(text = stringResource(RCommon.string.groups_dissolve), color = PolkadotTheme.colors.fg.error)
+            }
+        }
     }
 }
 
@@ -225,6 +257,28 @@ private fun GroupNameEditor(name: String, onRename: (String) -> Unit) {
         }
     }
 }
+
+@Composable
+private fun GroupDescriptionEditor(description: String?, onSave: (String) -> Unit) {
+    var edited by rememberSaveable(description) { mutableStateOf(description.orEmpty()) }
+
+    Row(
+        modifier = Modifier.padding(horizontal = PolkadotTheme.spacings.large),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PillField(
+            modifier = Modifier.weight(1f),
+            value = edited,
+            onValueChange = { edited = it.take(MAX_GROUP_DESCRIPTION) },
+            placeholder = stringResource(RCommon.string.groups_description_placeholder),
+        )
+        if (edited.trim() != description.orEmpty()) {
+            TextButton(onClick = { onSave(edited) }) { NovaText(text = stringResource(RCommon.string.common_save)) }
+        }
+    }
+}
+
+private const val MAX_GROUP_DESCRIPTION = 500
 
 @Composable
 private fun MemberRow(

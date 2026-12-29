@@ -1160,6 +1160,11 @@
     <string name="groups_remove_title">¿Eliminar a %1$s del grupo?</string>
     <string name="groups_remove_message">Conservará los mensajes ya recibidos, pero no recibirá los nuevos.</string>
     <string name="groups_remove_confirm">Eliminar</string>
+    <string name="groups_description_placeholder">Descripción del grupo</string>
+    <string name="groups_dissolve">Disolver el grupo</string>
+    <string name="groups_dissolve_title">¿Disolver %1$s?</string>
+    <string name="groups_dissolve_message">El grupo se eliminará para todos. No se puede deshacer.</string>
+    <string name="groups_dissolve_confirm">Disolver</string>
     <string name="groups_change_failed">No se pudo enviar el cambio. Inténtalo de nuevo.</string>
     <string name="groups_no_candidates">Todos tus contactos ya están en este grupo.</string>
     <string name="groups_saylo_only_hint">Todos necesitan SayLo actualizado. Los miembros que no se tienen en contactos reciben los mensajes a través de un miembro que conoce a ambos.</string>

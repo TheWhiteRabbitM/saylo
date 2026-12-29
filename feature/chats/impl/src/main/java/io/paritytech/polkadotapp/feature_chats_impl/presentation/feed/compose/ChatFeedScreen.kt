@@ -126,10 +126,29 @@ fun ChatFeedScreen(contract: ChatFeedContract) {
         onSend = contract::onVoiceSend,
     )
 
+    val voicePlayer = rememberVoicePlayer()
+    val voicesOldestFirst = remember(chatMessagesState, messageMarks) {
+        chatMessagesState.dataOrNull?.messages.orEmpty()
+            .filterIsInstance<ChatMessageUiModel.Voice>()
+            // A view-once message is opened by hand, never by the one before it.
+            .filterNot { messageMarks[it.id]?.isViewOnce == true }
+            .asReversed()
+    }
+    val nextVoiceAfter = remember(voicesOldestFirst) {
+        { finished: ChatMessageId ->
+            val index = voicesOldestFirst.indexOfFirst { it.id == finished }
+            if (index < 0) null
+            else voicesOldestFirst.asSequence().drop(index + 1)
+                .mapNotNull { voice -> voice.uri?.let { voice.id to it } }
+                .firstOrNull()
+        }
+    }
+    SideEffect { voicePlayer.nextAfter = nextVoiceAfter }
+
     CompositionLocalProvider(
         LocalSendLongPress provides contract::onSendLongPress,
         LocalVoiceInput provides voiceInput,
-        LocalVoicePlayer provides rememberVoicePlayer(),
+        LocalVoicePlayer provides voicePlayer,
         LocalMessageMarks provides messageMarks,
         LocalMessageAuthors provides messageAuthors,
         LocalViewOnceOpener provides contract::onViewOnceOpen,

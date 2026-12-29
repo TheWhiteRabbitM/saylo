@@ -85,6 +85,7 @@ class SayLoGroupService @Inject internal constructor(
         val group = SayLoGroup.new(
             groupId = groupId,
             name = name.trim(),
+            description = null,
             members = invited + me,
             ready = emptySet(),
             owner = me,
@@ -116,6 +117,34 @@ class SayLoGroupService @Inject internal constructor(
 
             invite(changed, added - group.members)
             broadcast(changed, envelope(SayLoGroupEnvelope.Type.UPDATE, changed), "", recipients = group.members)
+        }
+    }
+
+    /** Only the owner: sets or clears the group's description for everyone. */
+    suspend fun setGroupDescription(groupId: String, description: String): Result<Unit> = runCancellableCatching {
+        mutex.withLock {
+            val group = activeGroup(groupId)
+            require(group.owner == myId()) { "Only the owner can change the group" }
+
+            val changed = group.copy(
+                description = description.trim().take(MAX_DESCRIPTION),
+                revision = nextRevision(group.revision),
+            )
+            store.put(changed)
+            broadcast(changed, envelope(SayLoGroupEnvelope.Type.UPDATE, changed), "", recipients = group.members)
+        }
+    }
+
+    /** Only the owner: dissolves the group so it is removed on every member's device. */
+    suspend fun dissolveGroup(groupChatId: ChatId): Result<Unit> = runCancellableCatching {
+        mutex.withLock {
+            val group = activeGroup(groupIdOf(groupChatId))
+            require(group.owner == myId()) { "Only the owner can dissolve the group" }
+
+            val dissolving = group.copy(revision = nextRevision(group.revision))
+            broadcast(dissolving, envelope(SayLoGroupEnvelope.Type.DISSOLVE, dissolving), "", recipients = group.members)
+            store.put(dissolving.asDissolved())
+            chatRoomRepository.deleteRoom(groupChatId)
         }
     }
 
@@ -283,10 +312,23 @@ class SayLoGroupService @Inject internal constructor(
             } else if (relayed != null) {
                 handleRelayed(senderId, received, envelope.groupId, relayed)
             } else if (envelope.type != SayLoGroupEnvelope.Type.RELAY) {
-                store.get(envelope.groupId)?.let { learnFrom(it, senderId, envelope) }
+                val group = store.get(envelope.groupId)
+                if (group?.dissolved == true) {
+                    remindOfDissolving(group, sender.accountId, envelope.type)
+                    return@runCancellableCatching
+                }
+                group?.let { learnFrom(it, senderId, envelope) }
                 handle(senderId, received, envelope, ourId = ourIdFor(sender))
             }
         }.onFailure { Timber.w(it, "SayLo group envelope from ${sender.accountId} dropped") }
+    }
+
+    /** They were not reached at the time: their phone had not joined yet, or their SayLo was too old. */
+    private suspend fun remindOfDissolving(group: SayLoGroup, sender: AccountId, receivedType: SayLoGroupEnvelope.Type) {
+        val isDone = receivedType == SayLoGroupEnvelope.Type.LEAVE || receivedType == SayLoGroupEnvelope.Type.DISSOLVE
+        if (isDone || group.owner != myId() || sender.hex() !in group.members) return
+        val dissolve = stamped(envelope(SayLoGroupEnvelope.Type.DISSOLVE, group), group, reach = emptySet())
+        sendWire(sender, dissolve.toWireText(""), lifetime = null)
     }
 
     suspend fun createInviteLink(groupId: String): Result<Unit> = runCancellableCatching {
@@ -325,8 +367,10 @@ class SayLoGroupService @Inject internal constructor(
     }
 
     private suspend fun handleRelayed(senderId: String, received: ChatMessage, groupId: String, relayed: SayLoGroupEnvelope.Relayed) {
-        val group = store.get(groupId)?.takeIf { !it.left } ?: return
         val carried = SayLoGroupEnvelope.parsePayload(relayed.payload) ?: return
+        // The news that the group is gone reaches us before the copy we have to pass on.
+        val group = store.get(groupId)
+            ?.takeIf { !it.left || (it.dissolved && carried.type == SayLoGroupEnvelope.Type.DISSOLVE) } ?: return
         if (senderId !in group.members || carried.groupId != groupId || carried.type !in RELAYED_TYPES) return
         if (!signer.isSignedBy(relayed.author, relayed.payload, relayed.signature)) {
             Timber.w("Group message with a wrong signature dropped")
@@ -462,6 +506,12 @@ class SayLoGroupService @Inject internal constructor(
                 if (known.owner == myId()) confirmMembers(remaining)
             }
 
+            SayLoGroupEnvelope.Type.DISSOLVE -> {
+                if (authorId != known.owner) return
+                store.put(known.asDissolved())
+                chatRoomRepository.deleteRoom(chatId)
+            }
+
             // What they say about the group itself has already been taken in; ASK never gets here.
             SayLoGroupEnvelope.Type.ASK,
             SayLoGroupEnvelope.Type.INVITE,
@@ -487,6 +537,7 @@ class SayLoGroupService @Inject internal constructor(
         val group = SayLoGroup.new(
             groupId = envelope.groupId,
             name = envelope.name,
+            description = envelope.description,
             members = envelope.members,
             ready = setOf(senderId),
             owner = envelope.owner ?: SayLoGroup.ownerOfOldGroup(envelope.members),
@@ -505,11 +556,13 @@ class SayLoGroupService @Inject internal constructor(
     }
 
     private suspend fun adoptOwnerChange(group: SayLoGroup, authorId: String, envelope: SayLoGroupEnvelope, ourId: String): SayLoGroup {
+        if (group.dissolved) return group
         val isInvitedBack = group.left && envelope.type == SayLoGroupEnvelope.Type.INVITE
         if (group.left && !isInvitedBack) return group
         if (authorId != group.owner || envelope.revision <= group.revision) return group
 
         val changed = group.changedByOwner(envelope.name, envelope.members, envelope.owner ?: group.owner, envelope.revision)
+            .copy(description = envelope.description ?: group.description)
         if (ourId !in envelope.members && myId() !in envelope.members) {
             return changed.copy(left = true, removed = true).also { store.put(it) }
         }
@@ -726,6 +779,7 @@ class SayLoGroupService @Inject internal constructor(
 
     private fun stamped(envelope: SayLoGroupEnvelope, group: SayLoGroup, reach: Set<String>) = envelope.copy(
         name = group.name,
+        description = group.description,
         members = group.members.toList(),
         owner = group.owner,
         revision = group.revision,
@@ -775,6 +829,7 @@ internal fun String.toAccountId(): AccountId = hexToDataByteArray()
 
 private const val MAX_PENDING = 100
 private const val MAX_EARLY = 50
+private const val MAX_DESCRIPTION = 500
 
 private val RECEIVED_CARRIER_LIFETIME = 1.minutes
 private val VIEW_ONCE_CARRIER_LIFETIME = 1.days

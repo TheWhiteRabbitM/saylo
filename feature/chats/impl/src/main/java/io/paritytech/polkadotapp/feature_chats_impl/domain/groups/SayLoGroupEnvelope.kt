@@ -14,6 +14,8 @@ data class SayLoGroupEnvelope(
     val members: List<String>,
     val messageId: String?,
     val text: String?,
+    /** The group's description, set by the owner. Absent from clients that don't know it; empty string clears it. */
+    val description: String? = null,
     val options: List<String> = emptyList(),
     val replyTo: String? = null,
     val media: Attachment.Hosted? = null,
@@ -34,6 +36,9 @@ data class SayLoGroupEnvelope(
         POLL("poll"), VOTE("vote"), REACT("react"), UNREACT("unreact"), EDIT("edit"), DELETE("delete"),
         MEDIA("media"), UPDATE("update"), RELAY("relay"),
 
+        /** The owner dissolves the group: it is removed on every member's device. */
+        DISSOLVE("dissolve"),
+
         /** Somebody with an invite link asks to be let in; the group id is the token of the link. */
         ASK("ask");
 
@@ -53,6 +58,7 @@ data class SayLoGroupEnvelope(
             .put("m", JSONArray(members))
         if (messageId != null) json.put("i", messageId)
         if (text != null) json.put("x", text)
+        if (description != null) json.put("d", description)
         if (options.isNotEmpty()) json.put("o", JSONArray(options))
         if (replyTo != null) json.put("r", replyTo)
         if (media != null) json.put("f", SayLoGroupMedia.encode(media))
@@ -78,6 +84,7 @@ data class SayLoGroupEnvelope(
         private val GROUP_ID_REGEX = Regex("^[0-9a-f]{32}$")
         private const val MAX_OPTIONS = 10
         private const val MAX_NAME_LENGTH = 64
+        private const val MAX_DESCRIPTION_LENGTH = 500
         private const val MAX_ID_LENGTH = 80
 
         fun wireTextOf(payload: String, humanLine: String): String {
@@ -109,6 +116,7 @@ data class SayLoGroupEnvelope(
                 members = members,
                 messageId = json.optString("i").takeIf { it.isNotEmpty() },
                 text = if (json.has("x")) json.getString("x") else null,
+                description = if (json.has("d")) json.getString("d").take(MAX_DESCRIPTION_LENGTH) else null,
                 options = json.optJSONArray("o")?.strings().orEmpty().take(MAX_OPTIONS).map { it.take(80) },
                 replyTo = json.optString("r").takeIf { it.isNotEmpty() }?.take(MAX_ID_LENGTH),
                 media = json.optJSONObject("f")?.let(SayLoGroupMedia::decode),

@@ -50,6 +50,7 @@ class SayLoGroupStore @Inject constructor(
                 JSONObject()
                     .put("g", group.groupId)
                     .put("n", group.name)
+                    .put("o", group.description)
                     .put("m", JSONArray(group.members.toList()))
                     .put("r", JSONArray(group.ready.toList()))
                     .put("l", group.left)
@@ -60,6 +61,7 @@ class SayLoGroupStore @Inject constructor(
                     .put("d", JSONArray(group.informed.toList()))
                     .put("e", JSONArray(group.early.map { JSONArray(listOf(it.author, it.payload)) }))
                     .put("k", group.removed)
+                    .put("x", group.dissolved)
                     .put("w", group.unrouted.toJson())
             )
         }
@@ -71,6 +73,7 @@ class SayLoGroupStore @Inject constructor(
         return SayLoGroup(
             groupId = json.getString("g"),
             name = json.getString("n"),
+            description = if (json.has("o")) json.getString("o") else null,
             members = members.toSet(),
             ready = json.getJSONArray("r").strings().toSet(),
             left = json.optBoolean("l"),
@@ -83,6 +86,7 @@ class SayLoGroupStore @Inject constructor(
                 (0 until array.length()).map { array.getJSONArray(it).strings() }.map { EarlyGroupMessage(it[0], it[1]) }
             }.orEmpty(),
             removed = json.optBoolean("k"),
+            dissolved = json.optBoolean("x"),
             unrouted = json.optJSONObject("w").toLists(),
         )
     }

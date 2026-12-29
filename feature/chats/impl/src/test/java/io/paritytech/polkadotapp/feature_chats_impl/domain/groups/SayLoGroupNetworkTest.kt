@@ -156,6 +156,99 @@ class SayLoGroupNetworkTest {
     }
 
     @Test
+    fun `the owner sets a description everyone sees`() = runBlocking {
+        val (_, bruno, _) = lineOfThree()
+
+        bruno.service.setGroupDescription(groupId, "Our weekend trip").getOrThrow()
+        deliver()
+
+        phones.values.forEach { assertEquals("Our weekend trip", it.group().description) }
+    }
+
+    @Test
+    fun `only the owner sets the description`() = runBlocking {
+        val (anna, _, _) = lineOfThree()
+
+        assertTrue(anna.service.setGroupDescription(groupId, "nope").isFailure)
+    }
+
+    @Test
+    fun `clearing the description reaches everyone`() = runBlocking {
+        val (_, bruno, _) = lineOfThree()
+
+        bruno.service.setGroupDescription(groupId, "temporary").getOrThrow()
+        deliver()
+        bruno.service.setGroupDescription(groupId, "").getOrThrow()
+        deliver()
+
+        phones.values.forEach { assertTrue(it.group().description.isNullOrEmpty()) }
+    }
+
+    @Test
+    fun `a new member learns the description`() = runBlocking {
+        val (_, bruno, _) = lineOfThree()
+        val dario = phone("dario")
+        meet(bruno, dario)
+
+        bruno.service.setGroupDescription(groupId, "Book club").getOrThrow()
+        deliver()
+        bruno.service.changeGroup(groupId, "Group", setOf(dario.id), emptySet()).getOrThrow()
+        deliver()
+
+        assertEquals("Book club", dario.group().description)
+    }
+
+    @Test
+    fun `the owner dissolves the group for everyone`() = runBlocking {
+        val (anna, bruno, carla) = lineOfThree()
+
+        bruno.service.dissolveGroup(chatId).getOrThrow()
+        deliver()
+
+        listOf(anna, bruno, carla).forEach { it.assertDissolved() }
+        assertTrue(carla.service.sendText(chatId, "anyone?", null).isFailure)
+    }
+
+    @Test
+    fun `the news of dissolving travels through a common friend`() = runBlocking {
+        val (anna, bruno, carla, dario) = listOf("anna", "bruno", "carla", "dario").map(::phone)
+        for ((first, second) in listOf(bruno to anna, bruno to carla, bruno to dario, anna to dario, dario to carla)) meet(first, second)
+        bruno.createGroup(anna, carla, dario)
+        listOf(anna, bruno, carla, dario).forEach { it.say("hi") }
+        bruno.service.leaveGroup(chatId)
+        deliver()
+        assertEquals(anna.id, carla.group().owner)
+
+        anna.service.dissolveGroup(chatId).getOrThrow()
+        deliver()
+
+        listOf(anna, carla, dario).forEach { it.assertDissolved() }
+    }
+
+    @Test
+    fun `whoever was offline from the start learns that the group is gone`() = runBlocking {
+        val (anna, bruno, carla) = listOf("anna", "bruno", "carla").map(::phone)
+        meet(bruno, anna)
+        meet(bruno, carla)
+        carla.isOnline = false
+        bruno.createGroup(anna, carla)
+        bruno.service.dissolveGroup(chatId).getOrThrow()
+        deliver()
+
+        carla.isOnline = true
+        deliver()
+
+        listOf(anna, bruno, carla).forEach { it.assertDissolved() }
+    }
+
+    @Test
+    fun `only the owner dissolves the group`() = runBlocking {
+        val (anna, _, _) = lineOfThree()
+
+        assertTrue(anna.service.dissolveGroup(chatId).isFailure)
+    }
+
+    @Test
     fun `a removed member keeps the chat but gets nothing new`() = runBlocking {
         val (anna, bruno, carla) = lineOfThree()
         bruno.say("before")
@@ -462,6 +555,9 @@ class SayLoGroupNetworkTest {
         fun joinRequests(): List<String> = invites.observe().value.requests.map { it.member }
 
         fun hasGroup() = store.observe().value.isNotEmpty()
+
+        /** Not "removed", which would keep the group in the list. */
+        fun assertDissolved() = group().let { assertTrue(it.dissolved && it.left && !it.removed) }
 
         fun group(): SayLoGroup = store.observe().value.values.single()
 

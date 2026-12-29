@@ -1155,6 +1155,11 @@
     <string name="groups_remove_title">%1$s aus der Gruppe entfernen?</string>
     <string name="groups_remove_message">Bereits empfangene Nachrichten bleiben erhalten, neue kommen nicht mehr an.</string>
     <string name="groups_remove_confirm">Entfernen</string>
+    <string name="groups_description_placeholder">Gruppenbeschreibung</string>
+    <string name="groups_dissolve">Gruppe auflösen</string>
+    <string name="groups_dissolve_title">%1$s auflösen?</string>
+    <string name="groups_dissolve_message">Die Gruppe wird für alle entfernt. Das kann nicht rückgängig gemacht werden.</string>
+    <string name="groups_dissolve_confirm">Auflösen</string>
     <string name="groups_change_failed">Die Änderung konnte nicht gesendet werden. Versuche es erneut.</string>
     <string name="groups_no_candidates">Alle deine Kontakte sind bereits in dieser Gruppe.</string>
     <string name="groups_saylo_only_hint">Alle brauchen ein aktuelles SayLo. Mitglieder, die sich nicht in den Kontakten haben, erhalten Nachrichten über ein Mitglied, das beide kennt.</string>
