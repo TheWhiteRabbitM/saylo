@@ -1,11 +1,11 @@
 {
- "code": 107,
- "name": "0.1.0-beta.8",
+ "code": 108,
+ "name": "0.1.0-beta.9",
  "notes": {
-  "en": "Pin up to five chats, and invite people to a group with a link or a QR code.",
-  "it": "Blocca fino a cinque chat in alto e invita nei gruppi con un link o un codice QR.",
-  "es": "Fija hasta cinco chats e invita a un grupo con un enlace o un código QR.",
-  "de": "Hefte bis zu fünf Chats an und lade per Link oder QR-Code in Gruppen ein.",
-  "fr": "Épingle des discussions et invite dans un groupe avec un lien ou un QR code."
+  "en": "Group descriptions, dissolving a group, and voice messages that play one after another.",
+  "it": "Descrizione dei gruppi, scioglimento di un gruppo e messaggi vocali che partono uno dopo l'altro.",
+  "es": "Descripción de grupos, disolver un grupo y mensajes de voz que se reproducen uno tras otro.",
+  "de": "Gruppenbeschreibungen, Gruppen auflösen und Sprachnachrichten, die nacheinander abspielen.",
+  "fr": "Descriptions de groupe, dissolution d'un groupe et messages vocaux qui s'enchaînent."
  }
 }
