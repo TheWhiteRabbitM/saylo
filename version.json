@@ -1,11 +1,11 @@
 {
- "code": 106,
- "name": "0.1.0-beta.7",
+ "code": 107,
+ "name": "0.1.0-beta.8",
  "notes": {
-  "en": "Groups with photos and voice messages, a badge for contacts on SayLo and a notice like this one.",
-  "it": "Gruppi con foto e vocali, un segno per i contatti che usano SayLo e un avviso come questo.",
-  "es": "Grupos con fotos y mensajes de voz, una marca para los contactos que usan SayLo y un aviso como este.",
-  "de": "Gruppen mit Fotos und Sprachnachrichten, ein Zeichen für Kontakte mit SayLo und ein Hinweis wie dieser.",
-  "fr": "Groupes avec photos et messages vocaux, un badge pour les contacts sur SayLo et un avis comme celui-ci."
+  "en": "Pin up to five chats, and invite people to a group with a link or a QR code.",
+  "it": "Blocca fino a cinque chat in alto e invita nei gruppi con un link o un codice QR.",
+  "es": "Fija hasta cinco chats e invita a un grupo con un enlace o un código QR.",
+  "de": "Hefte bis zu fünf Chats an und lade per Link oder QR-Code in Gruppen ein.",
+  "fr": "Épingle des discussions et invite dans un groupe avec un lien ou un QR code."
  }
 }

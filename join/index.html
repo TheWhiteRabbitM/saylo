@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SayLo group invite</title>
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<meta property="og:title" content="You're invited to a SayLo group"><meta property="og:description" content="Open the link on your phone to ask to join."><meta property="og:image" content="https://thewhiterabbitm.github.io/saylo/poster.jpg">
+<link rel="icon" type="image/png" href="../icon.png">
+<style>
+@font-face{font-family:"Plus Jakarta Sans";src:url(../jakarta.woff2) format("woff2");font-weight:200 800;font-display:swap}
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;display:grid;place-items:center;padding:32px 20px;background:#2f5fe6;color:#fff;font:500 18px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+main{width:100%;max-width:460px;text-align:center}
+img{width:88px;height:88px;border-radius:24%}
+h1{font-size:clamp(32px,9vw,46px);line-height:1.1;letter-spacing:-.03em;margin:28px 0 14px;text-wrap:balance;overflow-wrap:anywhere}
+p{margin:0;text-wrap:pretty}
+a.btn{display:block;margin-top:14px;padding:16px 26px;border-radius:99px;font-weight:700;text-decoration:none;background:#fff;color:#1d3fae}
+a.two{background:#1f48bd;color:#fff}
+.acts{margin-top:32px}
+small{display:block;margin-top:26px;font-size:15px}
+:focus-visible{outline:3px solid #fff;outline-offset:3px}
+[hidden]{display:none!important}
+</style></head>
+<body><main>
+<img src="../icon.png" alt="">
+<h1 id="title">You're invited to a SayLo group</h1>
+<p id="text">Open the link on your phone to ask to join.</p>
+<div class="acts"><a class="btn" id="open" hidden></a><a class="btn two" id="get" href="../#get">Get SayLo</a></div>
+<small id="note"></small>
+</main>
+<script>
+// Everything about the invite is after the # and never leaves this page.
+const T={
+en:["Join {0}?","SayLo asks the group admin to let you in.","Open in SayLo","Get SayLo","Nothing happens when you tap the button? Install or update SayLo first, then open this link again.","This invite link is not complete","Ask for a new one and open it again."],
+it:["Entrare in {0}?","SayLo chiede all'admin del gruppo di farti entrare.","Apri in SayLo","Scarica SayLo","Il pulsante non fa niente? Installa o aggiorna prima SayLo, poi riapri questo link.","Questo link di invito non è completo","Chiedine uno nuovo e aprilo di nuovo."],
+es:["¿Entrar en {0}?","SayLo pide al admin del grupo que te deje entrar.","Abrir en SayLo","Descargar SayLo","¿El botón no hace nada? Instala o actualiza primero SayLo y vuelve a abrir este enlace.","Este enlace de invitación no está completo","Pide uno nuevo y vuelve a abrirlo."],
+de:["{0} beitreten?","SayLo bittet den Admin der Gruppe, dich aufzunehmen.","In SayLo öffnen","SayLo herunterladen","Der Button tut nichts? Installiere oder aktualisiere zuerst SayLo und öffne dann diesen Link erneut.","Dieser Einladungslink ist nicht vollständig","Bitte um einen neuen und öffne ihn erneut."],
+fr:["Rejoindre {0} ?","SayLo demande à l'admin du groupe de vous laisser entrer.","Ouvrir dans SayLo","Télécharger SayLo","Le bouton ne fait rien ? Installez ou mettez d'abord SayLo à jour, puis rouvrez ce lien.","Ce lien d'invitation n'est pas complet","Demandez-en un nouveau et ouvrez-le de nouveau."]};
+const lang=(navigator.languages||[]).map(l=>l.slice(0,2)).find(l=>T[l])||"en",t=T[lang],$=id=>document.getElementById(id);
+document.documentElement.lang=lang;
+function show(){
+  const m=/^#([0-9a-f]{64})\.([0-9a-f]{32})\.([A-Za-z0-9_-]{1,400})$/.exec(location.hash);
+  let name="";
+  if(m)try{name=new TextDecoder("utf-8",{fatal:true}).decode(Uint8Array.from(atob(m[3].replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0))).replace(/[\u0000-\u001f\u007f-\u009f]/g,"").trim().slice(0,64)}catch(e){}
+  $("title").textContent=name?t[0].replace("{0}",()=>name):t[5];
+  $("text").textContent=name?t[1]:t[6];
+  $("open").textContent=t[2];$("open").hidden=!name;
+  if(name)$("open").href="saylo://join/"+location.hash;
+  $("get").textContent=t[3];$("note").textContent=name?t[4]:"";
+}
+show();addEventListener("hashchange",show);
+</script></body></html>
