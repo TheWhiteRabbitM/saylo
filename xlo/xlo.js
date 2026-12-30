@@ -51,21 +51,9 @@ const FEED=post(54,'Ada','4m',['New bread recipe, first try. It’s flat.'],1)+p
 S_.hero={v:[300,632],p:12,still:8.5,h:()=>dev(0,0,300,857,`<g data-k="home">${g('new',post(54,'Nora','now',[HI]))}<g data-k="old">${FEED}</g>${top_}${nav(857)}${plus(857,'fab')}</g><g data-k="wr">${r(0,0,411,857,0,INK)}${ic('x',28,26.5,24,MIST)}${pill('bt','Post',395,6.5,66)}${face('Nora',36,89)}${typed('tx')}${tools(857,NOTE)}</g>`),
  f(t,e){const wr=win(t,1.6,5.6,.3),z=1-io(sg(t,11.3,11.7)),k=t>5.6?out(sg(t,5.8,6.4))*z:0;press(e,'fab',t,1.1);press(e,'bt',t,5.2);type(e,'tx',HI,t,2.3,4.6);e.wr.set(0,(1-wr)*30,1,wr);e.old.set(0,k*101.5);e.new.set(0,(1-k)*-101.5,1,k)}};
 
-// the speaker: a different person each time, always the same X for a face
-const BODY='M22 580C22 440 92 398 186 384L294 384C388 398 458 440 458 580Z';
-const WHO=[
- ['#ffd23f',`<path d="M144 134C144 22 336 22 336 134Z" fill="#ffd23f"/>${c(240,40,21,'#fff')}${r(132,104,216,38,19,'#f2b90f')}`,`<path d="M186 384Q240 450 294 384" fill="none" stroke="#f2b90f" stroke-width="14"/>`],
- ['#0f1f5c',`<path d="M112 214V190C112 34 368 34 368 190V214" fill="none" stroke="#0f1f5c" stroke-width="17"/>${r(88,168,38,86,19,'#ff8a5c')}${r(354,168,38,86,19,'#ff8a5c')}`,`<path d="M196 384L240 440L284 384" fill="none" stroke="#ff8a5c" stroke-width="12" stroke-linejoin="round"/>`],
- ['#fff',`${c(180,74,42,W)}${c(240,54,50,W)}${c(300,74,42,W)}${r(162,72,156,64,10,W)}${r(162,112,156,10,0,'#d5def7')}`,`<path d="M150 392L206 580M330 392L274 580" stroke="#d5def7" stroke-width="12"/>`],
- ['#7dffb0',`${c(240,52,38,'#0b0f1e')}<path d="M126 150C126 62 354 62 354 150Q300 104 240 108Q180 104 126 150Z" fill="#0b0f1e"/>`,[0,1,2].map(i=>`<path d="M${64-i*16} ${436+i*46}Q240 ${410+i*46} ${416+i*16} ${436+i*46}" fill="none" stroke="#2fd47a" stroke-width="13"/>`).join('')]];
-S_.mask={v:[480,580],p:12,still:1.5,h:()=>[0,1,2].map(i=>`<path data-k="w${i}" d="M${74-i*26} ${150-i*16}Q${46-i*30} 200 ${74-i*26} ${250+i*16}M${406+i*26} ${150-i*16}Q${434+i*30} 200 ${406+i*26} ${250+i*16}" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/>`).join('')
- +WHO.map((o,i)=>`<g data-k="b${i}">${r(196,300,88,100,20,i===2?'#ff8a5c':o[0])}<path d="${BODY}" fill="${o[0]}"/>${o[2]}</g>`).join('')
- +`<g data-k="hd"><g transform="translate(2.4 -12) scale(4.4)">${r(40,34,28,28,0,'#0b0f1e')}<use href="#xl" style="color:#fff"/></g></g>`
- +WHO.map((o,i)=>`<g data-k="t${i}">${o[1]}</g>`).join('')
- +g('cd',`<g transform="translate(-196 -52) scale(.93)">${r(-8,-8,427,122,22,INK)}<clipPath id="mc"><rect width="411" height="100"/></clipPath><g clip-path="url(#mc)"><g transform="translate(0 2)">${post(0,'Nora','now',['The market opens at nine.'])}</g></g></g>`,240,484),
- f(t,e){const n=Math.floor(t/3)%4,u=t%3;for(let i=0;i<4;i++){const a=i===n?out(sg(u,0,.5)):0,z=i===n?io(sg(u,2.6,3)):1,q=i===n?a*(1-z):0;e['b'+i].set(0,(1-q)*230,1,i===n?1:0);e['t'+i].set(0,36-(1-q)*150,1,q)}
-  e.hd.set(0,36);const b=u<.5?1:u>2.6?1:1+Math.sin(sg(u,.5,.9)*Math.PI)*.03;e.cd.set(0,0,b);
-  for(let i=0;i<3;i++)e['w'+i].setAttribute('opacity',(.2+.8*Math.max(0,Math.sin(t*Math.PI*4/3-i*.9))).toFixed(2))}};
+// the opening: the app's first screen, large, with new posts coming in at the top
+S_.open={v:[480,560],p:13,still:9,h:()=>dev(54,20,372,857,`<g data-k="all">${g('n2',post(0,'Nora','now',['The market opens at nine.']),0,54)}${g('n1',post(0,'Leo','now',['Found the owner of the red coat.']),0,54)}${g('n0',post(0,'Marta','now',['Rain or not, I’m going for a run.']),0,54)}<g data-k="old">${post(54,'Ada','4m',['New bread recipe, first try. It’s flat.'],1)+post(155.5,'Leo','47m',['Who left a red coat at my place? It’s been','here since Sunday.'],2)+post(281,'Ada','5h',['Long day. The lake was worth it, even with','the rain.'])+post(406.5,'Marta','7h',['Ten kilometres before breakfast.'],3)+post(508,'Leo','9h',['Does anyone still fix radios? Mine only','gets the weather.'],1)}</g></g>${top_}`),
+ f(t,e){const k=[1.5,4.5,7.5].map(a=>io(sg(t,a,a+.7))),n=k[0]+k[1]+k[2];e.all.set(0,0,1,1-win(t,12.2,12.75,.4));e.old.set(0,n*101.5);k.forEach((q,i)=>e['n'+i].set(0,(k.slice(i).reduce((a,b)=>a+b,0)-1)*101.5,1,q>0?1:0))}};
 
 S_.word={v:[900,300],p:9,still:6,h:()=>{const w='font-weight="700" letter-spacing="-5"';return `<g data-k="x">${T('X',0,170,170,'currentColor',w+' text-anchor="end"')}</g><g data-k="say">${T('Say',0,170,170,'currentColor',w+' text-anchor="end"')}</g><g data-k="lo">${T('Lo',0,170,170,'var(--link)',w)}</g>${['X, what you don’t know yet','SayLo, our private messenger','XLo'].map((x,i)=>`<g data-k="c${i}">${T(i<2?x:'Public posts, real name optional',450,262,34,'var(--soft)',mid)}</g>`).join('')}`},
  f(t,e){const s=win(t,2.5,5,.5),j=io(sg(t,4.9,5.7))*(1-io(sg(t,8.4,8.8))),a=win(t,.1,2.1,.4);e.x.set(mix(505,440,j),0,1,Math.max(a,j));e.say.set(480,j*50,1,s*(1-j));e.lo.set(mix(480,440,j),0,1,Math.max(s,j));e.c0.set(0,0,1,a);e.c1.set(0,0,1,win(t,2.6,4.9));e.c2.set(0,0,1,j)}};
