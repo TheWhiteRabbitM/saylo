@@ -18,6 +18,18 @@ data class SayLoJoinRequest(val groupId: String, val member: String)
 /** A link we opened before having a chat with the group's owner: we ask as soon as there is one. */
 data class SayLoPendingJoin(val link: SayLoGroupLink, val createdAt: Long)
 
+/** A group somebody wants us in. Nobody hears from us until the user agrees. */
+data class SayLoGroupInvite(
+    val groupId: String,
+    val inviter: String,
+    val payload: String,
+    /** What other members have told us in the meantime, by member. */
+    val heard: Map<String, String>,
+)
+
+/** A group whose link we used: its invite needs no second yes. */
+data class SayLoAskedGroup(val owner: String, val name: String)
+
 data class SayLoGroupInvitesState(
     /** Active link token of each group. */
     val tokens: Map<String, String>,
@@ -25,6 +37,10 @@ data class SayLoGroupInvitesState(
     /** Turned down for as long as the same link is in use. */
     val declined: Set<SayLoJoinRequest>,
     val pending: List<SayLoPendingJoin>,
+    val received: List<SayLoGroupInvite>,
+    /** Groups the user said no to. */
+    val refused: List<String>,
+    val asked: List<SayLoAskedGroup>,
 )
 
 /** Links and join requests, kept on this device only. */
@@ -85,6 +101,43 @@ class SayLoGroupInvites @Inject constructor(
     fun removePending(link: SayLoGroupLink) =
         write(state.value.copy(pending = state.value.pending.filterNot { it.link.token == link.token }))
 
+    fun receivedFrom(groupId: String): SayLoGroupInvite? = state.value.received.firstOrNull { it.groupId == groupId }
+
+    /** False when the user has already refused, or there are too many waiting. */
+    @Synchronized
+    fun addReceived(invite: SayLoGroupInvite): Boolean {
+        val current = state.value
+        val isFull = current.received.size >= MAX_RECEIVED || current.received.count { it.inviter == invite.inviter } >= MAX_RECEIVED_PER_CONTACT
+        if (invite.groupId in current.refused || isFull) return false
+        write(current.copy(received = current.received + invite))
+        return true
+    }
+
+    @Synchronized
+    fun updateReceived(invite: SayLoGroupInvite) =
+        write(state.value.copy(received = state.value.received.map { if (it.groupId == invite.groupId) invite else it }))
+
+    @Synchronized
+    fun removeReceived(groupId: String) = write(state.value.copy(received = state.value.received.filterNot { it.groupId == groupId }))
+
+    @Synchronized
+    fun refuse(groupId: String) {
+        removeReceived(groupId)
+        write(state.value.copy(refused = (state.value.refused - groupId + groupId).takeLast(MAX_REFUSED)))
+    }
+
+    @Synchronized
+    fun rememberAsked(group: SayLoAskedGroup) =
+        write(state.value.copy(asked = (state.value.asked - group + group).takeLast(MAX_PENDING)))
+
+    /** True once for every time we asked. */
+    @Synchronized
+    fun takeAsked(group: SayLoAskedGroup): Boolean {
+        if (group !in state.value.asked) return false
+        write(state.value.copy(asked = state.value.asked - group))
+        return true
+    }
+
     private fun Collection<SayLoJoinRequest>.outsideOf(groupId: String) = filterNot { it.groupId == groupId }.toSet()
 
     private fun write(updated: SayLoGroupInvitesState) {
@@ -103,14 +156,33 @@ class SayLoGroupInvites @Inject constructor(
             pending = json.rows("p").mapNotNull { row ->
                 SayLoGroupLink.parse(row.getString(0))?.let { SayLoPendingJoin(it, row.getLong(1)) }
             }.filter { it.createdAt >= oldest },
+            received = json.rows("i").map { row ->
+                val heard = row.getJSONObject(3)
+                SayLoGroupInvite(row.getString(0), row.getString(1), row.getString(2), heard.keys().asSequence().associateWith(heard::getString))
+            },
+            refused = json.rows("n").map { it.getString(0) },
+            asked = json.rows("a").map { SayLoAskedGroup(it.getString(0), it.getString(1)) },
         )
-    }.getOrDefault(SayLoGroupInvitesState(emptyMap(), emptyList(), emptySet(), emptyList()))
+    }.getOrDefault(
+        SayLoGroupInvitesState(
+            tokens = emptyMap(),
+            requests = emptyList(),
+            declined = emptySet(),
+            pending = emptyList(),
+            received = emptyList(),
+            refused = emptyList(),
+            asked = emptyList(),
+        )
+    )
 
     private fun encode(state: SayLoGroupInvitesState): String = JSONObject()
         .put("t", JSONObject().also { json -> state.tokens.forEach { (groupId, token) -> json.put(groupId, token) } })
         .put("r", state.requests.toJson())
         .put("d", state.declined.toJson())
         .put("p", JSONArray(state.pending.map { JSONArray(listOf(it.link.toAppUrl(), it.createdAt)) }))
+        .put("i", JSONArray(state.received.map { JSONArray(listOf(it.groupId, it.inviter, it.payload)).put(JSONObject(it.heard)) }))
+        .put("n", JSONArray(state.refused.map { JSONArray(listOf(it)) }))
+        .put("a", JSONArray(state.asked.map { JSONArray(listOf(it.owner, it.name)) }))
         .toString()
 
     private fun Collection<SayLoJoinRequest>.toJson() = JSONArray(map { JSONArray(listOf(it.groupId, it.member)) })
@@ -125,6 +197,9 @@ class SayLoGroupInvites @Inject constructor(
         const val TOKEN_BYTES = 16
         const val MAX_REQUESTS = 50
         const val MAX_PENDING = 20
+        const val MAX_RECEIVED = 30
+        const val MAX_RECEIVED_PER_CONTACT = 5
+        const val MAX_REFUSED = 200
         val PENDING_LIFETIME = 30.days
     }
 }

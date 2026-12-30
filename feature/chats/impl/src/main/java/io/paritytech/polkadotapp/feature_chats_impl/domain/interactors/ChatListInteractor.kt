@@ -14,6 +14,7 @@ import io.paritytech.polkadotapp.feature_chats_impl.domain.ChatEngine
 import io.paritytech.polkadotapp.feature_chats_impl.domain.models.Chat
 import io.paritytech.polkadotapp.feature_chats_impl.domain.models.ChatDraft
 import io.paritytech.polkadotapp.feature_chats_impl.domain.usecase.SubscribeActiveChatsUseCase
+import io.paritytech.polkadotapp.common.domain.privacy.SayLoPrivacy
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 
@@ -51,6 +52,7 @@ class RealChatListInteractor @Inject constructor(
     private val peerStore: SayLoPeerStore,
     private val pinnedChats: SayLoPinnedChats,
     private val subscribeActiveChats: SubscribeActiveChatsUseCase,
+    private val privacy: SayLoPrivacy,
 ) : ChatListInteractor {
     context(scope: ComputationalScope)
     override fun subscribeChats(): Flow<List<Chat>> = subscribeActiveChats()
@@ -62,7 +64,8 @@ class RealChatListInteractor @Inject constructor(
 
     override fun subscribeAllCustomMessageRenderers() = chatEngine.observeActiveCustomMessageRenderers()
 
-    override fun subscribePendingIncomingRequestsCount() = contactsRepository.subscribePendingIncomingRequestsCount()
+    override fun subscribePendingIncomingRequestsCount() =
+        privacy.unlessDecoy(contactsRepository.subscribePendingIncomingRequestsCount(), decoy = 0)
 
     override suspend fun handleChatOpen(chatId: ChatId): Boolean =
         chatEngine.getOpenHandlerForChat(chatId)?.handleOpen() ?: false

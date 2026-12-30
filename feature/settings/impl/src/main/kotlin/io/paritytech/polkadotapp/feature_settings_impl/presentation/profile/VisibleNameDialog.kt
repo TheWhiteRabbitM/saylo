@@ -18,6 +18,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import io.paritytech.polkadotapp.common.R as RCommon
+import io.paritytech.polkadotapp.common.presentation.privacy.SayLoProtectedWindow
 import io.paritytech.polkadotapp.design.components.text.NovaText
 import io.paritytech.polkadotapp.design.components.text.PolkadotInputField
 import io.paritytech.polkadotapp.design.theme.PolkadotTheme
@@ -36,6 +37,7 @@ fun VisibleNameDialog(
         containerColor = PolkadotTheme.colors.bg.surface.container,
         title = { NovaText(text = stringResource(RCommon.string.settings_visible_name)) },
         text = {
+            SayLoProtectedWindow(onLocked = onDismiss)
             Column(verticalArrangement = Arrangement.spacedBy(PolkadotTheme.spacings.extraMedium)) {
                 NovaText(
                     text = stringResource(RCommon.string.settings_visible_name_description),

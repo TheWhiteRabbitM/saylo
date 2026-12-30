@@ -1,7 +1,11 @@
 package io.paritytech.polkadotapp.feature_settings_impl.presentation.privacy
 
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.combine
 import io.paritytech.polkadotapp.common.domain.privacy.SayLoSessionMode
@@ -22,6 +26,18 @@ class PrivacySettingsViewModel @Inject constructor(
         if (mode == SayLoSessionMode.DECOY) settings.copy(hasHiddenPin = false, hasPanicPin = false) else settings
     }.stateIn(viewModelScope, SharingStarted.Eagerly, privacy.settings.value)
 
+    private val openedWith = MutableStateFlow<SayLoPinKind?>(null)
+
+    /** The lock's own settings show only after a PIN: SayLo may be open in somebody else's hands. */
+    val isLockSettingsOpen: StateFlow<Boolean> = openedWith.map { it != null }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    init {
+        viewModelScope.launch {
+            privacy.mode.drop(1).collect { closeLockSettings() }
+        }
+    }
+
     private val isDecoy get() = privacy.mode.value == SayLoSessionMode.DECOY
 
     fun onScreenShieldClick() = privacy.setScreenShield(!settings.value.screenShield)
@@ -34,25 +50,44 @@ class PrivacySettingsViewModel @Inject constructor(
 
     fun onCheckUpdatesClick() = privacy.setCheckUpdates(!settings.value.checkUpdates)
 
+    fun openLockSettings(pin: String): Boolean {
+        val accepted = if (isDecoy) setOf(SayLoPinKind.PANIC) else setOf(SayLoPinKind.MAIN, SayLoPinKind.HIDDEN)
+        val confirmed = privacy.confirmPin(pin, accepted)
+        if (confirmed != null) openedWith.value = confirmed
+        return confirmed != null
+    }
+
+    fun closeLockSettings() {
+        openedWith.value = null
+    }
+
+    /** Only their own PIN may bring the hidden chats back to the list. */
+    fun needsHiddenPin(): Boolean = settings.value.hasHiddenPin && openedWith.value != SayLoPinKind.HIDDEN
+
+    fun confirmHiddenPin(pin: String): Boolean = privacy.confirmPin(pin, setOf(SayLoPinKind.HIDDEN)) != null
+
     fun onBiometricClick() {
-        if (!isDecoy) privacy.setBiometricUnlock(!settings.value.biometricUnlock)
+        if (canChangeLock()) privacy.setBiometricUnlock(!settings.value.biometricUnlock)
     }
 
     fun onLockAfterClick() {
-        if (isDecoy) return
+        if (!canChangeLock()) return
         val options = LOCK_AFTER_OPTIONS
         val next = options[(options.indexOf(settings.value.lockAfterSeconds) + 1) % options.size]
         privacy.setLockAfterSeconds(next)
     }
 
     fun disableAppLock() {
-        if (!isDecoy) privacy.setAppLock(false)
+        if (!canChangeLock()) return
+        privacy.setAppLock(false)
+        closeLockSettings()
     }
 
     fun removePin(kind: SayLoPinKind) {
-        if (isDecoy) return
-        privacy.setPin(kind, null)
+        if (canChangeLock()) privacy.setPin(kind, null)
     }
+
+    private fun canChangeLock() = !isDecoy && openedWith.value != null
 
     /** Returns false when the PIN is already used for another purpose. */
     fun savePin(kind: SayLoPinKind, pin: String): Boolean {

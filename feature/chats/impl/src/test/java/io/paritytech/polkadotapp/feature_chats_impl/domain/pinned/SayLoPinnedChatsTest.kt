@@ -1,18 +1,31 @@
 package io.paritytech.polkadotapp.feature_chats_impl.domain.pinned
 
+import android.os.SystemClock
+import io.mockk.every
+import io.mockk.mockkStatic
+import io.mockk.unmockkStatic
 import io.paritytech.polkadotapp.common.domain.privacy.SayLoPrivacy
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatId
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.privacyKey
 import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.contextWithPreferences
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SayLoPinnedChatsTest {
+    init {
+        mockkStatic(SystemClock::class)
+        every { SystemClock.elapsedRealtime() } returns 0
+    }
+
     private val context = contextWithPreferences()
     private val privacy = SayLoPrivacy(context)
     private val pinned = SayLoPinnedChats(context, privacy)
+
+    @After
+    fun tearDown() = unmockkStatic(SystemClock::class)
 
     @Test
     fun `five chats can be pinned and the sixth is refused`() {

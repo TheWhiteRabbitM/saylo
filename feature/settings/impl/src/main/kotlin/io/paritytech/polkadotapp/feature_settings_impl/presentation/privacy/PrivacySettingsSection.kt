@@ -4,6 +4,7 @@ import io.paritytech.polkadotapp.design.components.icon.vectors.CheckCircleFille
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,7 +35,13 @@ internal fun PrivacySettingsSection() {
     val viewModel = hiltViewModel<PrivacySettingsViewModel>()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val askForBackgroundAccess = rememberBackgroundAccessRequest()
+    val isLockSettingsOpen by viewModel.isLockSettingsOpen.collectAsStateWithLifecycle()
     var pinSetup by remember { mutableStateOf<SayLoPinKind?>(null) }
+    var pinCheck by remember { mutableStateOf<PinCheck?>(null) }
+
+    DisposableEffect(viewModel) {
+        onDispose { viewModel.closeLockSettings() }
+    }
 
     val on = stringResource(RCommon.string.privacy_on)
     val off = stringResource(RCommon.string.privacy_off)
@@ -81,9 +88,15 @@ internal fun PrivacySettingsSection() {
                 icon = NovaIcons.Lock,
                 title = stringResource(RCommon.string.privacy_app_lock),
                 label = if (settings.appLock) on else off,
-                onClick = { if (settings.appLock) viewModel.disableAppLock() else pinSetup = SayLoPinKind.MAIN },
+                onClick = {
+                    when {
+                        !settings.appLock -> pinSetup = SayLoPinKind.MAIN
+                        isLockSettingsOpen -> viewModel.closeLockSettings()
+                        else -> pinCheck = PinCheck.OPEN_SETTINGS
+                    }
+                },
             )
-            if (settings.appLock) {
+            if (settings.appLock && isLockSettingsOpen) {
                 SettingsMenuItem(
                     icon = NovaIcons.Clock,
                     title = stringResource(RCommon.string.privacy_lock_after),
@@ -101,7 +114,11 @@ internal fun PrivacySettingsSection() {
                     title = stringResource(RCommon.string.privacy_hidden_pin),
                     label = if (settings.hasHiddenPin) set else notSet,
                     onClick = {
-                        if (settings.hasHiddenPin) viewModel.removePin(SayLoPinKind.HIDDEN) else pinSetup = SayLoPinKind.HIDDEN
+                        when {
+                            !settings.hasHiddenPin -> pinSetup = SayLoPinKind.HIDDEN
+                            viewModel.needsHiddenPin() -> pinCheck = PinCheck.REMOVE_HIDDEN_PIN
+                            else -> viewModel.removePin(SayLoPinKind.HIDDEN)
+                        }
                     },
                 )
                 SettingsMenuItem(
@@ -112,6 +129,13 @@ internal fun PrivacySettingsSection() {
                         if (settings.hasPanicPin) viewModel.removePin(SayLoPinKind.PANIC) else pinSetup = SayLoPinKind.PANIC
                     },
                 )
+                SettingsMenuItem(
+                    icon = NovaIcons.Lock,
+                    title = stringResource(RCommon.string.privacy_turn_off_lock),
+                    onClick = { if (viewModel.needsHiddenPin()) pinCheck = PinCheck.TURN_OFF_LOCK else viewModel.disableAppLock() },
+                )
+            }
+            if (settings.appLock) {
                 SettingsMenuItem(
                     icon = NovaIcons.Lock,
                     title = stringResource(RCommon.string.privacy_lock_now),
@@ -155,7 +179,41 @@ internal fun PrivacySettingsSection() {
             onDismiss = { pinSetup = null },
         )
     }
+
+    pinCheck?.let { check ->
+        PinCheckDialog(
+            title = stringResource(
+                when (check) {
+                    PinCheck.OPEN_SETTINGS -> RCommon.string.privacy_app_lock
+                    PinCheck.REMOVE_HIDDEN_PIN, PinCheck.TURN_OFF_LOCK -> RCommon.string.privacy_hidden_pin
+                }
+            ),
+            description = stringResource(
+                when (check) {
+                    PinCheck.OPEN_SETTINGS -> RCommon.string.privacy_pin_check_description
+                    PinCheck.REMOVE_HIDDEN_PIN, PinCheck.TURN_OFF_LOCK -> RCommon.string.privacy_hidden_pin_check_description
+                }
+            ),
+            checkPin = { pin ->
+                when (check) {
+                    PinCheck.OPEN_SETTINGS -> viewModel.openLockSettings(pin)
+                    PinCheck.REMOVE_HIDDEN_PIN, PinCheck.TURN_OFF_LOCK -> viewModel.confirmHiddenPin(pin)
+                }
+            },
+            onConfirmed = {
+                when (check) {
+                    PinCheck.OPEN_SETTINGS -> Unit
+                    PinCheck.REMOVE_HIDDEN_PIN -> viewModel.removePin(SayLoPinKind.HIDDEN)
+                    PinCheck.TURN_OFF_LOCK -> viewModel.disableAppLock()
+                }
+                pinCheck = null
+            },
+            onDismiss = { pinCheck = null },
+        )
+    }
 }
+
+private enum class PinCheck { OPEN_SETTINGS, REMOVE_HIDDEN_PIN, TURN_OFF_LOCK }
 
 @Composable
 private fun lockAfterLabel(seconds: Int): String = when (seconds) {

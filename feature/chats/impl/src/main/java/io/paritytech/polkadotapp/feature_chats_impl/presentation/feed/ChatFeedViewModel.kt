@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed
 
+import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.hex
 import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.SayLoGroupsExtension
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableMap
@@ -599,6 +600,8 @@ class ChatFeedViewModel @Inject constructor(
     override val openGroupId = MutableStateFlow<String?>(null)
 
     override val groupId: String? = SayLoGroupsExtension.groupIdOf(chatId)
+
+    override val contactId: String? = (chatId.chatVariant() as? ChatVariant.Contact)?.contactAccountId?.hex()
 
     override fun onGroupClosed(hasLeft: Boolean) {
         openGroupId.value = null

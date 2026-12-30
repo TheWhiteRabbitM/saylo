@@ -3,6 +3,7 @@ package io.paritytech.polkadotapp.feature_chats_impl.domain.interactors
 import io.paritytech.polkadotapp.feature_chats_impl.domain.pinned.SayLoPinnedChats
 import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.hex
 import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoPeerStore
+import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoPhotoSender
 import io.paritytech.polkadotapp.feature_chats_impl.domain.calls.SayLoCallNotice
 import kotlinx.coroutines.flow.distinctUntilChanged
 import io.paritytech.polkadotapp.feature_chats_impl.domain.sessions.signer.RealContactChatSigners
@@ -103,6 +104,7 @@ class ChatFeedInteractor @Inject internal constructor(
     private val groupService: SayLoGroupService,
     private val nicknameStore: SayLoNicknameStore,
     private val peerStore: SayLoPeerStore,
+    private val photoSender: SayLoPhotoSender,
     private val messageLifecycle: SayLoMessageLifecycle,
     private val messageDeletion: SayLoMessageDeletion,
     private val privacy: SayLoPrivacy,
@@ -258,6 +260,7 @@ class ChatFeedInteractor @Inject internal constructor(
         messageLifecycle.track(sent, meta, incoming = false)
         if (contactId != null && nickname != null) nicknameStore.markAnnounced(contactId)
         if (contactId != null && sayLoMark != null) peerStore.markAnnounced(contactId)
+        if (contactId != null) photoSender.sendPending(contactId)
     }
 
     /** Whether the other person has been seen using SayLo; null when the chat is not with one person. */
@@ -340,7 +343,11 @@ class ChatFeedInteractor @Inject internal constructor(
             fileSize = fileSize,
             text = if (meta.isEmpty()) text else SayLoMessageMeta.append(text.orEmpty(), meta),
             replyToMessageId = replyToMessageId,
-        ).map { sent -> messageLifecycle.track(sent, meta, incoming = false) }
+        ).map { sent ->
+            messageLifecycle.track(sent, meta, incoming = false)
+            (chatId.chatVariant() as? ChatVariant.Contact)?.let { photoSender.sendPending(it.contactAccountId) }
+            Unit
+        }
     }
 
     suspend fun sendContactRequest(

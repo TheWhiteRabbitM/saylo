@@ -42,7 +42,7 @@ class CallViewModel @Inject constructor(
     private val callerDisplayFlow = activeCallFlow
         .map { it.chatId }
         .distinctUntilChanged()
-        .mapLatest { callInteractor.getCallerDisplay(it) }
+        .flatMapLatest { callInteractor.observeCallerDisplay(it) }
         .shareInBackground()
 
     val callerDisplay: StateFlow<CallerDisplayUiModel> = callerDisplayFlow

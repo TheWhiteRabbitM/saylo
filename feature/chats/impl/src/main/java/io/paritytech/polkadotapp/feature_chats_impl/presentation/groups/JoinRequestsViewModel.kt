@@ -24,10 +24,10 @@ data class JoinRequestUiModel(
     val request: SayLoJoinRequest,
     val memberName: String,
     val groupName: String,
-    val status: Status,
-) {
-    enum class Status { WAITING, ACCEPTING, FAILED }
-}
+    val status: AnswerStatus,
+)
+
+enum class AnswerStatus { WAITING, ACCEPTING, FAILED }
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -36,7 +36,7 @@ class JoinRequestsViewModel @Inject constructor(
 ) : BaseViewModel() {
     private class NamedRequest(val request: SayLoJoinRequest, val memberName: String, val groupName: String)
 
-    private val statuses = MutableStateFlow<Map<SayLoJoinRequest, JoinRequestUiModel.Status>>(emptyMap())
+    private val statuses = MutableStateFlow<Map<SayLoJoinRequest, AnswerStatus>>(emptyMap())
 
     private val named = interactor.observeJoinRequests().mapLatest { requests ->
         requests.map { (request, group) -> NamedRequest(request, interactor.nameOf(request.member), group.name) }
@@ -44,17 +44,17 @@ class JoinRequestsViewModel @Inject constructor(
 
     val requests: StateFlow<ImmutableList<JoinRequestUiModel>> = combine(named, statuses) { named, statuses ->
         named.map {
-            JoinRequestUiModel(it.request, it.memberName, it.groupName, statuses[it.request] ?: JoinRequestUiModel.Status.WAITING)
+            JoinRequestUiModel(it.request, it.memberName, it.groupName, statuses[it.request] ?: AnswerStatus.WAITING)
         }.toImmutableList()
     }.stateIn(scope = this, started = SharingStarted.Eagerly, initialValue = persistentListOf())
 
     fun onAccept(request: SayLoJoinRequest) = launchUnit {
-        if (statuses.value[request] == JoinRequestUiModel.Status.ACCEPTING) return@launchUnit
+        if (statuses.value[request] == AnswerStatus.ACCEPTING) return@launchUnit
 
-        statuses.update { it + (request to JoinRequestUiModel.Status.ACCEPTING) }
+        statuses.update { it + (request to AnswerStatus.ACCEPTING) }
         interactor.acceptJoinRequest(request)
             .onSuccess { statuses.update { it - request } }
-            .onFailure { statuses.update { it + (request to JoinRequestUiModel.Status.FAILED) } }
+            .onFailure { statuses.update { it + (request to AnswerStatus.FAILED) } }
     }
 
     fun onDecline(request: SayLoJoinRequest) {

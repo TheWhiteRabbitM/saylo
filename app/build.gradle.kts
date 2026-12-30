@@ -156,6 +156,7 @@ dependencies {
     implementation(project(":feature:pgas:impl"))
     implementation(project(":feature:cross-chain-transfers:impl"))
     implementation(project(":feature:sso:impl"))
+    implementation(project(":feature:app-connect:impl"))
     implementation(project(":feature:scan:impl"))
     implementation(project(":feature:products:impl"))
     implementation(project(":feature:calls:api"))

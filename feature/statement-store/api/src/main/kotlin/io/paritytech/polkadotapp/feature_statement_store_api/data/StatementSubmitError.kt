@@ -5,5 +5,7 @@ sealed class StatementSubmitError(message: String) : Throwable(message) {
 
     class ChannelPriorityTooLow : StatementSubmitError("The channel already holds a statement with an equal or higher expiry")
 
+    class NoRoom : StatementSubmitError("The signer's allowance is full of statements with an equal or higher expiry")
+
     class Rejected(result: String) : StatementSubmitError("The store rejected the statement for good: $result")
 }

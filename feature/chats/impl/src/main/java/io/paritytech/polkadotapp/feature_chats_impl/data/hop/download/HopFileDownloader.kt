@@ -1,5 +1,7 @@
 package io.paritytech.polkadotapp.feature_chats_impl.data.hop.download
 
+import io.paritytech.polkadotapp.feature_chats_impl.data.hop.transfer.TerminalTransferException
+import io.paritytech.polkadotapp.feature_chats_impl.data.storage.MAX_ATTACHMENT_SIZE
 import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.SayLoGroupsExtension
 import io.novasama.substrate_sdk_android.extensions.fromHex
 import io.novasama.substrate_sdk_android.extensions.toHexString
@@ -32,11 +34,21 @@ class HopFileDownloader @Inject constructor(
             "Node url ${download.nodeUrl} is not in the known Hop node allowlist — refusing to download"
         }
 
-        when (val payload = download.progress.payload) {
-            is FileDownload.Payload.Unresolved -> downloadFromRoot(download)
-            is FileDownload.Payload.Chunked -> resumeChunked(download, payload)
-            is FileDownload.Payload.Inline -> finalizeInline(download)
+        try {
+            when (val payload = download.progress.payload) {
+                is FileDownload.Payload.Unresolved -> downloadFromRoot(download)
+                is FileDownload.Payload.Chunked -> resumeChunked(download, payload)
+                is FileDownload.Payload.Inline -> finalizeInline(download)
+            }
+        } catch (e: TransferCancelledException) {
+            deleteIfOrphan(download)
+            throw e
         }
+    }
+
+    // The message may vanish while its file is on the way, after the files it had were already deleted.
+    private suspend fun deleteIfOrphan(download: FileDownload) {
+        if (!messageAttachmentUpdater.hasMessage(download.chatId, download.messageId)) resolveFile(download).delete()
     }
 
     private suspend fun downloadFromRoot(download: FileDownload) {
@@ -72,6 +84,7 @@ class HopFileDownloader @Inject constructor(
         rotationNode: String
     ) {
         val chunkHashes = payload.payload.chunks
+        if (chunkHashes.size > MAX_CHUNKS) throw TerminalTransferException("File of ${chunkHashes.size} chunks is too large")
 
         fileDownloadRepository.resolveChunked(
             messageId = download.messageId,
@@ -115,7 +128,7 @@ class HopFileDownloader @Inject constructor(
     private fun resolveFile(download: FileDownload): File {
         download.filePath?.let { return File(it) }
 
-        return attachmentFileStorage.createDownloadFile(download.mimeType)
+        return attachmentFileStorage.getAttachmentDownloadFile(download.messageId, download.identifier, download.mimeType)
     }
 
     private suspend fun HopService.Session.downloadChunks(
@@ -133,6 +146,11 @@ class HopFileDownloader @Inject constructor(
                 if (!fileDownloadRepository.isActive(download.messageId)) throw TransferCancelledException()
 
                 val fetched = fetchEntryOrRetry(chunkHash, download.ticket, rotationNode)
+
+                if (file.length() + fetched.bytes.size > MAX_ATTACHMENT_SIZE.inWholeBytes) {
+                    file.delete()
+                    throw TerminalTransferException("File is larger than $MAX_ATTACHMENT_SIZE")
+                }
 
                 output.write(fetched.bytes)
                 output.fd.sync()
@@ -170,11 +188,17 @@ class HopFileDownloader @Inject constructor(
     }
 
     private suspend fun updateMessage(download: FileDownload, file: File) {
+        if (!messageAttachmentUpdater.hasMessage(download.chatId, download.messageId)) throw TransferCancelledException()
+
         messageAttachmentUpdater.updateReceivedAttachment(
             chatId = download.chatId,
             messageId = download.messageId,
             identifier = download.identifier,
             uri = fileProvider.uriOf(file)
         )
+    }
+
+    private companion object {
+        val MAX_CHUNKS = (MAX_ATTACHMENT_SIZE.inWholeBytes / HopService.CHUNK_SIZE_BYTES).toInt() + 1
     }
 }

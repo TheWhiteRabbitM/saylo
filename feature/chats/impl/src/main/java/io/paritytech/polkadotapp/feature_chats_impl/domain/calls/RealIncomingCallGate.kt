@@ -1,5 +1,7 @@
 package io.paritytech.polkadotapp.feature_chats_impl.domain.calls
 
+import io.paritytech.polkadotapp.common.domain.privacy.SayLoSessionMode
+import io.paritytech.polkadotapp.common.domain.privacy.SayLoPrivacy
 import io.paritytech.polkadotapp.feature_calls_api.domain.IncomingCallGate
 import io.paritytech.polkadotapp.feature_calls_api.domain.OfferId
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatId
@@ -12,8 +14,12 @@ import javax.inject.Inject
 
 class RealIncomingCallGate @Inject constructor(
     private val chatMessageRepository: ChatMessageRepository,
+    private val privacy: SayLoPrivacy,
 ) : IncomingCallGate {
     override suspend fun shouldRing(chatId: ChatId, offerId: OfferId): Boolean {
+        // The panic PIN shows an app without contacts: nobody can be calling.
+        if (privacy.mode.value == SayLoSessionMode.DECOY) return false
+
         val hasCloseSignal = chatMessageRepository.subscribeMessages(
             chatId = chatId,
             direction = ChatMessageDirection.INCOMING,

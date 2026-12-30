@@ -1,7 +1,9 @@
 package io.paritytech.polkadotapp.feature_chats_impl.di
 
+import io.paritytech.polkadotapp.feature_chats_api.domain.profile.SayLoPhotoRepository
 import io.paritytech.polkadotapp.feature_chats_api.domain.profile.SayLoProfileRepository
 import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoNicknameStore
+import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoPhotoStore
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -43,6 +45,9 @@ interface ChatsFeatureModule {
 
     @Binds
     fun bindSayLoProfileRepository(impl: SayLoNicknameStore): SayLoProfileRepository
+
+    @Binds
+    fun bindSayLoPhotoRepository(impl: SayLoPhotoStore): SayLoPhotoRepository
 
     @Binds
     fun bindChatSearchInteractor(impl: RealChatSearchInteractor): ChatSearchInteractor

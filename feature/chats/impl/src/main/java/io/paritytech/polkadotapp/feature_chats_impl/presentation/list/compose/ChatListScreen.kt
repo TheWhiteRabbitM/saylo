@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.list.compose
 
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.groups.compose.FirstGroupInviteCard
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.groups.compose.FirstJoinRequestCard
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.list.compose.components.ChatListItemMenu
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.update.SayLoUpdateCard
@@ -73,6 +74,7 @@ fun ChatListScreen() {
         updateCard = {
             SayLoUpdateCard()
             FirstJoinRequestCard(groupId = null)
+            FirstGroupInviteCard(inviter = null)
         },
     )
 

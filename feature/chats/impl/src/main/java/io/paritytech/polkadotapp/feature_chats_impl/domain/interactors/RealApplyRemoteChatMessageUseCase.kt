@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.domain.interactors
 
+import io.paritytech.polkadotapp.feature_chats_impl.domain.lifecycle.isTakenByAnother
 import io.paritytech.polkadotapp.chains.multiNetwork.ChainRegistry
 import io.paritytech.polkadotapp.chains.multiNetwork.KnownChains
 import io.paritytech.polkadotapp.common.domain.model.AccountId
@@ -107,6 +108,8 @@ class RealApplyRemoteChatMessageUseCase @Inject constructor(
         val chatId = ChatId.fromContact(peerAccountId)
         chatMessage
             .onEdited { edited ->
+                if (chatMessageRepository.isTakenByAnother(edited.messageId, chatId, chatMessage.origin)) return@onEdited
+
                 if (!messageDeletion.onEditReceived(chatId, edited, chatMessage.origin)) {
                     chatEngine.saveRevision(
                         messageId = edited.messageId,

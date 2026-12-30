@@ -31,4 +31,7 @@ dependencies {
     implementation(libs.coil.kt)
 
     implementation(libs.androidx.work.runtime)
+
+    testImplementation(project(":test-shared"))
+    testImplementation(libs.mockk)
 }

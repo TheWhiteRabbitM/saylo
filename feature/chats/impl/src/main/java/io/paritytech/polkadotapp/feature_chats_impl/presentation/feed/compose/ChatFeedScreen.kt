@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose
 
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.groups.compose.FirstGroupInviteCard
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.groups.compose.FirstJoinRequestCard
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.groups.compose.GroupMembersDialog
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.utils.LocalMessageAuthors
@@ -167,7 +168,10 @@ fun ChatFeedScreen(contract: ChatFeedContract) {
         toolbarActions = toolbarActions,
         showPrivacyWarning = showPrivacyWarning,
         usesSayLo = peerUsesSayLo == true,
-        joinRequestCard = { contract.groupId?.let { FirstJoinRequestCard(groupId = it) } },
+        joinRequestCard = {
+            contract.groupId?.let { FirstJoinRequestCard(groupId = it) }
+            contract.contactId?.let { FirstGroupInviteCard(inviter = it) }
+        },
         highlightEvents = contract.highlightEvents,
         scrollToPosition = contract.scrollToPosition,
         onBackClick = contract::onBackClick,

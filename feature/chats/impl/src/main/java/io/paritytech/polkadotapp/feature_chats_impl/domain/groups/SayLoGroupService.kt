@@ -1,5 +1,7 @@
 package io.paritytech.polkadotapp.feature_chats_impl.domain.groups
 
+import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.invite.SayLoAskedGroup
+import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.invite.SayLoGroupInvite
 import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.invite.SayLoJoinRequest
 import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.invite.SayLoGroupLink
 import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.invite.SayLoGroupInvites
@@ -349,6 +351,7 @@ class SayLoGroupService @Inject internal constructor(
             chatId = ChatId.fromContact(link.owner.toAccountId()),
             content = ChatMessage.Content.Text(ask.toWireText("")),
         )
+        invites.rememberAsked(SayLoAskedGroup(link.owner, link.groupName))
     }
 
     private suspend fun handleAsk(sender: AccountId, token: String) {
@@ -412,7 +415,14 @@ class SayLoGroupService @Inject internal constructor(
 
         val before = store.get(envelope.groupId)
         if (before == null) {
-            joinNewGroup(authorId, envelope, ourId)
+            receiveInvite(authorId, envelope, ourId)
+            return
+        }
+        // We left it ourselves: coming back takes another yes.
+        if (before.left && !before.removed && !before.dissolved) {
+            val isNews = invites.receivedFrom(before.groupId) != null ||
+                (envelope.type == SayLoGroupEnvelope.Type.INVITE && authorId == before.owner && envelope.revision > before.revision)
+            if (isNews) receiveInvite(authorId, envelope, ourId)
             return
         }
 
@@ -528,24 +538,100 @@ class SayLoGroupService @Inject internal constructor(
         broadcast(confirmed, envelope(SayLoGroupEnvelope.Type.UPDATE, confirmed), "")
     }
 
-    /** A JOIN can overtake the owner's INVITE when there are 3+ members, so both may introduce a group. */
-    private suspend fun joinNewGroup(senderId: String, envelope: SayLoGroupEnvelope, ourId: String) {
-        val isIntroduction = envelope.type == SayLoGroupEnvelope.Type.INVITE || envelope.type == SayLoGroupEnvelope.Type.JOIN
-        if (!isIntroduction || senderId !in envelope.members) return
-        if (ourId !in envelope.members && myId() !in envelope.members) return
+    /**
+     * Somebody wants us in a group. Answering tells its members which of them we have a chat with, so nothing is sent
+     * until the user agrees. A JOIN can overtake the owner's INVITE when there are 3+ members, so both may introduce a group.
+     */
+    private suspend fun receiveInvite(senderId: String, envelope: SayLoGroupEnvelope, ourId: String) {
+        val waiting = invites.receivedFrom(envelope.groupId)
+        if (waiting != null) {
+            updateInvite(waiting, senderId, envelope, ourId)
+            return
+        }
 
-        val group = SayLoGroup.new(
+        val isIntroduction = envelope.type == SayLoGroupEnvelope.Type.INVITE || envelope.type == SayLoGroupEnvelope.Type.JOIN
+        if (!isIntroduction || senderId !in envelope.members || !envelope.isForUs(ourId)) return
+        if (contactsRepository.getBlockedContacts().any { it.accountId.hex() == senderId }) return
+
+        val isAnswer = envelope.type == SayLoGroupEnvelope.Type.INVITE &&
+            envelope.owner == senderId &&
+            invites.takeAsked(SayLoAskedGroup(senderId, envelope.name))
+        if (isAnswer) {
+            enterGroup(senderId, envelope, heard = emptyMap())
+            return
+        }
+
+        val invite = SayLoGroupInvite(envelope.groupId, senderId, envelope.toPayload(), heard = emptyMap())
+        if (!invites.addReceived(invite)) return
+        runCancellableCatching {
+            notifier.get().notifyGroupInvite(envelope.groupId, senderId.toAccountId(), names.nameOf(senderId.toAccountId()), envelope.name)
+        }.onFailure { Timber.w(it, "Group invite not notified") }
+    }
+
+    private suspend fun updateInvite(waiting: SayLoGroupInvite, senderId: String, envelope: SayLoGroupEnvelope, ourId: String) {
+        val current = SayLoGroupEnvelope.parsePayload(waiting.payload) ?: return invites.removeReceived(waiting.groupId)
+        val speaksForGroup = senderId == waiting.inviter || senderId == current.owner
+
+        when (envelope.type) {
+            SayLoGroupEnvelope.Type.DISSOLVE -> if (speaksForGroup) invites.removeReceived(waiting.groupId)
+
+            SayLoGroupEnvelope.Type.INVITE,
+            SayLoGroupEnvelope.Type.UPDATE,
+            SayLoGroupEnvelope.Type.JOIN -> {
+                val isNewer = speaksForGroup && envelope.type != SayLoGroupEnvelope.Type.JOIN && envelope.revision > current.revision
+                when {
+                    isNewer && !envelope.isForUs(ourId) -> invites.removeReceived(waiting.groupId)
+                    isNewer && senderId in envelope.members -> invites.updateReceived(waiting.copy(inviter = senderId, payload = envelope.toPayload()))
+                    senderId in current.members -> invites.updateReceived(waiting.copy(heard = waiting.heard + (senderId to envelope.toPayload())))
+                }
+            }
+
+            else -> Unit
+        }
+    }
+
+    private suspend fun SayLoGroupEnvelope.isForUs(ourId: String): Boolean = ourId in members || myId() in members
+
+    suspend fun acceptInvite(groupId: String): Result<Unit> = runCancellableCatching {
+        mutex.withLock {
+            val invite = invites.receivedFrom(groupId) ?: return@withLock
+            val envelope = SayLoGroupEnvelope.parsePayload(invite.payload) ?: error("Unreadable invite")
+            enterGroup(invite.inviter, envelope, invite.heard)
+            invites.removeReceived(groupId)
+        }
+    }
+
+    suspend fun refuseInvite(groupId: String): Result<Unit> = runCancellableCatching {
+        mutex.withLock {
+            val invite = invites.receivedFrom(groupId) ?: return@withLock
+            invites.refuse(groupId)
+
+            val group = SayLoGroupEnvelope.parsePayload(invite.payload)?.let { newGroup(invite.inviter, it, heard = emptyMap()) } ?: return@withLock
+            val contacts = reachable(group)
+            val admin = contacts[group.owner] ?: contacts[invite.inviter] ?: return@withLock
+            sendWire(admin, stamped(envelope(SayLoGroupEnvelope.Type.LEAVE, group), group, reach = emptySet()).toWireText(""), lifetime = null)
+        }
+    }
+
+    private suspend fun enterGroup(senderId: String, envelope: SayLoGroupEnvelope, heard: Map<String, String>) {
+        val group = newGroup(senderId, envelope, heard)
+        store.put(group)
+        ensureRoom(group)
+        sendJoin(group)
+    }
+
+    private fun newGroup(senderId: String, envelope: SayLoGroupEnvelope, heard: Map<String, String>): SayLoGroup {
+        val answers = heard.filterKeys { it in envelope.members }.mapValues { SayLoGroupEnvelope.parsePayload(it.value) } + (senderId to envelope)
+
+        return SayLoGroup.new(
             groupId = envelope.groupId,
             name = envelope.name,
             description = envelope.description,
             members = envelope.members,
-            ready = setOf(senderId),
+            ready = answers.keys,
             owner = envelope.owner ?: SayLoGroup.ownerOfOldGroup(envelope.members),
             revision = envelope.revision,
-        ).copy(reach = envelope.reach?.let { mapOf(senderId to it) }.orEmpty())
-        store.put(group)
-        ensureRoom(group)
-        sendJoin(group)
+        ).copy(reach = answers.mapNotNull { (member, answer) -> answer?.reach?.let { member to it } }.toMap())
     }
 
     private suspend fun sendJoin(group: SayLoGroup) {
@@ -651,7 +737,8 @@ class SayLoGroupService @Inject internal constructor(
 
     /** Who runs a client with groups, whom they can write to, and whatever was waiting to know it. */
     private suspend fun learnFrom(group: SayLoGroup, senderId: String, envelope: SayLoGroupEnvelope) {
-        if (group.left || senderId !in group.members) return
+        // Whoever is leaving needs neither an answer nor what was waiting for them.
+        if (group.left || senderId !in group.members || envelope.type == SayLoGroupEnvelope.Type.LEAVE) return
         val contacts = reachable(group)
         val sender = contacts[senderId] ?: return
         val queued = group.pending[senderId].orEmpty()

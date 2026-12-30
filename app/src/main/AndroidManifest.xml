@@ -147,6 +147,24 @@
             </intent-filter>
         </activity>
 
+        <!-- "Sign in with SayLo" for other apps. See docs/sign-in-with-saylo.md -->
+        <activity
+            android:name="io.paritytech.polkadotapp.app.root.presentation.root.AppConnectActivity"
+            android:configChanges="uiMode|orientation|screenSize|screenLayout|smallestScreenSize"
+            android:exported="true"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="app.saylo.action.CONNECT" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <provider
+            android:name="io.paritytech.polkadotapp.feature_app_connect_impl.presentation.AppConnectProvider"
+            android:authorities="${applicationId}.connect"
+            android:exported="true" />
+
         <activity
             android:name="io.paritytech.polkadotapp.feature_calls_impl.presentation.CallActivity"
             android:exported="false"

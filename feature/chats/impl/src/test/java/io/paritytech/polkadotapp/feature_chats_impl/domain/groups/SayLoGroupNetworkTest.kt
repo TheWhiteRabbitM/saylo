@@ -370,6 +370,120 @@ class SayLoGroupNetworkTest {
         assertEquals("Old", anna.group().name)
     }
 
+    @Test
+    fun `nobody hears from us before we accept an invite`() = runBlocking {
+        val (anna, bruno, carla) = listOf("anna", "bruno", "carla").map(::phone)
+        meet(anna, bruno)
+        meet(anna, carla)
+        meet(bruno, carla)
+        anna.asksFirst = true
+        bruno.createGroup(anna, carla)
+        bruno.say("welcome")
+        carla.say("hi anna")
+
+        assertFalse(anna.hasGroup())
+        assertEquals(listOf(groupId), anna.invitedTo())
+        assertTrue(anna.messages.values.none { it.origin is ChatMessageOrigin.User })
+
+        anna.acceptInvites()
+        deliver()
+        anna.say("here I am")
+
+        assertEquals(emptyList<String>(), anna.invitedTo())
+        assertEquals(setOf("bruno\nwelcome", "carla\nhi anna"), anna.received().toSet())
+        listOf(bruno, carla).forEach { assertTrue("anna\nhere I am" in it.received()) }
+    }
+
+    @Test
+    fun `an accepted invite carries the latest members and name`() = runBlocking {
+        val (anna, bruno, carla) = listOf("anna", "bruno", "carla").map(::phone)
+        meet(anna, bruno)
+        meet(bruno, carla)
+        anna.asksFirst = true
+        bruno.createGroup(anna)
+
+        bruno.service.changeGroup(groupId, "Friends", setOf(carla.id), emptySet()).getOrThrow()
+        deliver()
+        anna.acceptInvites()
+        deliver()
+
+        assertEquals("Friends", anna.group().name)
+        assertEquals(setOf(anna.id, bruno.id, carla.id), anna.group().members)
+    }
+
+    @Test
+    fun `whoever refuses is taken off the list and not asked again`() = runBlocking {
+        val (anna, bruno, carla) = listOf("anna", "bruno", "carla").map(::phone)
+        meet(anna, bruno)
+        meet(bruno, carla)
+        anna.asksFirst = true
+        bruno.createGroup(anna, carla)
+
+        anna.service.refuseInvite(groupId).getOrThrow()
+        deliver()
+        assertEquals(setOf(bruno.id, carla.id), bruno.group().members)
+
+        bruno.service.changeGroup(groupId, "Group", setOf(anna.id), emptySet()).getOrThrow()
+        deliver()
+
+        assertFalse(anna.hasGroup())
+        assertEquals(emptyList<String>(), anna.invitedTo())
+    }
+
+    @Test
+    fun `an invite to a dissolved group goes away`() = runBlocking {
+        val (anna, bruno) = listOf("anna", "bruno").map(::phone)
+        meet(anna, bruno)
+        anna.asksFirst = true
+        bruno.createGroup(anna)
+
+        bruno.service.dissolveGroup(chatId).getOrThrow()
+        // Bruno holds back what he has for whoever has not joined, so the news is handed over here.
+        val dissolve = SayLoGroupEnvelope.parsePayload(anna.invites.observe().value.received.single().payload)!!
+            .copy(type = SayLoGroupEnvelope.Type.DISSOLVE)
+        inTransit += Parcel(bruno, anna, dissolve.toWireText(""))
+        deliver()
+
+        assertEquals(emptyList<String>(), anna.invitedTo())
+    }
+
+    @Test
+    fun `coming back to a group we left takes another yes`() = runBlocking {
+        val (anna, bruno, _) = lineOfThree()
+        anna.asksFirst = true
+        anna.service.leaveGroup(chatId)
+        deliver()
+
+        bruno.service.changeGroup(groupId, "Group", setOf(anna.id), emptySet()).getOrThrow()
+        deliver()
+
+        assertTrue(anna.group().left)
+        assertEquals(listOf(groupId), anna.invitedTo())
+
+        anna.acceptInvites()
+        deliver()
+        bruno.say("welcome back")
+
+        assertFalse(anna.group().left)
+        assertEquals(listOf("bruno\nwelcome back"), anna.received())
+    }
+
+    @Test
+    fun `an invite with made up member ids is not read`() = runBlocking {
+        val (anna, bruno) = listOf("anna", "bruno").map(::phone)
+        meet(anna, bruno)
+        val invite = SayLoGroupEnvelope(
+            type = SayLoGroupEnvelope.Type.INVITE,
+            groupId = "0".repeat(32),
+            name = "Odd",
+            members = listOf(anna.id, bruno.id, "0x12"),
+            messageId = null,
+            text = null,
+        )
+
+        assertNull(SayLoGroupEnvelope.parse(invite.toWireText("Join")))
+    }
+
     private val groupId: String get() = phones.values.first { it.hasGroup() }.group().groupId
     private val chatId: ChatId get() = SayLoGroupsExtension.chatIdFor(groupId)
 
@@ -377,6 +491,7 @@ class SayLoGroupNetworkTest {
     @Test
     fun `whoever has the link gets in only after the owner agrees`() = runBlocking {
         val (anna, bruno, dario) = pairAndOutsider()
+        dario.asksFirst = true
         val link = SayLoGroupLink.parse(bruno.createLink().toWebUrl())!!
 
         dario.askToJoin(link)
@@ -465,7 +580,12 @@ class SayLoGroupNetworkTest {
         val waiting = mutableListOf<Parcel>()
         while (inTransit.isNotEmpty()) {
             val parcel = inTransit.removeFirst()
-            if (parcel.to.isOnline) parcel.to.receive(parcel.from, tamper(parcel)) else waiting += parcel
+            if (parcel.to.isOnline) {
+                parcel.to.receive(parcel.from, tamper(parcel))
+                if (!parcel.to.asksFirst) parcel.to.acceptInvites()
+            } else {
+                waiting += parcel
+            }
         }
         inTransit += waiting
     }
@@ -487,6 +607,9 @@ class SayLoGroupNetworkTest {
         val lifecycle: SayLoMessageLifecycle = mockk(relaxed = true)
         val downloads: FileDownloadRepository = mockk(relaxed = true)
         var isOnline = true
+
+        /** Leaves the answer to an invite to the test, instead of always saying yes. */
+        var asksFirst = false
 
         private val context = contextWithPreferences()
         private val store = SayLoGroupStore(context)
@@ -551,6 +674,10 @@ class SayLoGroupNetworkTest {
             service.askToJoin(link).getOrThrow()
             deliver()
         }
+
+        fun invitedTo(): List<String> = invites.observe().value.received.map { it.groupId }
+
+        suspend fun acceptInvites() = invitedTo().forEach { service.acceptInvite(it).getOrThrow() }
 
         fun joinRequests(): List<String> = invites.observe().value.requests.map { it.member }
 

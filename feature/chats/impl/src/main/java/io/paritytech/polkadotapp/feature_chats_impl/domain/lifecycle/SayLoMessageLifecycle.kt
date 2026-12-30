@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.domain.lifecycle
 
+import io.paritytech.polkadotapp.feature_chats_impl.data.repository.FileDownloadRepository
 import io.paritytech.polkadotapp.common.data.storage.file.FileProvider
 import android.net.Uri
 import android.content.Context
@@ -41,6 +42,7 @@ class SayLoMessageLifecycle @Inject constructor(
     @ApplicationContext private val context: Context,
     private val chatMessageRepository: ChatMessageRepository,
     private val fileProvider: FileProvider,
+    private val fileDownloadRepository: FileDownloadRepository,
 ) {
     private val prefs = context.getSharedPreferences("saylo_messages", Context.MODE_PRIVATE)
     private val mutex = Mutex()
@@ -275,6 +277,7 @@ class SayLoMessageLifecycle @Inject constructor(
         addTombstones(ids)
 
         ids.forEach { id ->
+            runCatching { fileDownloadRepository.cancel(id) }.onFailure { Timber.w(it, "Could not stop the download of $id") }
             runCatching { chatMessageRepository.removeMessage(id) }.onFailure { Timber.w(it, "Could not delete $id") }
             deleteLocalFiles(id)
         }

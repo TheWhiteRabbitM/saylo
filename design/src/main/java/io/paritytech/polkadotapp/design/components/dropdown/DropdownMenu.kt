@@ -34,6 +34,7 @@ import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import io.paritytech.polkadotapp.design.components.surface.PolkadotSurface
 import io.paritytech.polkadotapp.design.theme.PolkadotTheme
+import io.paritytech.polkadotapp.design.utils.AppCover
 
 private val MenuVerticalMargin = 48.dp
 
@@ -52,7 +53,7 @@ fun NovaDropdownMenu(
     val expandedStates = remember { MutableTransitionState(false) }
     expandedStates.targetState = expanded
 
-    if (expandedStates.currentState || expandedStates.targetState) {
+    if ((expandedStates.currentState || expandedStates.targetState) && !AppCover.isCovered) {
         var transformOriginState by remember { mutableStateOf(TransformOrigin.Center) }
         val density = LocalDensity.current
         val popupPositionProvider = DropdownMenuPositionProvider(

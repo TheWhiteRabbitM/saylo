@@ -14,7 +14,8 @@ interface StallableRegion {
     fun Label()
 }
 
-class ReportAsText(@param:StringRes private val label: Int) : StallableRegion {
+/** [name] identifies the step in diagnostics, where [label] would be translated. */
+class ReportAsText(@param:StringRes private val label: Int, val name: String? = null) : StallableRegion {
     @Composable
     override fun Label() {
         NovaText(text = stringResource(label))

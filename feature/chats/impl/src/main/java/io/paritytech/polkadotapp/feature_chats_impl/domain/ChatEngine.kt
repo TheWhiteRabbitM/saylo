@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.domain
 
+import io.paritytech.polkadotapp.feature_chats_impl.domain.lifecycle.isTakenByAnother
 import io.paritytech.polkadotapp.feature_chats_impl.domain.security.SayLoSecurityCheck
 import io.paritytech.polkadotapp.feature_chats_impl.domain.lifecycle.SayLoMessageLifecycle
 import io.paritytech.polkadotapp.common.data.memory.ComputationalScope
@@ -135,7 +136,7 @@ class ChatEngine @Inject constructor(
         return when (val variant = chatId.chatVariant()) {
             is ChatVariant.Contact -> contactsRepository.subscribeContact(variant.contactAccountId)
                 .combine(securityCheck.observeVerified()) { contact, _ -> contact }
-                .combine(chatDisplayGenerator.observeNicknames()) { contact, _ -> contact }
+                .combine(chatDisplayGenerator.observeProfiles()) { contact, _ -> contact }
                 .map { contact ->
                     Result.success(contact)
                         .requireNotNull { IllegalStateException("Contact with accountId=${variant.contactAccountId} not found") }
@@ -525,7 +526,7 @@ class ChatEngine @Inject constructor(
         isFromSync: Boolean = false,
         onSaved: suspend () -> Unit = {},
     ): Boolean {
-        if (messageLifecycle.isTombstoned(chatMessage)) return false
+        if (messageLifecycle.isTombstoned(chatMessage) || chatMessage.isForged()) return false
         messageLifecycle.coverViewOnce(listOf(chatMessage))
         val customContentDecoder = getCustomContentDecoder(chatMessage.chatId)
         var saved = false
@@ -554,7 +555,7 @@ class ChatEngine @Inject constructor(
         placement: ChatMessagePlacement,
     ): List<ChatMessage> {
         @Suppress("NAME_SHADOWING")
-        val chatMessages = chatMessages.filterNot { messageLifecycle.isTombstoned(it) }
+        val chatMessages = chatMessages.filterNot { messageLifecycle.isTombstoned(it) || it.isForged() }
         if (chatMessages.isEmpty()) return emptyList()
         messageLifecycle.coverViewOnce(chatMessages)
 
@@ -574,6 +575,9 @@ class ChatEngine @Inject constructor(
 
         return savedMessages
     }
+
+    private suspend fun ChatMessage.isForged(): Boolean =
+        origin is ChatMessageOrigin.Contact && chatMessageRepository.isTakenByAnother(id, chatId, origin)
 
     suspend fun markMessageAsRead(messageId: ChatMessageId) {
         chatMessageRepository.updateMessageStatus(messageId, ChatMessage.Status.IS_READ)

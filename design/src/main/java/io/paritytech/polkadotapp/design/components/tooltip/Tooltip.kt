@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import io.paritytech.polkadotapp.design.theme.PolkadotTheme
+import io.paritytech.polkadotapp.design.utils.AppCover
 
 internal val DefaultPopupProperties = PopupProperties(focusable = true)
 
@@ -31,7 +32,7 @@ fun PolkadotTooltip(
     val expandedStates = remember { MutableTransitionState(false) }
     expandedStates.targetState = expanded
 
-    if (expandedStates.currentState || expandedStates.targetState) {
+    if ((expandedStates.currentState || expandedStates.targetState) && !AppCover.isCovered) {
         val screenPaddingPx = with(LocalDensity.current) { PolkadotTheme.spacings.small.roundToPx() }
         var transformOriginState by remember { mutableStateOf(TransformOrigin.Center) }
         var arrowCenterOffset by remember { mutableStateOf(IntOffset.Zero) }

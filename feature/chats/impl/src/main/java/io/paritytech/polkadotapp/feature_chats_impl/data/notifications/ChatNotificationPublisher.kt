@@ -41,10 +41,18 @@ internal class ChatNotificationPublisher @Inject constructor(
     }
 
     /** Opens the group, where the request can be answered. */
-    fun publishJoinRequest(groupChatId: ChatId, member: String, title: String, text: String) {
+    fun publishJoinRequest(groupChatId: ChatId, member: String, title: String, text: String) =
+        publishQuestion(joinRequestNotificationId(groupChatId, member), groupChatId, title, text)
+
+    fun publishGroupInvite(inviterChatId: ChatId, groupId: String, title: String, text: String) =
+        publishQuestion(groupInviteNotificationId(groupId), inviterChatId, title, text)
+
+    fun cancelGroupInvite(groupId: String) = cancel(groupInviteNotificationId(groupId))
+
+    private fun publishQuestion(notificationId: Int, chatId: ChatId, title: String, text: String) {
         val channel = PolkadotNotificationChannel.CHAT
         val notification = NotificationCompat.Builder(appContext, channel.id)
-            .setupDefaultNotification(deepLink = chatDeeplinkMapper.toDeeplink(groupChatId))
+            .setupDefaultNotification(deepLink = chatDeeplinkMapper.toDeeplink(chatId))
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
@@ -52,7 +60,7 @@ internal class ChatNotificationPublisher @Inject constructor(
             .setCategory(Notification.CATEGORY_SOCIAL)
             .build()
 
-        publish(joinRequestNotificationId(groupChatId, member), channel, notification)
+        publish(notificationId, channel, notification)
     }
 
     fun cancelJoinRequest(groupChatId: ChatId, member: String) = cancel(joinRequestNotificationId(groupChatId, member))
@@ -149,6 +157,8 @@ internal class ChatNotificationPublisher @Inject constructor(
         }
 
     private fun joinRequestNotificationId(groupChatId: ChatId, member: String): Int = "join:${groupChatId.toNotificationId()}:$member".hashCode()
+
+    private fun groupInviteNotificationId(groupId: String): Int = "invite:$groupId".hashCode()
 
     private fun ChatId.toNotificationId(): Int = this.value.value.contentHashCode()
 }

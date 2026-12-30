@@ -62,7 +62,7 @@ data class IncomingChatRequestData(
  * carried separately in the request body as `RequestContentV2.identityAccountId`,
  * and that is what contact resolution + chain lookups must use.
  */
-private fun IncomingChatRequestStatement.Request.peerIdentityAccountId(): AccountId =
+internal fun IncomingChatRequestStatement.Request.peerIdentityAccountId(): AccountId =
     when (val content = content) {
         is VersionedRequestContent.V1 -> proof.signerAccountId()
         is VersionedRequestContent.V2 -> content.content.identityProof.identityAccountId.toDataByteArray()
@@ -139,6 +139,7 @@ class RealIncomingChatRequestProcessor @Inject constructor(
 
         val senderAccountId = data.request.peerIdentityAccountId()
         val existingContact = contactsRepository.getContact(senderAccountId)
+        if (existingContact != null) verifier.verifyFrom(data.request, existingContact).getOrThrow()
 
         Timber.d("Processing incoming request ${data.chatRequestId}, existingContact=${existingContact?.username}, pendingRequestId=${existingContact?.pendingChatRequestId}, hasPushToken=${existingContact?.pushToken != null}")
 
@@ -170,6 +171,7 @@ class RealIncomingChatRequestProcessor @Inject constructor(
         contact: Contact
     ): Result<IncomingRequestProcessingResult> {
         return runCancellableCatching {
+            verifier.verifyFrom(data.request, contact).getOrThrow()
             if (isCancelled(data.chatRequestId)) return@runCancellableCatching IncomingRequestProcessingResult.Ignored.RequestAlreadyCancelled
 
             if (chatRequestRepository.getById(data.chatRequestId) != null) {

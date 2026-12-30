@@ -1,6 +1,9 @@
 package io.paritytech.polkadotapp.feature_chats_impl.domain.sessions
 
+import io.paritytech.polkadotapp.feature_chats_impl.domain.lifecycle.isTakenByAnother
 import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoPeerStore
+import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoPhotoMessage
+import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoPhotoStore
 import io.paritytech.polkadotapp.feature_chats_impl.data.notifications.ChatPushNotificationHandler
 import dagger.Lazy
 import io.paritytech.polkadotapp.feature_chats_impl.domain.lifecycle.SayLoMessageDeletion
@@ -44,6 +47,7 @@ import io.paritytech.polkadotapp.feature_chats_impl.domain.ChatMessageSaveConfli
 import io.paritytech.polkadotapp.feature_chats_impl.domain.hop.FileDownload
 import io.paritytech.polkadotapp.feature_chats_impl.domain.sessions.signer.ContactChatSigners
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.EncodedMessage
+import io.paritytech.polkadotapp.common.utils.runCancellableCatching
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -62,6 +66,7 @@ class IncomingChatMessageProcessor @Inject internal constructor(
     private val groupService: SayLoGroupService,
     private val nicknameStore: SayLoNicknameStore,
     private val peerStore: SayLoPeerStore,
+    private val photoStore: SayLoPhotoStore,
     private val messageLifecycle: SayLoMessageLifecycle,
     private val messageDeletion: SayLoMessageDeletion,
     private val incomingNotifier: Lazy<ChatPushNotificationHandler>,
@@ -88,6 +93,9 @@ class IncomingChatMessageProcessor @Inject internal constructor(
             )
                 .logFailure("Dropping an undecodable incoming message of ${encodedMessage.size} bytes")
                 .getOrNull()
+        }.filterNot { message ->
+            chatMessageRepository.isTakenByAnother(message.id, message.chatId, message.origin)
+                .also { if (it) Timber.w("Dropping ${message.id}: the id belongs to another message") }
         }
 
         val messageIds = parsedMessages.map { it.id }
@@ -142,9 +150,17 @@ class IncomingChatMessageProcessor @Inject internal constructor(
             ?.takeIf { chatMessage.origin is ChatMessageOrigin.Contact }
             ?.text
         (incomingText ?: incomingCaption)?.let(SayLoMessageMeta::extract)?.let { meta ->
-            peerStore.onSeen(contactAccountId, meta[SayLoMessageMeta.SENT_WITH_SAYLO])
+            val mark = meta[SayLoMessageMeta.SENT_WITH_SAYLO]
+            peerStore.onSeen(contactAccountId, mark)
+            if (mark == SayLoPeerStore.MARK_HELLO) photoStore.forgetAnnounced(contactAccountId)
             meta[SayLoMessageMeta.NICKNAME]?.let { nicknameStore.onNicknameReceived(contactAccountId, it) }
             messageLifecycle.track(chatMessage, meta, incoming = true)
+        }
+        incomingText?.let(SayLoPhotoMessage::parse)?.let { photo ->
+            peerStore.onSeen(contactAccountId, mark = null)
+            // A full disk must not stop the messages that follow.
+            runCancellableCatching { photoStore.onPhotoReceived(contactAccountId, photo) }
+                .onFailure { Timber.w(it, "Profile photo not saved") }
         }
         incomingText?.let(SayLoGroupEnvelope::parse)
             ?.let { envelope ->
@@ -174,7 +190,10 @@ class IncomingChatMessageProcessor @Inject internal constructor(
         }.onContactAdded {
             contactsRepository.setPeerLeft(contactAccountId, false)
         }.onEdited { editedContent ->
-            val isDeletion = messageDeletion.onEditReceived(chatId, editedContent, ChatMessageOrigin.Contact(contactAccountId))
+            val editor = ChatMessageOrigin.Contact(contactAccountId)
+            if (chatMessageRepository.isTakenByAnother(editedContent.messageId, chatId, editor)) return@onEdited
+
+            val isDeletion = messageDeletion.onEditReceived(chatId, editedContent, editor)
             if (!isDeletion) {
                 chatEngine.saveRevision(
                     messageId = editedContent.messageId,

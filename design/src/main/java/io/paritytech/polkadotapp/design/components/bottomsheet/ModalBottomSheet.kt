@@ -26,6 +26,7 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.window.SecureFlagPolicy
 import io.paritytech.polkadotapp.design.components.surface.PolkadotSurface
 import io.paritytech.polkadotapp.design.theme.PolkadotTheme
+import io.paritytech.polkadotapp.design.utils.AppCover
 import io.paritytech.polkadotapp.design.utils.CloseKeyboardOnContentAppearance
 
 @Composable
@@ -72,7 +73,7 @@ fun NovaModalBottomSheet(
             }
         }
 
-        if (sheetState.isVisible || effectivelyVisible) {
+        if ((sheetState.isVisible || effectivelyVisible) && !AppCover.isCovered) {
             ModalBottomSheet(
                 onDismissRequest = onDismissRequest,
                 modifier = modifier,

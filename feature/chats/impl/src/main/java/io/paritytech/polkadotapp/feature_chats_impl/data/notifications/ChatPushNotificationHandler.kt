@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.data.notifications
 
+import io.paritytech.polkadotapp.common.domain.model.AccountId
 import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.SayLoGroupsExtension
 import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.withoutAuthorLine
 import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.authorLine
@@ -254,6 +255,22 @@ internal class ChatPushNotificationHandler @Inject constructor(
                 appContext.getString(RCommon.string.privacy_notification_masked)
             } else {
                 appContext.getString(RCommon.string.group_join_request_text, memberName, groupName)
+            },
+        )
+    }
+
+    fun notifyGroupInvite(groupId: String, inviter: AccountId, inviterName: String, groupName: String) {
+        val inviterChatId = ChatId.fromContact(inviter)
+        val masked = privacy.shouldMaskNotification(inviterChatId.privacyKey())
+
+        chatNotificationPublisher.publishGroupInvite(
+            inviterChatId = inviterChatId,
+            groupId = groupId,
+            title = appContext.getString(RCommon.string.app_brand_name),
+            text = if (masked) {
+                appContext.getString(RCommon.string.privacy_notification_masked)
+            } else {
+                appContext.getString(RCommon.string.group_invite_received_text, inviterName, groupName)
             },
         )
     }

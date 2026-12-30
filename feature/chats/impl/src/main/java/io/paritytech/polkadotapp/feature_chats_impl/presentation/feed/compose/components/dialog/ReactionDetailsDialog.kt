@@ -39,6 +39,7 @@ import io.paritytech.polkadotapp.feature_chats_api.presentation.model.MessagePop
 import io.paritytech.polkadotapp.feature_chats_api.presentation.model.ReactionDetail
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import io.paritytech.polkadotapp.common.presentation.privacy.SayLoProtectedWindow
 import io.paritytech.polkadotapp.common.R as RCommon
 
 @Composable
@@ -48,6 +49,7 @@ fun ReactionDetailsDialog(
     onBack: () -> Unit,
 ) {
     Dialog(onDismissRequest = onDismiss) {
+        SayLoProtectedWindow(onLocked = onDismiss)
         ReactionDetailsContent(
             reactionDetails = reactionDetails,
             onBack = onBack,

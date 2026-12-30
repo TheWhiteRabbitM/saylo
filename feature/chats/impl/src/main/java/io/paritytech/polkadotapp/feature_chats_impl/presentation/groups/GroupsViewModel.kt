@@ -74,7 +74,7 @@ class GroupsViewModel @Inject constructor(
             ContactPickUiModel(
                 accountId = contact.accountId,
                 name = name,
-                avatar = contact.avatarUrl?.let { AvatarUiModel.Image(it) }
+                avatar = (interactor.photoOf(contact.accountId.hex()) ?: contact.avatarUrl)?.let { AvatarUiModel.Image(it) }
                     ?: AvatarUiModel.Name(name, AvatarColorScheme.from(contact.accountId.value)),
                 usesSayLo = contact.accountId.hex() in sayLoPeers,
             )

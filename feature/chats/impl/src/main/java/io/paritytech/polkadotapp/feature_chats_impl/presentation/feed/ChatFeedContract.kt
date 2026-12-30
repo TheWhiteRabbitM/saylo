@@ -111,6 +111,9 @@ interface ChatFeedContract {
 
     /** Null when this is not a group. */
     val groupId: String?
+
+    /** The other person of a 1:1 chat. */
+    val contactId: String?
     fun onGroupClosed(hasLeft: Boolean)
 
     val messageMarks: StateFlow<ImmutableMap<ChatMessageId, MessageMark>>

@@ -84,12 +84,6 @@ class SayLoMessageDeletion @Inject constructor(
         val text = (content as? ChatMessage.Content.Edited)?.content?.text ?: return false
         return SayLoMessageMeta.extract(text)?.containsKey(SayLoMessageMeta.DELETED) == true
     }
-
-    private fun ChatMessageOrigin.isSameAuthorAs(other: ChatMessageOrigin): Boolean = when (this) {
-        is ChatMessageOrigin.User -> other is ChatMessageOrigin.User
-        is ChatMessageOrigin.Contact -> other is ChatMessageOrigin.Contact && other.contactAccountId == contactAccountId
-        is ChatMessageOrigin.Extension -> false
-    }
 }
 
 internal fun ChatMessage.isDeletable(): Boolean = content is ChatMessage.Content.Text || content is ChatMessage.Content.RichText

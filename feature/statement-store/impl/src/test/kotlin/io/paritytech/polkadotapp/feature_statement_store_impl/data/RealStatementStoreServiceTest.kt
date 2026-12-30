@@ -1,5 +1,9 @@
 package io.paritytech.polkadotapp.feature_statement_store_impl.data
 
+import io.paritytech.polkadotapp.feature_statement_store_impl.data.models.scale.toRemote
+import io.novasama.substrate_sdk_android.wsrpc.subscription.response.SubscriptionChange
+import io.novasama.substrate_sdk_android.koltinx_serialization_scale.binary.BinaryScale
+import io.novasama.substrate_sdk_android.extensions.toHexString
 import io.paritytech.polkadotapp.common.utils.KeepAwake
 import com.google.gson.Gson
 import io.novasama.substrate_sdk_android.encrypt.SignatureWrapper
@@ -12,6 +16,8 @@ import io.paritytech.polkadotapp.chains.multiNetwork.KnownChains
 import io.paritytech.polkadotapp.chains.multiNetwork.connection.ChainConnection
 import io.paritytech.polkadotapp.feature_statement_store_api.data.Statement
 import io.paritytech.polkadotapp.feature_statement_store_api.data.models.StatementStoreMessageProof
+import io.paritytech.polkadotapp.feature_statement_store_api.data.TopicFilter
+import kotlinx.serialization.encodeToByteArray
 import io.paritytech.polkadotapp.test_shared.any
 import io.paritytech.polkadotapp.test_shared.whenever
 import kotlinx.coroutines.runBlocking
@@ -53,6 +59,27 @@ class RealStatementStoreServiceTest {
 
         val encoded = sent.single().params.single() as String
         assertEquals("0x", encoded.take(2))
+    }
+
+    @Test
+    fun `statements that cannot be read do not hide the others`() = runBlocking<Unit> {
+        val good = BinaryScale.encodeToByteArray(statement().toRemote()).toHexString(withPrefix = true)
+        val page = """{"jsonrpc":"2.0","method":"statement","params":{"subscription":"1","result":
+            {"event":"newStatements","data":{"statements":["0x00","0xffff","nonsense","$good"],"remaining":0}}}}"""
+        val change = Gson().fromJson(page, SubscriptionChange::class.java)
+        whenever(connection.socketService).thenReturn(answeringWith(change))
+
+        val statements = service.fetchStatements(TopicFilter.MatchAll(emptyList())).getOrThrow()
+
+        assertEquals(listOf<Byte>(1), statements.single().body.data.toList())
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun answeringWith(change: SubscriptionChange): SocketService = mock(SocketService::class.java) { invocation ->
+        invocation.arguments.filterIsInstance<SocketService.ResponseListener<*>>().forEach {
+            (it as SocketService.ResponseListener<SubscriptionChange>).onNext(change)
+        }
+        if (invocation.method.returnType == SocketService.Cancellable::class.java) mock(SocketService.Cancellable::class.java) else null
     }
 
     private fun statement() = Statement(

@@ -17,9 +17,16 @@ class RealAppThemeSelectorTest {
 
     @Test
     fun `selected theme starts as the stored theme when a theme id is stored`() {
+        withStoredThemeId(PolkadotAppTheme.BerlinDay.id)
+
+        assertEquals(PolkadotAppTheme.BerlinDay, RealAppThemeSelector(preferences).selectedTheme.value)
+    }
+
+    @Test
+    fun `a stored theme that SayLo does not ship becomes the night one`() {
         withStoredThemeId(PolkadotAppTheme.Tokyo.id)
 
-        assertEquals(PolkadotAppTheme.Tokyo, RealAppThemeSelector(preferences).selectedTheme.value)
+        assertEquals(PolkadotAppTheme.BerlinNight, RealAppThemeSelector(preferences).selectedTheme.value)
     }
 
     @Test

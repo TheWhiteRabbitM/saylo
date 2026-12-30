@@ -2,6 +2,7 @@ package io.paritytech.polkadotapp.feature_transaction_storage_impl.data.signer.o
 
 import io.paritytech.polkadotapp.bandersnatch_crypto.BandersnatchContext
 import io.paritytech.polkadotapp.chains.multiNetwork.ChainRegistry
+import io.paritytech.polkadotapp.common.utils.progressStallReport.StalenessReportCollector
 import io.paritytech.polkadotapp.feature_dotns_api.domain.DotNsTldProvider
 import io.paritytech.polkadotapp.feature_dotns_api.domain.getTldRetrying
 import io.paritytech.polkadotapp.feature_people_api.domain.PeopleCollection
@@ -18,6 +19,7 @@ class RealTransactionStorageOrigins @Inject constructor(
     private val chainRegistry: ChainRegistry,
     private val dotNsTldProvider: DotNsTldProvider,
 ) : TransactionStorageOrigins {
+    context(diagnostics: StalenessReportCollector)
     override suspend fun asResourcesLongTermStorage(
         period: UInt,
         counter: UByte,
@@ -29,6 +31,7 @@ class RealTransactionStorageOrigins @Inject constructor(
                 collection = collection,
                 peopleMembershipProver = peopleMembershipProver,
                 chainRegistry = chainRegistry,
+                diagnostics = diagnostics,
             )
             SetTransactionExtensionOrigin(TransactionSignerSource.None, extension)
         }

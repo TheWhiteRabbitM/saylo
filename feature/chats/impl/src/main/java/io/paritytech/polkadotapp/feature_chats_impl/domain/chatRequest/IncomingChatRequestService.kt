@@ -6,7 +6,6 @@ import io.paritytech.polkadotapp.feature_account_api.domain.model.MetaAccount
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.Contact
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.hasPendingOutgoingRequest
 import io.paritytech.polkadotapp.feature_chats_impl.data.chatRequest.model.ChatRequestDecrypted
-import io.paritytech.polkadotapp.feature_chats_impl.data.chatRequest.signerAccountId
 import io.paritytech.polkadotapp.feature_chats_impl.data.repository.ChatRequestRepository
 import io.paritytech.polkadotapp.feature_chats_impl.data.repository.ContactsRepository
 import io.paritytech.polkadotapp.feature_chats_impl.domain.chatRequest.cancel.IncomingChatRequestCancelProcessor
@@ -91,16 +90,6 @@ class RealIncomingChatRequestService @Inject constructor(
         contact: Contact,
     ) {
         for (request in requests) {
-            if (request.proof.signerAccountId() != contact.accountId) {
-                Timber.w(
-                    """
-                    Detected chat request from unauthorized account.
-                    Expected account: ${contact.accountId}
-                    Actual account: ${request.proof.signerAccountId()}
-                    """.trimIndent()
-                )
-            }
-
             when (val statement = request.toIncomingStatement()) {
                 is IncomingChatRequestStatement.Request -> {
                     val requestData = IncomingChatRequestData(statement, metaAccount.id, contact.sharedSecretDerivationDomain)

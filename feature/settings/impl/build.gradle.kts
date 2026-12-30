@@ -18,6 +18,7 @@ dependencies {
     implementation(project(":design"))
 
     implementation(project(":feature:account:api"))
+    implementation(project(":feature:app-connect:api"))
     implementation(project(":feature:chats:api"))
     implementation(project(":feature:backup:api"))
     implementation(project(":feature:coinage:api"))

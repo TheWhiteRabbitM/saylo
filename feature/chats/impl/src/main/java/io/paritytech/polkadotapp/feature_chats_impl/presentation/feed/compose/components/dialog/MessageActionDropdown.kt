@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import io.paritytech.polkadotapp.common.utils.isSingleEmoji
+import io.paritytech.polkadotapp.common.presentation.privacy.SayLoProtectedWindow
 import io.paritytech.polkadotapp.design.theme.PolkadotTheme
 import io.paritytech.polkadotapp.feature_chats_api.presentation.model.ChatMessageGrouping
 import io.paritytech.polkadotapp.feature_chats_api.presentation.model.ChatMessageSurfaceStyle
@@ -62,6 +63,7 @@ fun MessageActionMenuDropdown(
         onDismissRequest = { onMessageAction(MessageAction.DismissActionMenu) },
         properties = PopupProperties(focusable = true)
     ) {
+        SayLoProtectedWindow(onLocked = { onMessageAction(MessageAction.DismissActionMenu) })
         Box(
             modifier = Modifier
                 .fillMaxSize()

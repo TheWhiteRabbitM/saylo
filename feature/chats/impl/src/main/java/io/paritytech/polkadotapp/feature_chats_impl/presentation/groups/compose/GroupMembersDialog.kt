@@ -47,6 +47,7 @@ import io.paritytech.polkadotapp.feature_chats_impl.presentation.groups.GroupMem
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.groups.GroupMembersUiState
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.groups.GroupMembersViewModel
 import io.paritytech.polkadotapp.common.R as RCommon
+import io.paritytech.polkadotapp.common.presentation.privacy.SayLoProtectedWindow
 
 @Composable
 internal fun GroupMembersDialog(
@@ -390,7 +391,10 @@ internal fun ConfirmationDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { NovaText(text = title) },
-        text = { NovaText(text = message) },
+        text = {
+            SayLoProtectedWindow(onLocked = onDismiss)
+            NovaText(text = message)
+        },
         confirmButton = {
             TextButton(onClick = onConfirm) { NovaText(text = confirm, color = PolkadotTheme.colors.fg.error) }
         },

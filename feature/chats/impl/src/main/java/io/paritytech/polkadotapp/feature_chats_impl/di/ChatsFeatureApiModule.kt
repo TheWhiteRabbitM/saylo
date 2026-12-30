@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.di
 
+import io.paritytech.polkadotapp.feature_chats_impl.domain.lifecycle.SayLoLostDownloadsCleaner
 import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.invite.SayLoGroupJoiner
 import dagger.Binds
 import dagger.Module
@@ -422,6 +423,11 @@ internal interface ChatsFeatureApiModule {
     @IntoSet
     @ActiveInstallationOnly
     fun bindSayLoGroupJoiner(impl: SayLoGroupJoiner): AppInitializer
+
+    @Binds
+    @IntoSet
+    @ActiveInstallationOnly
+    fun bindSayLoLostDownloadsCleaner(impl: SayLoLostDownloadsCleaner): AppInitializer
 
     @Binds
     @IntoSet

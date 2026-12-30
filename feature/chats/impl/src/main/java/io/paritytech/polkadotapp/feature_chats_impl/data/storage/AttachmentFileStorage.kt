@@ -74,11 +74,11 @@ class AttachmentFileStorage @Inject constructor(
         }
     }
 
-    fun createDownloadFile(mimeType: String): File {
-        val extension = MimeTypeMap.getSingleton().getExtensionFromMimeType(mimeType)
-        return fileProvider.getFileInScopedStorage("downloads/${System.currentTimeMillis()}.$extension")
-    }
+    /** Up to beta.9 downloads were named after the time only, so deleting a message could not find its file. */
+    fun getUnnamedDownloads(): List<File> =
+        fileProvider.getFileInScopedStorage("downloads").listFiles { file -> UNNAMED_DOWNLOAD.matches(file.name) }.orEmpty().toList()
 
+    /** Starts with the message id, which is how the files of a deleted message are found. */
     fun getAttachmentDownloadFile(messageId: ChatMessageId, identifier: DataByteArray, mimeType: String): File {
         val extension = MimeTypeMap.getSingleton().getExtensionFromMimeType(mimeType)
         val name = "${messageId.replace(UNSAFE_FILE_NAME_CHARACTERS, "_")}-${identifier.value.toHexString()}"
@@ -86,6 +86,7 @@ class AttachmentFileStorage @Inject constructor(
     }
 
     private companion object {
+        val UNNAMED_DOWNLOAD = Regex("[0-9]{13}\\.[A-Za-z0-9]+")
         val UNSAFE_FILE_NAME_CHARACTERS = Regex("[^A-Za-z0-9-]")
     }
 }

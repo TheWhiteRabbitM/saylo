@@ -1,5 +1,7 @@
 package io.paritytech.polkadotapp.feature_settings_impl.domain.interactors
 
+import io.paritytech.polkadotapp.common.domain.privacy.SayLoPrivacy
+import io.paritytech.polkadotapp.common.domain.privacy.SayLoSessionMode
 import io.paritytech.polkadotapp.feature_backup_api.domain.ExistingPasskeyVerificationMethod
 import io.paritytech.polkadotapp.feature_backup_api.domain.WalletBackupStatus
 import io.paritytech.polkadotapp.feature_backup_api.domain.WalletBackupStatusService
@@ -20,6 +22,7 @@ interface BackupStatusInteractor {
 class RealBackupStatusInteractor @Inject constructor(
     private val walletBackupStatusService: WalletBackupStatusService,
     private val biometricsService: BiometricsService,
+    private val privacy: SayLoPrivacy,
 ) : BackupStatusInteractor {
     override fun observeStatus(): Flow<Result<WalletBackupStatus>> = walletBackupStatusService.observeStatus()
 
@@ -28,6 +31,10 @@ class RealBackupStatusInteractor @Inject constructor(
 
     override suspend fun checkPasskeyOnRequest(): Result<Boolean> = walletBackupStatusService.checkPasskey()
 
-    override suspend fun performOneTimeAuthentication(): Result<Unit> =
-        biometricsService.performOneTimeAuthentication()
+    override suspend fun performOneTimeAuthentication(): Result<Unit> {
+        // Whoever forced the phone open can also ask for its PIN, which this prompt accepts.
+        if (privacy.mode.value == SayLoSessionMode.DECOY) return Result.failure(IllegalStateException("Opened with the panic PIN"))
+
+        return biometricsService.performOneTimeAuthentication()
+    }
 }

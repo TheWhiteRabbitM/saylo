@@ -1,11 +1,15 @@
 package io.paritytech.polkadotapp.common.domain.privacy
 
+import android.annotation.SuppressLint
 import android.content.Context
+import android.os.SystemClock
 import android.util.Base64
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -58,6 +62,13 @@ class SayLoPrivacy @Inject constructor(
     private val settingsState = MutableStateFlow(readSettings())
     private val modeState = MutableStateFlow(if (settingsState.value.appLock && settingsState.value.hasPin) SayLoSessionMode.LOCKED else SayLoSessionMode.NORMAL)
     private val hiddenState = MutableStateFlow(prefs.getStringSet(KEY_HIDDEN, emptySet())!!.toSet())
+    private val pinAttempts = SayLoPinAttempts(
+        now = SystemClock::elapsedRealtime,
+        loadFailures = { prefs.getInt(KEY_PIN_FAILURES, 0) },
+        saveFailures = ::savePinFailures,
+    )
+
+    @Volatile
     private var backgroundedAt: Long? = null
 
     val settings: StateFlow<SayLoPrivacySettings> = settingsState.asStateFlow()
@@ -70,6 +81,11 @@ class SayLoPrivacy @Inject constructor(
             SayLoSessionMode.REVEALED -> true
             SayLoSessionMode.LOCKED, SayLoSessionMode.DECOY -> false
         }
+    }
+
+    /** [real] in every session but the panic one, which gets [decoy]. */
+    fun <T> unlessDecoy(real: Flow<T>, decoy: T): Flow<T> = combine(real, modeState) { value, mode ->
+        if (mode == SayLoSessionMode.DECOY) decoy else value
     }
 
     /** Notifications must not reveal the sender or text of hidden chats, nor anything while the decoy is open. */
@@ -136,16 +152,29 @@ class SayLoPrivacy @Inject constructor(
         return true
     }
 
-    fun unlockWithPin(pin: String): Boolean {
-        val mode = when {
-            matches(SayLoPinKind.MAIN, pin) -> SayLoSessionMode.NORMAL
-            matches(SayLoPinKind.HIDDEN, pin) -> SayLoSessionMode.REVEALED
-            matches(SayLoPinKind.PANIC, pin) -> SayLoSessionMode.DECOY
-            else -> return false
+    fun unlockWithPin(pin: String): Boolean = pinAttempts.attempt {
+        val mode = when (kindOf(pin)) {
+            SayLoPinKind.MAIN -> SayLoSessionMode.NORMAL
+            SayLoPinKind.HIDDEN -> SayLoSessionMode.REVEALED
+            SayLoPinKind.PANIC -> SayLoSessionMode.DECOY
+            null -> null
         }
-        modeState.value = mode
-        return true
+        if (mode != null) modeState.value = mode
+        mode != null
     }
+
+    /** Checks one of the [accepted] PINs without changing what the app shows. */
+    fun confirmPin(pin: String, accepted: Set<SayLoPinKind>): SayLoPinKind? {
+        var confirmed: SayLoPinKind? = null
+        pinAttempts.attempt {
+            confirmed = kindOf(pin)?.takeIf { it in accepted }
+            confirmed != null
+        }
+        return confirmed
+    }
+
+    /** How long PINs are refused after too many wrong ones, 0 when they are not. */
+    fun pinWaitMillis(): Long = pinAttempts.waitMillis()
 
     fun unlockWithBiometrics() {
         modeState.value = SayLoSessionMode.NORMAL
@@ -159,8 +188,22 @@ class SayLoPrivacy @Inject constructor(
         }
     }
 
+    /**
+     * Whether another app may still use SayLo without a new unlock. The mode changes only when SayLo comes back on
+     * screen, so the time in the background counts here too. Never below [OTHER_APPS_GRACE_SECONDS]: unlocking for
+     * the other app and going back to it takes a moment.
+     */
+    fun isOpenForOtherApps(): Boolean {
+        val settings = settingsState.value
+        val since = backgroundedAt
+        val graceSeconds = maxOf(settings.lockAfterSeconds, OTHER_APPS_GRACE_SECONDS)
+        val expired = settings.appLock && settings.hasPin && since != null && SystemClock.elapsedRealtime() - since >= graceSeconds * 1000L
+
+        return !expired && (modeState.value == SayLoSessionMode.NORMAL || modeState.value == SayLoSessionMode.REVEALED)
+    }
+
     fun onAppBackgrounded() {
-        backgroundedAt = System.currentTimeMillis()
+        backgroundedAt = SystemClock.elapsedRealtime()
     }
 
     fun onAppForegrounded() {
@@ -168,9 +211,17 @@ class SayLoPrivacy @Inject constructor(
         backgroundedAt = null
         val settings = settingsState.value
         if (!settings.appLock || !settings.hasPin) return
-        if (System.currentTimeMillis() - since >= settings.lockAfterSeconds * 1000L) {
+        if (SystemClock.elapsedRealtime() - since >= settings.lockAfterSeconds * 1000L) {
             modeState.value = SayLoSessionMode.LOCKED
         }
+    }
+
+    private fun kindOf(pin: String): SayLoPinKind? = SayLoPinKind.entries.firstOrNull { matches(it, pin) }
+
+    // Written at once: a wrong PIN must count even when the app is killed right after it.
+    @SuppressLint("ApplySharedPref")
+    private fun savePinFailures(failures: Int) {
+        prefs.edit().putInt(KEY_PIN_FAILURES, failures).commit()
     }
 
     private fun matches(kind: SayLoPinKind, pin: String): Boolean {
@@ -210,6 +261,7 @@ class SayLoPrivacy @Inject constructor(
     private fun decode(value: String) = Base64.decode(value, Base64.NO_WRAP)
 
     private companion object {
+        const val OTHER_APPS_GRACE_SECONDS = 60
         const val PBKDF2_ITERATIONS = 60_000
         const val KEY_SCREEN_SHIELD = "screen_shield"
         const val KEY_INCOGNITO_KEYBOARD = "incognito_keyboard"
@@ -219,6 +271,7 @@ class SayLoPrivacy @Inject constructor(
         const val KEY_INSTANT_NOTIFICATIONS = "instant_notifications"
         const val KEY_ANNOUNCE_SAYLO = "announce_saylo"
         const val KEY_CHECK_UPDATES = "check_updates"
+        const val KEY_PIN_FAILURES = "pin_failures"
         const val KEY_HIDDEN = "hidden_chats"
     }
 }

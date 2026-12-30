@@ -2,7 +2,9 @@ package io.paritytech.polkadotapp.feature_settings_impl.presentation.main
 
 import io.paritytech.polkadotapp.feature_settings_impl.presentation.backup.ChatBackupSection
 import io.paritytech.polkadotapp.feature_settings_impl.presentation.share.SayLoShareSection
+import io.paritytech.polkadotapp.feature_settings_impl.presentation.connectedApps.ConnectedAppsSection
 import io.paritytech.polkadotapp.feature_settings_impl.presentation.privacy.PrivacySettingsSection
+import io.paritytech.polkadotapp.feature_settings_impl.presentation.profile.ProfilePhotoItem
 import io.paritytech.polkadotapp.feature_settings_impl.presentation.profile.VisibleNameViewModel
 import io.paritytech.polkadotapp.feature_settings_impl.presentation.profile.VisibleNameDialog
 import io.paritytech.polkadotapp.design.components.icon.vectors.Edit
@@ -142,6 +144,7 @@ private fun SettingsScreenInternal(
                         label = visibleName ?: stringResource(RCommon.string.settings_visible_name_not_set),
                         onClick = onVisibleNameClick
                     )
+                    ProfilePhotoItem()
                 }
 
                 VerticalSpacer { large }
@@ -149,6 +152,8 @@ private fun SettingsScreenInternal(
                 PrivacySettingsSection()
 
                 VerticalSpacer { large }
+
+                ConnectedAppsSection()
 
                 ChatBackupSection()
 
@@ -197,10 +202,12 @@ private fun SettingsScreenInternal(
                             )
                         }
                     }
-                    BackupSettingsMenuItem(
-                        onClick = onBackupClick,
-                        row = state.backupRow
-                    )
+                    if (state.isBackupVisible) {
+                        BackupSettingsMenuItem(
+                            onClick = onBackupClick,
+                            row = state.backupRow
+                        )
+                    }
                     state.paymentsBackupStatus?.let { status ->
                         PaymentsBackupSettingsMenuItem(status = status)
                     }
@@ -275,6 +282,7 @@ private fun SettingsScreenPreview() = CompositionLocalProvider(
                 privacyMode = RecyclingStrategyType.BALANCED,
                 paymentsBackupStatus = CoinageAccountBackupStatus.Delayed,
                 isLanguageSettingsAvailable = true,
+                isBackupVisible = true,
                 backupRow = BackupRowUiState.BACKED_UP_WITH_PASSKEY,
                 hasBlockedUsers = false
             ),

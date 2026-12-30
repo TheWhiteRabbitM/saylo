@@ -63,8 +63,8 @@ inline fun <R> StalenessReportCollector.markRegion(region: StallableRegion, regi
     }
 }
 
-inline fun <R> StalenessReportCollector.markRegion(@StringRes label: Int, regionAction: context(StalenessReportCollector) () -> R): R {
-    return markRegion(ReportAsText(label), regionAction)
+inline fun <R> StalenessReportCollector.markRegion(@StringRes label: Int, name: String? = null, regionAction: context(StalenessReportCollector) () -> R): R {
+    return markRegion(ReportAsText(label, name), regionAction)
 }
 
 private object NoOpCollector : StalenessRegionHandle {

@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.paritytech.polkadotapp.common.R as RCommon
+import io.paritytech.polkadotapp.common.presentation.privacy.SayLoProtectedWindow
 import io.paritytech.polkadotapp.design.components.avatar.PolkadotAvatar
 import io.paritytech.polkadotapp.design.components.button.common.PolkadotButtonShape
 import io.paritytech.polkadotapp.design.components.button.common.PolkadotButtonStyle
@@ -120,7 +121,10 @@ fun GroupsScreen() {
         AlertDialog(
             onDismissRequest = { leaveCandidate = null },
             title = { NovaText(text = stringResource(RCommon.string.groups_leave_title, group.name)) },
-            text = { NovaText(text = stringResource(RCommon.string.groups_leave_message)) },
+            text = {
+                SayLoProtectedWindow(onLocked = { leaveCandidate = null })
+                NovaText(text = stringResource(RCommon.string.groups_leave_message))
+            },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.onLeaveGroup(group)

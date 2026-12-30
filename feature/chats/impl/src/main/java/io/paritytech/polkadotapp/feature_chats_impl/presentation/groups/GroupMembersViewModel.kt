@@ -77,7 +77,7 @@ class GroupMembersViewModel @Inject constructor(
             ContactPickUiModel(
                 accountId = contact.accountId,
                 name = name,
-                avatar = contact.avatarUrl?.let { AvatarUiModel.Image(it) } ?: nameAvatar(name, contact.accountId),
+                avatar = (interactor.photoOf(contact.accountId.hex()) ?: contact.avatarUrl)?.let { AvatarUiModel.Image(it) } ?: nameAvatar(name, contact.accountId),
                 usesSayLo = contact.accountId.hex() in sayLoPeers,
             )
         }.sortedForPicking()
@@ -179,7 +179,7 @@ class GroupMembersViewModel @Inject constructor(
         return GroupMemberUiModel(
             id = member,
             name = name,
-            avatar = nameAvatar(name, member.toAccountId()),
+            avatar = interactor.photoOf(member)?.let { AvatarUiModel.Image(it) } ?: nameAvatar(name, member.toAccountId()),
             role = when {
                 member == me -> GroupMemberUiModel.Role.ME
                 member == owner -> GroupMemberUiModel.Role.OWNER

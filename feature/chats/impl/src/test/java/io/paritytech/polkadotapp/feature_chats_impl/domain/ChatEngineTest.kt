@@ -71,7 +71,7 @@ class ChatEngineTest {
         }
         every { securityCheck.observeVerified() } returns MutableStateFlow(emptyMap())
         every { securityCheck.isVerified(contact) } returns false
-        every { chatDisplayGenerator.observeNicknames() } returns MutableStateFlow(emptyMap())
+        every { chatDisplayGenerator.observeProfiles() } returns MutableStateFlow(Unit)
         every { chatDisplayGenerator.generateAccountChatDisplay(contactAccountId, "alice", null) } returns contactDisplay
 
         val emissions = chatEngine.observeChatDisplay(ChatId.fromContact(contactAccountId)).take(2).toList()

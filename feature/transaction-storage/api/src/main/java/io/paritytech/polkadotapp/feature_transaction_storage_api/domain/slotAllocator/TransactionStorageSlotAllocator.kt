@@ -15,12 +15,16 @@ interface TransactionStorageSlotAllocator {
      * Ensures [target] holds an unexpired Bulletin authorization, the condition HOP requires.
      * Calls `HopRuntimeApi.can_account_promote`; when it returns `false`, submits `claim_long_term_storage`
      * and waits until the runtime returns `true`.
+     *
+     * The claims of a period are shared by everything SayLo stores. With [sparing] at least half of them stay free
+     * for the rest: when no more than that are left it fails with [TransactionStorageSlotAllocationError.NoFreeClaim].
      */
     context(diagnostics: StalenessReportCollector)
-    suspend fun ensureCanSubmit(target: AccountId): Result<Unit>
+    suspend fun ensureCanSubmit(target: AccountId, sparing: Boolean = false): Result<Unit>
 }
 
 sealed class TransactionStorageSlotAllocationError(cause: Throwable?) : Throwable(cause) {
     class NoAllocationAvailable(cause: Throwable) : TransactionStorageSlotAllocationError(cause)
+    class NoFreeClaim : TransactionStorageSlotAllocationError(null)
     class Unknown(cause: Throwable) : TransactionStorageSlotAllocationError(cause)
 }

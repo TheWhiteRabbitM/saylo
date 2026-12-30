@@ -1,6 +1,7 @@
 package io.paritytech.polkadotapp.feature_chats_impl.domain.interactors
 
 import io.paritytech.polkadotapp.common.domain.model.AccountId
+import io.paritytech.polkadotapp.common.domain.privacy.SayLoPrivacy
 import io.paritytech.polkadotapp.common.utils.CoroutineDispatchers
 import io.paritytech.polkadotapp.common.utils.flatMap
 import io.paritytech.polkadotapp.common.utils.mapError
@@ -23,9 +24,10 @@ class RealChatRequestsListInteractor @Inject constructor(
     private val contactsRepository: ContactsRepository,
     private val incomingChatRequestProcessor: IncomingChatRequestProcessor,
     private val coroutineDispatchers: CoroutineDispatchers,
+    private val privacy: SayLoPrivacy,
 ) : ChatRequestsListInteractor {
     override fun subscribeChatRequests(): Flow<List<ContactWithRequestTimestamp>> {
-        return contactsRepository.subscribeContactsWithPendingIncomingRequests()
+        return privacy.unlessDecoy(contactsRepository.subscribeContactsWithPendingIncomingRequests(), decoy = emptyList())
     }
 
     override suspend fun declineRequest(requestContactAccountId: AccountId): Result<Unit> {

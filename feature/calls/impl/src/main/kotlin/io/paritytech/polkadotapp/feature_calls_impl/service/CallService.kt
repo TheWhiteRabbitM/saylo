@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_calls_impl.service
 
+import io.paritytech.polkadotapp.common.domain.privacy.SayLoPrivacy
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -128,12 +129,15 @@ class CallService : Service(), CoroutineScope {
     @Inject
     lateinit var callAudioRouteController: CallAudioRouteController
 
+    @Inject
+    lateinit var privacy: SayLoPrivacy
+
     private var sessionRef: ContactChatSessionReference? = null
     private var acquireSessionRefJob: Job? = null
 
     private var incomingCallCanceledJob: Job? = null
 
-    private val callNotificationManager by lazy { CallNotificationManager(this) }
+    private val callNotificationManager by lazy { CallNotificationManager(this, privacy) }
 
     override fun onCreate() {
         super.onCreate()
@@ -279,7 +283,7 @@ class CallService : Service(), CoroutineScope {
         ServiceCompat.startForeground(
             this,
             CALL_NOTIFICATION_ID,
-            callNotificationManager.createOngoingCallNotification(callParams.callerName),
+            callNotificationManager.createOngoingCallNotification(callParams),
             ongoingCallForegroundType(callParams.withVideo)
         )
         Timber.i("startOutgoingCall: foreground started with ${foregroundTypeLabel(callParams.withVideo)}")
@@ -304,7 +308,7 @@ class CallService : Service(), CoroutineScope {
         ServiceCompat.startForeground(
             this,
             CALL_NOTIFICATION_ID,
-            callNotificationManager.createOngoingCallNotification(callParams.callerName),
+            callNotificationManager.createOngoingCallNotification(callParams),
             ongoingCallForegroundType(callParams.withVideo)
         )
         Timber.i("acceptIncomingCall: foreground changed to ${foregroundTypeLabel(callParams.withVideo)}")

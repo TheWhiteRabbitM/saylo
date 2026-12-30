@@ -15,7 +15,6 @@ import io.paritytech.polkadotapp.common.utils.awaitTrue
 import io.paritytech.polkadotapp.common.utils.coerceToUnit
 import io.paritytech.polkadotapp.common.utils.flatMap
 import io.paritytech.polkadotapp.common.utils.logFailure
-import io.paritytech.polkadotapp.common.utils.mapError
 import io.paritytech.polkadotapp.common.utils.mapErrorNotInstance
 import io.paritytech.polkadotapp.common.utils.orZero
 import io.paritytech.polkadotapp.common.utils.progressStallReport.StalenessReportCollector
@@ -83,7 +82,7 @@ class RealTransactionStorageSlotAllocator @Inject constructor(
                     Timber.i("existing allocation=${ctx.previousCount}; strategy=IGNORE — skipping claim")
                     return@flatMap Result.success(Unit)
                 }
-                claimFreeSlot(ctx.claim, target)
+                claimFreeSlot(ctx.claim, target, sparing = false)
                     .onSuccess {
                         awaitAllocationVisibleOnBulletIn(target, ctx.previousCount)
                             .logFailure("Failed to awaitAllocationVisibleOnBulletIn")
@@ -99,7 +98,7 @@ class RealTransactionStorageSlotAllocator @Inject constructor(
      * trigger a claim.
      */
     context(diagnostics: StalenessReportCollector)
-    override suspend fun ensureCanSubmit(target: AccountId): Result<Unit> = diagnostics.markRegion(RCommon.string.transaction_storage_stall_allocating) {
+    override suspend fun ensureCanSubmit(target: AccountId, sparing: Boolean): Result<Unit> = diagnostics.markRegion(RCommon.string.transaction_storage_stall_allocating) {
         Timber.i("ensuring active Bulletin authorization for HOP")
 
         chainConnectionRefCounter.withConnectionEnabled(
@@ -121,7 +120,7 @@ class RealTransactionStorageSlotAllocator @Inject constructor(
                             } else {
                                 runCatching {
                                     withTimeout(CLAIM_TOTAL_TIMEOUT) {
-                                        claimAndAwaitSubmittable(target).getOrThrow()
+                                        claimAndAwaitSubmittable(target, sparing).getOrThrow()
                                     }
                                 }
                             }
@@ -135,30 +134,30 @@ class RealTransactionStorageSlotAllocator @Inject constructor(
     }
 
     context(diagnostics: StalenessReportCollector)
-    private suspend fun claimAndAwaitSubmittable(target: AccountId): Result<Unit> {
+    private suspend fun claimAndAwaitSubmittable(target: AccountId, sparing: Boolean): Result<Unit> {
         return chainConnectionRefCounter.withConnectionEnabled(
             chainId = knownChains.people,
             label = CONNECTION_LABEL
         ) {
-            resolveClaimContext().flatMap { ctx -> claimFreeSlot(ctx, target) }
+            resolveClaimContext().flatMap { ctx -> claimFreeSlot(ctx, target, sparing) }
         }.flatMap { awaitSubmittableOnBulletIn(target) }
     }
 
     context(diagnostics: StalenessReportCollector)
-    private suspend fun claimFreeSlot(ctx: ClaimContext, target: AccountId): Result<Unit> {
-        return pickFreeCounter(ctx.chain.id, ctx.period, ctx.collection)
-            .mapError { TransactionStorageSlotAllocationError.NoAllocationAvailable(it) }
+    private suspend fun claimFreeSlot(ctx: ClaimContext, target: AccountId, sparing: Boolean): Result<Unit> {
+        return pickFreeCounter(ctx.chain.id, ctx.period, ctx.collection, sparing)
+            .mapErrorNotInstance<_, TransactionStorageSlotAllocationError> { TransactionStorageSlotAllocationError.NoAllocationAvailable(it) }
             .flatMap { counter -> submitClaim(ctx, counter, target) }
     }
 
     context(diagnostics: StalenessReportCollector)
-    private suspend fun canSubmit(target: AccountId): Result<Boolean> = diagnostics.markRegion(RCommon.string.stall_reading_chain_state) {
+    private suspend fun canSubmit(target: AccountId): Result<Boolean> = diagnostics.markRegion(RCommon.string.stall_reading_chain_state, "authorization") {
         transactionStorageRepository.canAccountPromote(knownChains.bulletIn, target)
             .onSuccess { Timber.i("can_account_promote=$it") }
     }
 
     context(diagnostics: StalenessReportCollector)
-    private suspend fun awaitSubmittableOnBulletIn(target: AccountId): Result<Unit> = diagnostics.markRegion(RCommon.string.transaction_storage_stall_awaiting_bulletin) {
+    private suspend fun awaitSubmittableOnBulletIn(target: AccountId): Result<Unit> = diagnostics.markRegion(RCommon.string.transaction_storage_stall_awaiting_bulletin, "bulletin") {
         runCatching {
             withTimeout(AWAIT_SUBMITTABLE_TIMEOUT) {
                 Timber.i("waiting for Bulletin to report the authorization active")
@@ -173,10 +172,22 @@ class RealTransactionStorageSlotAllocator @Inject constructor(
     }
 
     context(diagnostics: StalenessReportCollector)
-    private suspend fun resolveClaimContext(): Result<ClaimContext> = diagnostics.markRegion(RCommon.string.stall_reading_chain_state) {
+    private suspend fun resolveClaimContext(): Result<ClaimContext> {
+        return fetchCollection().flatMap { collection -> resolveClaimContext(collection) }
+    }
+
+    // Asked to the chain: the saved copy may not exist yet, and waiting for it would never end.
+    context(diagnostics: StalenessReportCollector)
+    private suspend fun fetchCollection(): Result<PeopleCollection> = diagnostics.markRegion(RCommon.string.stall_reading_chain_state, "group") {
+        activePeopleCollectionUseCase.fetchActivePeopleCollection()
+    }
+
+    context(diagnostics: StalenessReportCollector)
+    private suspend fun resolveClaimContext(
+        collection: PeopleCollection,
+    ): Result<ClaimContext> = diagnostics.markRegion(RCommon.string.stall_reading_chain_state, "period") {
         runCatching {
             val chain = chainRegistry.getChain(knownChains.people)
-            val collection = activePeopleCollectionUseCase.getActivePeopleCollection()
             val period = currentPeriod(chain.id)
             Timber.i("chain=${chain.id}, collection=$collection, period=$period")
             ClaimContext(chain, collection, period)
@@ -193,7 +204,7 @@ class RealTransactionStorageSlotAllocator @Inject constructor(
     }
 
     context(diagnostics: StalenessReportCollector)
-    private suspend fun submitClaim(ctx: ClaimContext, counter: UByte, target: AccountId): Result<Unit> = diagnostics.markRegion(RCommon.string.stall_submitting_transaction) {
+    private suspend fun submitClaim(ctx: ClaimContext, counter: UByte, target: AccountId): Result<Unit> = diagnostics.markRegion(RCommon.string.stall_submitting_transaction, "build") {
         Timber.i("picked free counter=$counter; submitting claim_long_term_storage extrinsic")
         transactionStorageOrigins.asResourcesLongTermStorage(ctx.period, counter, ctx.collection)
             .flatMap { origin ->
@@ -234,7 +245,8 @@ class RealTransactionStorageSlotAllocator @Inject constructor(
         chainId: ChainId,
         period: UInt,
         collection: PeopleCollection,
-    ): Result<UByte> = diagnostics.markRegion(RCommon.string.transaction_storage_stall_picking_slot) {
+        sparing: Boolean,
+    ): Result<UByte> = diagnostics.markRegion(RCommon.string.transaction_storage_stall_picking_slot, "slot") {
         longTermStorageSlotRepository.maxClaimsPerPeriod().mapCatching { maxCounters ->
             val tld = dotNsTldProvider.getTldRetrying()
             Timber.i("scanning $maxCounters counters for period=$period")
@@ -244,9 +256,8 @@ class RealTransactionStorageSlotAllocator @Inject constructor(
             }
             val taken = longTermStorageSlotRepository.spentAliases(chainId, period, aliasesByCounter.values.toList())
             Timber.i("${taken.size}/$maxCounters counters already claimed")
-            val freeCounter = aliasesByCounter.entries.firstOrNull { (_, alias) -> alias !in taken }
-                ?: error("No more slots available: all $maxCounters counters are claimed for period=$period")
-            freeCounter.key.toUByte()
+            pickClaim(aliasesByCounter.filterValues { it !in taken }.keys, maxCounters.toInt(), sparing)?.toUByte()
+                ?: throw TransactionStorageSlotAllocationError.NoFreeClaim()
         }
     }
 
@@ -275,4 +286,10 @@ class RealTransactionStorageSlotAllocator @Inject constructor(
         val CLAIM_TOTAL_TIMEOUT = 120.seconds
         private const val CONNECTION_LABEL = "TransactionStorageSlotAllocator"
     }
+}
+
+/** Null when there is no claim left, or when [sparing] and taking one would leave less than half of them free. */
+internal fun pickClaim(free: Set<UInt>, max: Int, sparing: Boolean): UInt? {
+    val keepFree = if (sparing) (max + 1) / 2 else 0
+    return if (free.size > keepFree) free.min() else null
 }

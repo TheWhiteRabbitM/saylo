@@ -11,6 +11,7 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
@@ -23,10 +24,13 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDE
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import io.paritytech.polkadotapp.common.R
+import io.paritytech.polkadotapp.common.domain.privacy.SayLoSessionMode
 import io.paritytech.polkadotapp.common.presentation.notification.AppNotificationHost
 import io.paritytech.polkadotapp.common.presentation.notification.AppNotifier
 import io.paritytech.polkadotapp.common.presentation.paymentAsset.LocalPaymentAssetBrand
 import io.paritytech.polkadotapp.common.presentation.paymentAsset.PaymentAssetBrandProvider
+import io.paritytech.polkadotapp.common.presentation.privacy.SayLoProtectedWindow
+import io.paritytech.polkadotapp.common.presentation.privacy.rememberSayLoPrivacy
 import io.paritytech.polkadotapp.design.theme.PolkadotTheme
 import javax.inject.Inject
 
@@ -72,6 +76,8 @@ abstract class BaseComposeBottomSheet<T : BaseViewModel> : BottomSheetDialogFrag
                     Box(
                         modifier = Modifier.semantics { testTagsAsResourceId = true }
                     ) {
+                        SayLoProtectedWindow(onLocked = {})
+                        HideWhileLockedEffect()
                         ObserveViewModelEvents(viewModel, appNotifier)
 
                         Screen()
@@ -80,6 +86,16 @@ abstract class BaseComposeBottomSheet<T : BaseViewModel> : BottomSheetDialogFrag
                     }
                 }
             }
+        }
+    }
+
+    // Hidden and not dismissed: the request it asks about still waits for an answer after the unlock.
+    @Composable
+    private fun HideWhileLockedEffect() {
+        val mode by rememberSayLoPrivacy().mode.collectAsStateWithLifecycle()
+
+        LaunchedEffect(mode) {
+            if (mode == SayLoSessionMode.LOCKED) dialog?.hide() else dialog?.show()
         }
     }
 

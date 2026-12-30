@@ -61,10 +61,11 @@ class SayLoPeerStore @Inject constructor(
 
     private fun writeSet(key: String, values: Set<String>) = prefs.edit().putStringSet(key, values).apply()
 
-    private companion object {
-        const val KEY_SEEN = "seen"
-        const val KEY_ANNOUNCED = "announced"
+    companion object {
+        /** From somebody who does not know that we use SayLo. */
         const val MARK_HELLO = "1"
-        const val MARK_ANSWER = "2"
+        private const val MARK_ANSWER = "2"
+        private const val KEY_SEEN = "seen"
+        private const val KEY_ANNOUNCED = "announced"
     }
 }

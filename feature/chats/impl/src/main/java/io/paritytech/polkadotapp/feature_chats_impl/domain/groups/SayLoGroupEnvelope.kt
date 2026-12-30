@@ -82,6 +82,7 @@ data class SayLoGroupEnvelope(
     companion object {
         const val MAX_MEMBERS = 64
         private val GROUP_ID_REGEX = Regex("^[0-9a-f]{32}$")
+        private val MEMBER_ID_REGEX = Regex("^0x[0-9a-f]{64}$")
         private const val MAX_OPTIONS = 10
         private const val MAX_NAME_LENGTH = 64
         private const val MAX_DESCRIPTION_LENGTH = 500
@@ -107,7 +108,7 @@ data class SayLoGroupEnvelope(
             if (!GROUP_ID_REGEX.matches(groupId)) return null
 
             val members = json.getJSONArray("m").strings().map { it.lowercase() }
-            if (members.size > MAX_MEMBERS) return null
+            if (members.size > MAX_MEMBERS || !members.all(MEMBER_ID_REGEX::matches)) return null
 
             SayLoGroupEnvelope(
                 type = type,
@@ -120,7 +121,7 @@ data class SayLoGroupEnvelope(
                 options = json.optJSONArray("o")?.strings().orEmpty().take(MAX_OPTIONS).map { it.take(80) },
                 replyTo = json.optString("r").takeIf { it.isNotEmpty() }?.take(MAX_ID_LENGTH),
                 media = json.optJSONObject("f")?.let(SayLoGroupMedia::decode),
-                owner = json.optString("a").takeIf { it.isNotEmpty() }?.lowercase(),
+                owner = json.optString("a").lowercase().takeIf(MEMBER_ID_REGEX::matches),
                 revision = json.optLong("b"),
                 reach = json.optJSONArray("c")?.let { array ->
                     (0 until array.length()).mapNotNull { members.getOrNull(array.getInt(it)) }.toSet()
@@ -130,7 +131,7 @@ data class SayLoGroupEnvelope(
                         author = relayed.getString("a").lowercase(),
                         payload = relayed.getString("p"),
                         signature = relayed.getString("s"),
-                        recipients = relayed.getJSONArray("to").strings().map { it.lowercase() }.take(MAX_MEMBERS),
+                        recipients = relayed.getJSONArray("to").strings().map { it.lowercase() }.filter(MEMBER_ID_REGEX::matches).take(MAX_MEMBERS),
                     )
                 },
                 uniqueId = json.optString("u").takeIf { it.isNotEmpty() }?.take(MAX_ID_LENGTH),

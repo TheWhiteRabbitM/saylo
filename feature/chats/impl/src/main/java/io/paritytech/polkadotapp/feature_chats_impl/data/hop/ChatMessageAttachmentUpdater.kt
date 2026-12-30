@@ -43,6 +43,8 @@ class ChatMessageAttachmentUpdater @Inject constructor(
         }
     }
 
+    suspend fun hasMessage(chatId: ChatId, messageId: ChatMessageId): Boolean = chatEngine.findMessage(chatId, messageId) != null
+
     suspend fun updateReceivedAttachment(
         chatId: ChatId,
         messageId: ChatMessageId,

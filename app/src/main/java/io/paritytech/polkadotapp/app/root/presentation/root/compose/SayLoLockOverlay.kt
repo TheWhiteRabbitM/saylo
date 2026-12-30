@@ -36,6 +36,7 @@ import io.paritytech.polkadotapp.common.R as RCommon
 import io.paritytech.polkadotapp.common.presentation.privacy.PinDots
 import io.paritytech.polkadotapp.common.presentation.privacy.PinKeypad
 import io.paritytech.polkadotapp.common.presentation.privacy.SAYLO_PIN_LENGTH
+import io.paritytech.polkadotapp.common.presentation.privacy.rememberPinWaitText
 import io.paritytech.polkadotapp.design.components.brand.SayLoLogo
 import io.paritytech.polkadotapp.design.components.icon.NovaIcons
 import io.paritytech.polkadotapp.design.components.icon.vectors.ArrowLeft
@@ -52,6 +53,7 @@ fun SayLoLockOverlay(
     biometricAvailable: Boolean,
     onPinEntered: (String) -> Boolean,
     onBiometricClick: () -> Unit,
+    onBack: () -> Unit = {},
 ) {
     AnimatedVisibility(
         visible = locked,
@@ -62,9 +64,10 @@ fun SayLoLockOverlay(
         var errors by remember { mutableIntStateOf(0) }
         var checking by remember { mutableStateOf(false) }
         val scope = rememberCoroutineScope()
+        val waitText = rememberPinWaitText(errors)
 
         LaunchedEffect(Unit) { if (biometricAvailable) onBiometricClick() }
-        BackHandler(enabled = true) { }
+        BackHandler(enabled = true, onBack = onBack)
 
         PolkadotSurface(
             modifier = Modifier
@@ -83,7 +86,7 @@ fun SayLoLockOverlay(
                 SayLoLogo(modifier = Modifier, markHeight = 36.dp)
                 VerticalSpacer { extraLarge }
                 NovaText(
-                    text = stringResource(RCommon.string.privacy_lock_title),
+                    text = waitText ?: stringResource(RCommon.string.privacy_lock_title),
                     style = PolkadotTheme.typography.title.medium,
                     color = PolkadotTheme.colors.fg.primary,
                     textAlign = TextAlign.Center,
@@ -94,7 +97,7 @@ fun SayLoLockOverlay(
                 PinKeypad(
                     modifier = Modifier,
                     onDigit = { digit ->
-                        if (!checking && pin.length < SAYLO_PIN_LENGTH) pin += digit
+                        if (!checking && waitText == null && pin.length < SAYLO_PIN_LENGTH) pin += digit
                         if (!checking && pin.length == SAYLO_PIN_LENGTH) {
                             val entered = pin
                             checking = true

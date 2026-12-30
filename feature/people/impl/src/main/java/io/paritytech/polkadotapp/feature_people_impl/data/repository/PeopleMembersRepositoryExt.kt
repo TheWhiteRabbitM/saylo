@@ -6,9 +6,23 @@ import io.paritytech.polkadotapp.feature_account_api.domain.model.PersonPublicKe
 import io.paritytech.polkadotapp.feature_members_api.data.model.RingCollectionId
 import io.paritytech.polkadotapp.feature_members_api.data.model.RingPosition
 import io.paritytech.polkadotapp.feature_members_api.data.repository.MembersRepository
+import io.paritytech.polkadotapp.feature_members_api.data.repository.getMember
 import io.paritytech.polkadotapp.feature_members_api.data.repository.subscribeMember
 import io.paritytech.polkadotapp.feature_people_api.domain.PEOPLE
 import kotlinx.coroutines.flow.Flow
+
+suspend fun MembersRepository.getPersonMember(
+    chainId: ChainId,
+    key: PersonPublicKey,
+    consistency: CacheableDataConsistency,
+): Result<RingPosition?> {
+    return getMember(
+        chainId = chainId,
+        collectionId = RingCollectionId.PEOPLE,
+        key = key,
+        consistency = consistency,
+    )
+}
 
 fun MembersRepository.subscribePersonMember(
     chainId: ChainId,

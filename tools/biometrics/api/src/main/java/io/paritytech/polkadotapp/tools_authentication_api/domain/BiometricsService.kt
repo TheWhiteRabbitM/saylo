@@ -13,4 +13,10 @@ interface BiometricsService {
      * no screen lock, or with the exception that caused it, such as a missing enrolment screen.
      */
     suspend fun performOneTimeAuthentication(): Result<Unit>
+
+    /**
+     * Like [performOneTimeAuthentication], but only a strong biometric counts: the phone's own PIN, pattern or password,
+     * which other people may know, is not accepted. Fails when none is enrolled.
+     */
+    suspend fun performBiometricOnlyAuthentication(): Result<Unit>
 }

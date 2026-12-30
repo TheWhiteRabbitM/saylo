@@ -1,6 +1,7 @@
 package io.paritytech.polkadotapp.tools_authentication_impl.data.methods
 
 import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
 import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
 import androidx.biometric.BiometricPrompt
@@ -32,12 +33,16 @@ class BiometricPromptAuthenticationMethod @Inject constructor(
         private const val ALLOWED_BIOMETRICS = BIOMETRIC_WEAK or DEVICE_CREDENTIAL
     }
 
-    override suspend fun authenticateUser(): Result<Unit> {
+    override suspend fun authenticateUser(): Result<Unit> = authenticateOnActivity(::authenticateUseInternal)
+
+    override suspend fun authenticateWithBiometricOnly(): Result<Unit> = authenticateOnActivity(::authenticateWithBiometricOnlyInternal)
+
+    private suspend fun authenticateOnActivity(authenticate: suspend (FragmentActivity) -> Result<Unit>): Result<Unit> {
         val activity = contextManager.getActivity() as? FragmentActivity
             ?: return Result.failure(AuthenticationFailedException("No activity attached to show the prompt"))
 
         return overlayCoordinator.forbidOverlays().use {
-            runCancellableCatching { authenticateUseInternal(activity) }.flatten()
+            runCancellableCatching { authenticate(activity) }.flatten()
         }
     }
 
@@ -55,6 +60,22 @@ class BiometricPromptAuthenticationMethod @Inject constructor(
 
             promptInfo.authenticate(activity)
         }
+    }
+
+    private suspend fun authenticateWithBiometricOnlyInternal(activity: FragmentActivity): Result<Unit> {
+        if (BiometricManager.from(activity).canAuthenticate(BIOMETRIC_STRONG) != BiometricManager.BIOMETRIC_SUCCESS) {
+            return Result.failure(AuthenticationFailedException("No strong biometric is ready"))
+        }
+
+        val context = contextManager.applicationContext
+        val promptInfo = BiometricPrompt.PromptInfo.Builder()
+            .setTitle(context.getString(RCommon.string.authentication_title))
+            .setDescription(context.getString(RCommon.string.authentication_description))
+            .setNegativeButtonText(context.getString(RCommon.string.common_cancel))
+            .setAllowedAuthenticators(BIOMETRIC_STRONG)
+            .build()
+
+        return promptInfo.authenticate(activity)
     }
 
     private suspend fun BiometricPrompt.PromptInfo.authenticate(activity: FragmentActivity): Result<Unit> {

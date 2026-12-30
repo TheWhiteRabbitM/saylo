@@ -1,5 +1,7 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.groups.compose
 
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.groups.GroupInvitesViewModel
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.groups.AnswerStatus
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -47,6 +49,38 @@ internal fun JoinRequestCard(
     moreCount: Int,
     onAccept: () -> Unit,
     onDecline: () -> Unit,
+) = AnswerCard(
+    question = stringResource(RCommon.string.group_join_request_text, model.memberName, model.groupName),
+    note = if (moreCount > 0) stringResource(RCommon.string.group_join_request_more, moreCount) else null,
+    status = model.status,
+    onAccept = onAccept,
+    onDecline = onDecline,
+)
+
+/** The oldest invite to a group, only from [inviter] unless that is null. */
+@Composable
+internal fun FirstGroupInviteCard(inviter: String?) {
+    val viewModel = hiltViewModel<GroupInvitesViewModel>()
+    val invites by viewModel.invites.collectAsStateWithLifecycle()
+
+    invites.firstOrNull { inviter == null || it.inviter == inviter }?.let { first ->
+        AnswerCard(
+            question = stringResource(RCommon.string.group_invite_received_text, first.inviterName, first.groupName),
+            note = stringResource(RCommon.string.group_invite_received_note),
+            status = first.status,
+            onAccept = { viewModel.onAccept(first.groupId) },
+            onDecline = { viewModel.onDecline(first.groupId) },
+        )
+    }
+}
+
+@Composable
+private fun AnswerCard(
+    question: String,
+    note: String?,
+    status: AnswerStatus,
+    onAccept: () -> Unit,
+    onDecline: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -57,21 +91,21 @@ internal fun JoinRequestCard(
             .padding(PolkadotTheme.spacings.large),
     ) {
         NovaText(
-            text = stringResource(RCommon.string.group_join_request_text, model.memberName, model.groupName),
+            text = question,
             style = PolkadotTheme.typography.body.largeEmphasized,
             color = PolkadotTheme.colors.fg.primary,
             maxLines = 3,
             overflow = TextOverflow.Ellipsis,
         )
-        if (moreCount > 0) {
+        if (note != null) {
             VerticalSpacer { tiny }
             NovaText(
-                text = stringResource(RCommon.string.group_join_request_more, moreCount),
+                text = note,
                 style = PolkadotTheme.typography.body.medium,
                 color = PolkadotTheme.colors.fg.secondary,
             )
         }
-        if (model.status == JoinRequestUiModel.Status.FAILED) {
+        if (status == AnswerStatus.FAILED) {
             VerticalSpacer { tiny }
             NovaText(
                 text = stringResource(RCommon.string.groups_change_failed),
@@ -89,7 +123,7 @@ internal fun JoinRequestCard(
             )
             PolkadotButton(
                 modifier = Modifier.weight(1f),
-                loading = model.status == JoinRequestUiModel.Status.ACCEPTING,
+                loading = status == AnswerStatus.ACCEPTING,
                 onClick = onAccept,
             ) {
                 NovaText(text = stringResource(RCommon.string.group_join_accept))

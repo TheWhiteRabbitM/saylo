@@ -1,5 +1,7 @@
 package io.paritytech.polkadotapp.feature_calls_impl.notification
 
+import io.paritytech.polkadotapp.feature_chats_api.domain.model.privacyKey
+import io.paritytech.polkadotapp.common.domain.privacy.SayLoPrivacy
 import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
@@ -16,13 +18,13 @@ import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatId
 import kotlin.random.Random
 import io.paritytech.polkadotapp.common.R as RCommon
 
-class CallNotificationManager(private val context: Context) {
+class CallNotificationManager(private val context: Context, private val privacy: SayLoPrivacy) {
     fun createIncomingCallNotification(callParams: CallParams): Notification {
         val channel = PolkadotNotificationChannel.CALLS
         ensureCallsChannel()
 
         val chatId = ChatId.fromRawValue(callParams.chatId)
-        val person = Person.Builder().setName(callParams.callerName).build()
+        val person = Person.Builder().setName(displayName(callParams)).build()
 
         val fullScreenPendingIntent = PendingIntent.getActivity(
             context,
@@ -62,11 +64,11 @@ class CallNotificationManager(private val context: Context) {
         return notification
     }
 
-    fun createOngoingCallNotification(callerName: String): Notification {
+    fun createOngoingCallNotification(callParams: CallParams): Notification {
         val channel = PolkadotNotificationChannel.CALLS
         ensureCallsChannel()
 
-        val person = Person.Builder().setName(callerName).build()
+        val person = Person.Builder().setName(displayName(callParams)).build()
 
         val pendingHangUpIntent = PendingIntent.getService(
             context,
@@ -93,6 +95,11 @@ class CallNotificationManager(private val context: Context) {
             .setStyle(callStyle)
             .setContentIntent(pendingContentIntent)
             .build()
+    }
+
+    private fun displayName(callParams: CallParams): String {
+        val isMasked = privacy.shouldMaskNotification(ChatId.fromRawValue(callParams.chatId).privacyKey())
+        return if (isMasked) context.getString(RCommon.string.app_brand_name) else callParams.callerName
     }
 
     private fun ensureCallsChannel() {

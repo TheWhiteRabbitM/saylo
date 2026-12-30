@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.window.Popup
+import io.paritytech.polkadotapp.common.presentation.privacy.SayLoProtectedWindow
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import io.paritytech.polkadotapp.app.root.presentation.main.compose.components.ScannerTooltip
@@ -380,6 +381,7 @@ private fun AppActionMenu(onClose: () -> Unit, onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         properties = PopupProperties(focusable = true),
     ) {
+        SayLoProtectedWindow(onLocked = onDismiss)
         PolkadotSurface(
             shape = PolkadotTheme.shapes.large,
             color = PolkadotTheme.colors.bg.surface.container,

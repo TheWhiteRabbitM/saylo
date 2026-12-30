@@ -1,6 +1,7 @@
 package io.paritytech.polkadotapp.feature_people_impl.domain.useCase
 
 import io.paritytech.polkadotapp.feature_people_api.domain.PeopleCollection
+import io.paritytech.polkadotapp.feature_people_api.domain.models.isActive
 import io.paritytech.polkadotapp.feature_people_api.domain.useCase.ActivePeopleCollectionUseCase
 import io.paritytech.polkadotapp.feature_people_api.domain.useCase.PersonStatusUseCase
 import io.paritytech.polkadotapp.feature_people_api.domain.useCase.isPersonhoodActive
@@ -15,6 +16,11 @@ class RealActivePeopleCollectionUseCase @Inject constructor(
         } else {
             PeopleCollection.LitePeople
         }
+    }
+
+    override suspend fun fetchActivePeopleCollection(): Result<PeopleCollection> {
+        return personStatusUseCase.fetchPersonhoodStatus()
+            .map { if (it.isActive()) PeopleCollection.People else PeopleCollection.LitePeople }
     }
 
     override suspend fun getAvailableCollections(): List<PeopleCollection> = buildList {

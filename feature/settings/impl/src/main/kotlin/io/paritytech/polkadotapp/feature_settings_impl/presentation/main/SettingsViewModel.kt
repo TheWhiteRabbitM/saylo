@@ -17,7 +17,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
@@ -29,8 +28,10 @@ class SettingsViewModel @Inject constructor(
 ) : BaseViewModel() {
     private val isLanguageSettingsAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 
-    private val observedBackupRow: Flow<BackupRowUiState?> = interactor.observeBackupStatus()
-        .map { status -> status.getOrNull()?.toBackupRowUiState() }
+    private val observedBackupRow: Flow<Pair<Boolean, BackupRowUiState?>> = combine(
+        interactor.observeIsBackupVisible(),
+        interactor.observeBackupStatus(),
+    ) { isVisible, status -> isVisible to status.getOrNull()?.toBackupRowUiState() }
 
     val state: StateFlow<SettingsUiState> = combine(
         observedBackupRow,
@@ -38,7 +39,7 @@ class SettingsViewModel @Inject constructor(
         interactor.observePrivacyMode(),
         interactor.observePaymentsBackupStatus(),
         appThemeSelector.selectedTheme
-    ) { backupRow, hasBlockedUsers, privacyMode, paymentsBackupStatus, selectedTheme ->
+    ) { (isBackupVisible, backupRow), hasBlockedUsers, privacyMode, paymentsBackupStatus, selectedTheme ->
         SettingsUiState(
             isDebug = BuildConfig.DEBUG,
             debugMenuEnabled = FeatureOption.DEBUG_MENU.isEnabled,
@@ -49,6 +50,7 @@ class SettingsViewModel @Inject constructor(
             // SayLo has no payments: the coin privacy mode and payments backup rows are not shown.
             privacyMode = null,
             paymentsBackupStatus = null,
+            isBackupVisible = isBackupVisible,
             backupRow = backupRow,
             hasBlockedUsers = hasBlockedUsers
         )
@@ -65,6 +67,7 @@ class SettingsViewModel @Inject constructor(
                 selectedTheme = PolkadotAppTheme.DEFAULT,
                 privacyMode = null,
                 paymentsBackupStatus = null,
+                isBackupVisible = false,
                 backupRow = null,
                 hasBlockedUsers = false
             )

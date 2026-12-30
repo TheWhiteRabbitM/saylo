@@ -88,6 +88,7 @@ class RealStatementStoreService @Inject constructor(
         val error = when ((this as? SubmitStatementResult.Rejected)?.reason) {
             RejectionReason.NoAllowance -> StatementSubmitError.NoAllowance()
             is RejectionReason.ChannelPriorityTooLow -> StatementSubmitError.ChannelPriorityTooLow()
+            is RejectionReason.AccountFull, is RejectionReason.DataTooLarge -> StatementSubmitError.NoRoom()
             else -> StatementSubmitError.Rejected(toString())
         }
         return Result.failure(error)
@@ -116,7 +117,7 @@ class RealStatementStoreService @Inject constructor(
             unsubscribeMethod = "statement_unsubscribeStatement"
         ).transformWhile { change ->
             val response = parseSubscriptionChange(change)
-            val statements = response.data.statements.map { parseStatement(it) }
+            val statements = parseStatements(response.data.statements)
             emit(statements)
 
             response.data.remaining > 0
@@ -138,7 +139,7 @@ class RealStatementStoreService @Inject constructor(
                 keepAwake.forAMoment()
                 runCatching {
                     val response = parseSubscriptionChange(change)
-                    val statements = response.data.statements.map { parseStatement(it) }
+                    val statements = parseStatements(response.data.statements)
                     StatementsPage(statements = statements, isComplete = response.data.remaining == 0)
                 }
             }
@@ -148,6 +149,13 @@ class RealStatementStoreService @Inject constructor(
     private fun parseSubscriptionChange(change: SubscriptionChange): StatementSubscriptionResponse {
         val tree = gson.toJsonTree(change.params.result)
         return gson.fromJson(tree, StatementSubscriptionResponse::class.java)
+    }
+
+    // Anyone can put a malformed statement under a public topic: it must not take the others down with it.
+    private fun parseStatements(hexContents: List<String>): List<Statement> = hexContents.mapNotNull { hexContent ->
+        runCatching { parseStatement(hexContent) }
+            .onFailure { Timber.w(it, "Skipping a statement that cannot be read") }
+            .getOrNull()
     }
 
     private fun parseStatement(hexContent: String): Statement {

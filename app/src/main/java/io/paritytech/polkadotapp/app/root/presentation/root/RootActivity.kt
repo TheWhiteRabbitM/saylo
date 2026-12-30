@@ -6,6 +6,7 @@ import io.paritytech.polkadotapp.app.root.presentation.root.compose.SayLoLockOve
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import android.view.WindowManager
+import io.paritytech.polkadotapp.design.utils.AppCover
 import io.paritytech.polkadotapp.design.utils.CaptureProtection
 import io.paritytech.polkadotapp.tools_authentication_api.domain.BiometricsService
 import io.paritytech.polkadotapp.common.domain.privacy.SayLoSessionMode
@@ -28,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsAnimationCompat
@@ -143,6 +145,20 @@ class RootActivity : AppCompatActivity(R.layout.activity_root) {
         setupSecretDropHost()
         setupGroupJoinHost()
         setupLockOverlay()
+        followLockMode()
+    }
+
+    private fun followLockMode() {
+        sayLoPrivacy.mode.observeWhenCreated { mode ->
+            AppCover.isCovered = mode == SayLoSessionMode.LOCKED
+            if (mode == SayLoSessionMode.DECOY) showNothingOpenedBefore()
+        }
+    }
+
+    // Under the panic PIN neither the screens left open nor the messages in the notification shade may stay.
+    private fun showNothingOpenedBefore() {
+        NotificationManagerCompat.from(this).cancelAll()
+        navController.popBackStack(R.id.mainFragment, false)
     }
 
     override fun onStart() {
@@ -189,7 +205,7 @@ class RootActivity : AppCompatActivity(R.layout.activity_root) {
                         onPinEntered = sayLoPrivacy::unlockWithPin,
                         onBiometricClick = {
                             scope.launch {
-                                biometricsService.performOneTimeAuthentication()
+                                biometricsService.performBiometricOnlyAuthentication()
                                     .onSuccess { sayLoPrivacy.unlockWithBiometrics() }
                             }
                         },

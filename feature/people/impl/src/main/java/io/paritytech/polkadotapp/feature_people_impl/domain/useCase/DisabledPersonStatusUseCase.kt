@@ -10,4 +10,6 @@ class DisabledPersonStatusUseCase @Inject constructor() : PersonStatusUseCase {
     override fun personhoodStatusFlow(): Flow<PersonhoodStatus> {
         return flowOf(PersonhoodStatus.NotPerson)
     }
+
+    override suspend fun fetchPersonhoodStatus(): Result<PersonhoodStatus> = Result.success(PersonhoodStatus.NotPerson)
 }

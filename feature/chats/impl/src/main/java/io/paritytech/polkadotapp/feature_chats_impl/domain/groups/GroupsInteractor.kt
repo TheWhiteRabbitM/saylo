@@ -1,11 +1,13 @@
 package io.paritytech.polkadotapp.feature_chats_impl.domain.groups
 
+import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.invite.SayLoGroupInvite
 import io.paritytech.polkadotapp.feature_chats_impl.data.notifications.ChatNotificationPublisher
 import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.invite.SayLoJoinRequest
 import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.invite.SayLoGroupLink
 import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.invite.SayLoGroupInvites
 import io.paritytech.polkadotapp.feature_chats_impl.domain.pinned.SayLoPinnedChats
 import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoPeerStore
+import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoPhotoStore
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.privacyKey
@@ -25,6 +27,7 @@ class GroupsInteractor @Inject internal constructor(
     private val names: SayLoGroupNames,
     private val privacy: SayLoPrivacy,
     private val peerStore: SayLoPeerStore,
+    private val photoStore: SayLoPhotoStore,
     private val pinnedChats: SayLoPinnedChats,
     private val invites: SayLoGroupInvites,
     private val notifications: ChatNotificationPublisher,
@@ -99,11 +102,23 @@ class GroupsInteractor @Inject internal constructor(
         notifications.cancelJoinRequest(SayLoGroupsExtension.chatIdFor(request.groupId), request.member)
     }
 
+    fun observeGroupInvites(): Flow<List<SayLoGroupInvite>> = combine(invites.observe(), privacy.mode, privacy.hiddenChats) { state, mode, hidden ->
+        state.received.filter { privacy.isChatVisible(ChatId.fromContact(it.inviter.toAccountId()).privacyKey(), mode, hidden) }
+    }.distinctUntilChanged()
+
+    suspend fun acceptGroupInvite(groupId: String): Result<Unit> =
+        groupService.acceptInvite(groupId).onSuccess { notifications.cancelGroupInvite(groupId) }
+
+    suspend fun refuseGroupInvite(groupId: String): Result<Unit> =
+        groupService.refuseInvite(groupId).onSuccess { notifications.cancelGroupInvite(groupId) }
+
     private suspend fun SayLoGroup.isOurs(): Boolean = !left && owner == myId()
 
     suspend fun myId(): String = groupService.myId()
 
     suspend fun nameOf(member: String): String = names.nameOf(member.toAccountId())
+
+    fun photoOf(member: String): String? = photoStore.photoOf(member.toAccountId())
 
     suspend fun leaveGroup(groupId: String): Result<Unit> {
         val chatId = SayLoGroupsExtension.chatIdFor(groupId)

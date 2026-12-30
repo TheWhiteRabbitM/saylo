@@ -59,6 +59,7 @@ class IncomingChatRequestReplayTest {
 
     private val verifier: IncomingChatRequestVerifier = mockk {
         coEvery { verify(any()) } returns Result.success(Unit)
+        coEvery { verifyFrom(any(), any()) } returns Result.success(Unit)
     }
 
     private val processor = RealIncomingChatRequestProcessor(
@@ -124,7 +125,17 @@ class IncomingChatRequestReplayTest {
         assertEquals(ChatRequest.Status.ACCEPTED, requests.getValue("newer").status)
     }
 
-    private fun givenPendingRequest(id: String, timestamp: Long) {
+    @Test
+    fun `a genuine answer to our request opens the chat`() = runBlocking {
+        givenPendingRequest("ours", timestamp = 1_000, direction = ChatRequest.Direction.OUTGOING)
+
+        val result = processor.processIncomingRequestForOutgoingRequest(data(request("theirs", timestamp = 2_000)), contacts.getValue(peer))
+
+        assertEquals(IncomingRequestProcessingResult.AutoAccepted::class, result.getOrThrow()::class)
+        assertEquals(null, contacts.getValue(peer).pendingChatRequestId)
+    }
+
+    private fun givenPendingRequest(id: String, timestamp: Long, direction: ChatRequest.Direction = ChatRequest.Direction.INCOMING) {
         contacts[peer] = Contact(
             accountId = peer,
             username = "peer",
@@ -139,7 +150,7 @@ class IncomingChatRequestReplayTest {
             welcomeMessageId = id,
             peer = peer,
             timestamp = timestamp,
-            direction = ChatRequest.Direction.INCOMING,
+            direction = direction,
             status = ChatRequest.Status.PENDING,
             delivery = ChatRequest.Delivery.DeliveredUntracked,
             encodedContent = null,

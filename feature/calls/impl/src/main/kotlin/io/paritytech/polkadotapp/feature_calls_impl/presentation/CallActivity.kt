@@ -1,5 +1,7 @@
 package io.paritytech.polkadotapp.feature_calls_impl.presentation
 
+import android.view.WindowManager
+import io.paritytech.polkadotapp.common.domain.privacy.SayLoPrivacy
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -24,6 +26,9 @@ import javax.inject.Inject
 class CallActivity : AppCompatActivity() {
     @Inject
     lateinit var callStateHolder: CallStateHolder
+
+    @Inject
+    lateinit var privacy: SayLoPrivacy
 
     private val viewModel: CallViewModel by viewModels()
 
@@ -58,6 +63,8 @@ class CallActivity : AppCompatActivity() {
         )
 
         super.onCreate(savedInstanceState)
+
+        if (privacy.settings.value.screenShield) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
 
         setContent {
             PolkadotTheme {
