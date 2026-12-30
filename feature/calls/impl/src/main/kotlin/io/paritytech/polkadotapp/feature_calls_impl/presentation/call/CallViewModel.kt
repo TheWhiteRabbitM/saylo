@@ -8,7 +8,6 @@ import io.paritytech.polkadotapp.common.utils.shareInBackground
 import io.paritytech.polkadotapp.design.components.avatar.AvatarUiModel
 import io.paritytech.polkadotapp.design.configs.colors.AvatarColorScheme
 import io.paritytech.polkadotapp.feature_calls_api.domain.CallController
-import io.paritytech.polkadotapp.feature_calls_api.domain.models.ActiveCallState
 import io.paritytech.polkadotapp.feature_calls_api.domain.models.CallDirection
 import io.paritytech.polkadotapp.feature_calls_api.domain.models.CallStatus
 import io.paritytech.polkadotapp.feature_calls_impl.domain.call.CallInteractor
@@ -18,7 +17,9 @@ import io.paritytech.polkadotapp.feature_calls_impl.media.CallAudioRouteControll
 import io.paritytech.polkadotapp.feature_calls_impl.presentation.call.models.AudioDeviceUiModel
 import io.paritytech.polkadotapp.feature_calls_impl.presentation.call.models.CallUiState
 import io.paritytech.polkadotapp.feature_calls_impl.presentation.call.models.CallerDisplayUiModel
+import io.paritytech.polkadotapp.feature_calls_impl.state.CallDetail
 import io.paritytech.polkadotapp.feature_calls_impl.state.CallStateHolder
+import io.paritytech.polkadotapp.feature_calls_impl.state.TrackedCall
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ContactAvatar
 import io.paritytech.polkadotapp.tools_media_connection_api.domain.models.MediaState
 import io.paritytech.polkadotapp.tools_media_connection_api.domain.models.MediaTracks
@@ -37,10 +38,10 @@ class CallViewModel @Inject constructor(
     private val callController: CallController,
     private val callInteractor: CallInteractor,
 ) : BaseViewModel() {
-    private val activeCallFlow = callStateHolder.observeActiveCall().filterNotNull().shareInBackground()
+    private val activeCallFlow = callStateHolder.observeTrackedCall().filterNotNull().shareInBackground()
 
     private val callerDisplayFlow = activeCallFlow
-        .map { it.chatId }
+        .map { it.call.chatId }
         .distinctUntilChanged()
         .flatMapLatest { callInteractor.observeCallerDisplay(it) }
         .shareInBackground()
@@ -91,18 +92,22 @@ class CallViewModel @Inject constructor(
         callController.selectAudioDevice(deviceId)
     }
 
-    private fun uiStateFor(call: ActiveCallState): Flow<CallUiState> {
+    private fun uiStateFor(tracked: TrackedCall): Flow<CallUiState> {
+        val call = tracked.call
         val status = call.status
 
         return when {
             status is CallStatus.Failed -> flowOf(CallUiState.Failed)
+            status is CallStatus.Ended && tracked.detail == CallDetail.NoAnswer && call.direction == CallDirection.Outgoing ->
+                flowOf(CallUiState.NoAnswer)
+
             status is CallStatus.Ended -> flowOf(CallUiState.Ended)
 
             status is CallStatus.Connected -> combine(
                 callStateHolder.observeMediaTracks(),
                 callStateHolder.observeMediaState(),
                 callAudioRouteController.audioDevices,
-            ) { tracks, media, audio -> inProgressOf(status.duration, tracks, media, audio) }
+            ) { tracks, media, audio -> inProgressOf(status.duration, tracked.detail == CallDetail.Reconnecting, tracks, media, audio) }
 
             call.direction == CallDirection.Incoming && status is CallStatus.Ringing ->
                 flowOf(CallUiState.Incoming(initiatedWithVideo = call.initiatedWithVideo))
@@ -121,11 +126,13 @@ class CallViewModel @Inject constructor(
 
     private fun inProgressOf(
         duration: Duration,
+        isReconnecting: Boolean,
         tracks: MediaTracks,
         media: MediaState,
         audio: CallAudioDevicesState,
     ) = CallUiState.InProgress(
         duration = duration,
+        isReconnecting = isReconnecting,
         cameraOn = media.localCameraEnabled,
         micMuted = !media.localMicrophoneEnabled,
         audioDevices = audio.toUi(),

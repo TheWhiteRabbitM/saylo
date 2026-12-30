@@ -2,6 +2,8 @@ package io.paritytech.polkadotapp.feature_chats_impl.domain.lifecycle
 
 import io.paritytech.polkadotapp.feature_chats_impl.data.repository.FileDownloadRepository
 import io.paritytech.polkadotapp.common.data.storage.file.FileProvider
+import io.paritytech.polkadotapp.common.utils.logFailure
+import io.paritytech.polkadotapp.common.utils.runCancellableCatching
 import android.net.Uri
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -12,6 +14,9 @@ import io.paritytech.polkadotapp.feature_chats_api.domain.model.isUser
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.privacyKey
 import io.paritytech.polkadotapp.feature_chats_impl.data.repository.AlwaysFailCustomContentDecoder
 import io.paritytech.polkadotapp.feature_chats_impl.data.repository.ChatMessageRepository
+import io.paritytech.polkadotapp.feature_chats_impl.data.storage.DOWNLOADS_DIRECTORY
+import io.paritytech.polkadotapp.feature_chats_impl.data.storage.downloadPrefixOf
+import io.paritytech.polkadotapp.feature_chats_impl.data.storage.oldDownloadPrefixOf
 import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoMessageMeta
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,6 +31,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 import timber.log.Timber
+import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.Duration
@@ -51,11 +57,24 @@ class SayLoMessageLifecycle @Inject constructor(
     private val timers = MutableStateFlow(readMap(KEY_TIMERS).mapValues { it.value.toInt() })
     private val expiries = readMap(KEY_EXPIRIES).mapValues { it.value.toLong() }.toMutableMap()
     private val viewOnce = ViewOnceInbox(readMap(KEY_VIEW_ONCE))
-    private val sentViewOnce = LinkedHashSet(prefs.getString(KEY_SENT_VIEW_ONCE, "")!!.split(',').filter { it.isNotEmpty() })
+    private val sentViewOnce = LinkedHashSet(readIds(KEY_SENT_VIEW_ONCE))
     private val marks = MutableStateFlow(readMarks())
-    private val tombstones = LinkedHashSet(prefs.getString(KEY_TOMBSTONES, "")!!.split(',').filter { it.isNotEmpty() })
+    private val tombstones: LinkedHashSet<String>
+    private val awaitedDeletions: AwaitedDeletions
 
     init {
+        // Awaited deletions used to be kept among the tombstones, and are the only ones with a slash.
+        val (oldAwaited, deleted) = readIds(KEY_TOMBSTONES).partition { '/' in it }
+        tombstones = LinkedHashSet(deleted)
+        awaitedDeletions = AwaitedDeletions(readIds(KEY_AWAITED_DELETIONS))
+        if (oldAwaited.isNotEmpty()) {
+            oldAwaited.forEach(awaitedDeletions::addOld)
+            prefs.edit()
+                .putString(KEY_AWAITED_DELETIONS, awaitedDeletions.stored().joinToString(","))
+                .putString(KEY_TOMBSTONES, deleted.joinToString(","))
+                .apply()
+        }
+
         scope.launch {
             // Opened before the app was closed or killed: their time is over.
             val opened = prefs.getStringSet(KEY_VIEWED, emptySet()).orEmpty().toList()
@@ -93,9 +112,9 @@ class SayLoMessageLifecycle @Inject constructor(
         prefs.edit().putString(KEY_TIMERS, JSONObject(timers.value.mapValues { it.value.toString() }).toString()).apply()
     }
 
-    fun isTombstoned(message: ChatMessage): Boolean = synchronized(tombstones) {
-        message.id in tombstones ||
-            (message.isDeletable() && awaitedKey(message.chatId, message.id, message.origin) in tombstones)
+    fun isTombstoned(message: ChatMessage): Boolean {
+        if (synchronized(tombstones) { message.id in tombstones }) return true
+        return message.isDeletable() && awaitedDeletions.contains(message.chatId.privacyKey(), message.id, message.origin.authorKey())
     }
 
     /**
@@ -104,13 +123,11 @@ class SayLoMessageLifecycle @Inject constructor(
      */
     fun awaitDeletion(chatId: ChatId, messageId: String, author: ChatMessageOrigin) {
         if (!AWAITED_ID.matches(messageId)) return
-        addTombstones(listOf(awaitedKey(chatId, messageId, author)))
+        awaitedDeletions.add(chatId.privacyKey(), messageId, author.authorKey())
+        prefs.edit().putString(KEY_AWAITED_DELETIONS, awaitedDeletions.stored().joinToString(",")).apply()
     }
 
-    private fun awaitedKey(chatId: ChatId, messageId: String, author: ChatMessageOrigin): String {
-        val authorKey = (author as? ChatMessageOrigin.Contact)?.contactAccountId?.toString() ?: "us"
-        return "${chatId.privacyKey()}/$messageId/$authorKey"
-    }
+    private fun ChatMessageOrigin.authorKey(): String = (this as? ChatMessageOrigin.Contact)?.contactAccountId?.toString() ?: "us"
 
     suspend fun deleteNow(messages: List<ChatMessage>) {
         messages.filter { it.origin.isUser() }.forEach(::rememberLocalFiles)
@@ -181,8 +198,10 @@ class SayLoMessageLifecycle @Inject constructor(
         if (sendViewOnce) put(SayLoMessageMeta.VIEW_ONCE, "1")
     }
 
-    /** Applies the meta of a message we sent or received to its local copy. */
+    /** Applies the meta of a message we sent or received to its local copy. Doing it again gives the message no more time. */
     fun track(message: ChatMessage, meta: Map<String, String>, incoming: Boolean) {
+        if (synchronized(expiries) { message.id in expiries }) return
+
         if (incoming && meta[SayLoMessageMeta.EXPIRES_IN_SECONDS] == "0") setTimer(message.chatId, 0)
         val expiresIn = meta[SayLoMessageMeta.EXPIRES_IN_SECONDS]?.toIntOrNull()?.takeIf { it in 1..MAX_TIMER_SECONDS }
         if (expiresIn != null) {
@@ -277,9 +296,13 @@ class SayLoMessageLifecycle @Inject constructor(
         addTombstones(ids)
 
         ids.forEach { id ->
+            val oldDownloads = runCancellableCatching { oldDownloadsOf(id) }.logFailure("Could not look for old downloads").getOrDefault(emptyList())
             runCatching { fileDownloadRepository.cancel(id) }.onFailure { Timber.w(it, "Could not stop the download of $id") }
             runCatching { chatMessageRepository.removeMessage(id) }.onFailure { Timber.w(it, "Could not delete $id") }
             deleteLocalFiles(id)
+            if (oldDownloads.isNotEmpty()) {
+                runCancellableCatching { deleteUnlessShown(oldDownloads) }.logFailure("Could not delete old downloads")
+            }
         }
 
         synchronized(expiries) { ids.forEach(expiries::remove) }
@@ -308,16 +331,40 @@ class SayLoMessageLifecycle @Inject constructor(
         }
         prefs.edit().remove(KEY_FILES_PREFIX + messageId).apply()
 
-        val prefix = messageId.replace(UNSAFE_FILE_NAME_CHARACTERS, "_") + "-"
-        runCatching {
-            fileProvider.getFileInScopedStorage("downloads").listFiles { file -> file.name.startsWith(prefix) }?.forEach { it.delete() }
-        }.onFailure { Timber.w(it, "Could not delete downloads of $messageId") }
+        runCatching { downloadsStartingWith(downloadPrefixOf(messageId)).forEach { it.delete() } }
+            .onFailure { Timber.w(it, "Could not delete downloads of $messageId") }
     }
+
+    /** An old name may match several messages, so it takes the message itself to tell which files are its own. */
+    private suspend fun oldDownloadsOf(messageId: String): List<File> {
+        val files = downloadsStartingWith(oldDownloadPrefixOf(messageId))
+        if (files.isEmpty()) return emptyList()
+
+        val message = chatMessageRepository.subscribeMessageById(messageId, AlwaysFailCustomContentDecoder()).first()
+        val unfinished = fileDownloadRepository.getFilePath(messageId)?.substringAfterLast('/')
+        val names = listOfNotNull(message).attachmentFileNames() + listOfNotNull(unfinished)
+        return files.filter { it.name in names }
+    }
+
+    private suspend fun deleteUnlessShown(files: List<File>) {
+        val shown = chatMessageRepository.getRichTextMessages().attachmentFileNames()
+        files.filter { it.name !in shown }.forEach { it.delete() }
+    }
+
+    private fun downloadsStartingWith(prefix: String): List<File> =
+        fileProvider.getFileInScopedStorage(DOWNLOADS_DIRECTORY).listFiles { file -> file.name.startsWith(prefix) }.orEmpty().toList()
+
+    private fun List<ChatMessage>.attachmentFileNames(): Set<String> =
+        flatMap { (it.content as? ChatMessage.Content.RichText)?.attachments.orEmpty() }
+            .mapNotNull { it.uri?.lastPathSegment?.substringAfterLast('/') }
+            .toSet()
 
     private fun persistExpiries() {
         val snapshot = synchronized(expiries) { expiries.mapValues { it.value.toString() } }
         prefs.edit().putString(KEY_EXPIRIES, JSONObject(snapshot).toString()).apply()
     }
+
+    private fun readIds(key: String): List<String> = prefs.getString(key, "")!!.split(',').filter { it.isNotEmpty() }
 
     private fun readMap(key: String): Map<String, String> = runCatching {
         val json = JSONObject(prefs.getString(key, "{}")!!)
@@ -337,8 +384,8 @@ class SayLoMessageLifecycle @Inject constructor(
         private const val KEY_VIEW_ONCE = "view_once"
         private const val KEY_VIEWED = "viewed"
         private const val KEY_TOMBSTONES = "tombstones"
+        private const val KEY_AWAITED_DELETIONS = "awaited_deletions"
         private const val KEY_FILES_PREFIX = "files_"
         private val AWAITED_ID = Regex("[A-Za-z0-9:-]{1,100}")
-        private val UNSAFE_FILE_NAME_CHARACTERS = Regex("[^A-Za-z0-9-]")
     }
 }

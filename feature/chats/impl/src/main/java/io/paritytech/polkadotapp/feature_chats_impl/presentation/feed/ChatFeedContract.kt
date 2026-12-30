@@ -79,6 +79,7 @@ interface ChatFeedContract {
     val voiceRecording: StateFlow<VoiceRecordingState?>
     fun onVoiceStart()
     fun onVoiceDiscard()
+    fun onVoiceDiscardConfirm()
     fun onVoiceSend()
 
     fun onSendViewOnce()
@@ -86,6 +87,7 @@ interface ChatFeedContract {
     fun onChatHidden()
     fun onSendPhoto(viewOnce: Boolean)
     fun onScheduleSend(delayMillis: Long)
+    fun onCancelScheduled(id: String)
     fun onCopyUsernameClick()
     fun onLeaveChatRequest()
     fun onLeaveChatConfirm()

@@ -76,8 +76,8 @@ internal abstract class PeerChannelConnection(
             val state = newState.toPeerChannelState()
             connectionState.value = state
 
+            // Disconnected can recover, and the track is not announced again when it does.
             when (state) {
-                PeerChannelConnectionState.Disconnected,
                 PeerChannelConnectionState.Failed,
                 PeerChannelConnectionState.Closed -> {
                     mediaTracks.clearRemoteVideoTrack()

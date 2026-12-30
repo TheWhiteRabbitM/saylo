@@ -111,6 +111,12 @@ fun MainMenuContent(
                     onClick = { onSayLoAction(action) }
                 )
 
+                ChatMenuAction.SCHEDULED_MESSAGES -> NovaMenuOption(
+                    text = stringResource(RCommon.string.schedule_list_title),
+                    icon = NovaIcons.Clock,
+                    onClick = { onSayLoAction(action) }
+                )
+
                 ChatMenuAction.BLOCK_USER -> {
                     NovaMenuOption(
                         text = stringResource(RCommon.string.chat_block_user),

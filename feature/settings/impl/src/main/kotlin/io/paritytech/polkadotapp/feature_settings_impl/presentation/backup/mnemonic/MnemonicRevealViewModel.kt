@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_settings_impl.presentation.backup.mnemonic
 
+import io.paritytech.polkadotapp.common.utils.launchUnit
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.novasama.substrate_sdk_android.encrypt.mnemonic.Mnemonic
 import io.paritytech.polkadotapp.common.presentation.loading.LoadingState
@@ -43,6 +44,15 @@ class MnemonicRevealViewModel @Inject constructor(
     val isWrittenDownActionVisible: StateFlow<Boolean> = interactor.observeIsFirstTimePhraseConfirmationRelevant()
         .map { isRelevant -> isRelevant.getOrNull() == true }
         .stateIn(this, SharingStarted.Eagerly, false)
+
+    init {
+        if (!interactor.canReveal()) launchUnit { router.back() }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        interactor.onClosed()
+    }
 
     fun back() {
         router.back()

@@ -112,6 +112,36 @@ class ShareToChatViewModelTest {
     }
 
     @Test
+    fun `a forwarded text is sent and the chat opens`() = runBlocking<Unit> {
+        createViewModel(staged = emptyList(), forwardedText = "ciao")
+        openConfirmation()
+
+        viewModel.onSendClick()
+
+        awaitAllSent()
+        assertEquals(listOf("ciao"), interactor.sentTexts)
+        verifyChatOpened()
+    }
+
+    @Test
+    fun `a forwarded text that fails can be sent again`() = runBlocking<Unit> {
+        createViewModel(
+            staged = emptyList(),
+            forwardedText = "ciao",
+            forwardedTextResults = ArrayDeque(listOf(Result.failure(IllegalStateException()))),
+        )
+        openConfirmation()
+        viewModel.onSendClick()
+        awaitRetryOffered()
+        verifyChatNotOpened()
+
+        viewModel.onSendClick()
+
+        awaitAllSent()
+        assertEquals(listOf("ciao"), interactor.sentTexts)
+    }
+
+    @Test
     fun `rejected items are skipped when sending`() = runBlocking<Unit> {
         val rejected = SharedMedia.Rejected(secondSource, SharedMedia.RejectionReason.Unreadable)
         createViewModel(staged = listOf(firstMedia, rejected))
@@ -228,8 +258,16 @@ class ShareToChatViewModelTest {
         staged: List<SharedMedia>,
         sendResults: Map<Uri, ArrayDeque<Result<Unit>>> = emptyMap(),
         savedStateHandle: SavedStateHandle = savedStateHandle(staged),
+        forwardedText: String? = null,
+        forwardedTextResults: ArrayDeque<Result<Unit>> = ArrayDeque(),
     ) {
-        interactor = FakeShareToChatInteractor(chats = listOf(recipientChat()), staged = staged, sendResults = sendResults)
+        interactor = FakeShareToChatInteractor(
+            chats = listOf(recipientChat()),
+            staged = staged,
+            sendResults = sendResults,
+            forwardedText = forwardedText,
+            forwardedTextResults = forwardedTextResults,
+        )
 
         viewModel = ShareToChatViewModel(
             savedStateHandle = savedStateHandle,
@@ -264,8 +302,11 @@ private class FakeShareToChatInteractor(
     private val chats: List<Chat>,
     private val staged: List<SharedMedia>,
     private val sendResults: Map<Uri, ArrayDeque<Result<Unit>>>,
+    private val forwardedText: String? = null,
+    private val forwardedTextResults: ArrayDeque<Result<Unit>> = ArrayDeque(),
 ) : ShareToChatInteractor {
     val sentSources = mutableListOf<Uri>()
+    val sentTexts = mutableListOf<String>()
     val discardedSessions = mutableListOf<ShareSessionId>()
     var discardGate: CompletableDeferred<Unit>? = null
 
@@ -281,6 +322,14 @@ private class FakeShareToChatInteractor(
     override suspend fun send(chatId: ChatId, sessionId: ShareSessionId, media: SharedMedia.Ready): Result<Unit> {
         sentSources += media.source
         return sendResults[media.source]?.removeFirstOrNull() ?: Result.success(Unit)
+    }
+
+    override fun forwardedText(sessionId: ShareSessionId): String? = forwardedText
+
+    override suspend fun sendForwardedText(chatId: ChatId, sessionId: ShareSessionId): Result<Unit> {
+        forwardedTextResults.removeFirstOrNull()?.let { return it }
+        sentTexts += forwardedText.orEmpty()
+        return Result.success(Unit)
     }
 
     override suspend fun discard(sessionId: ShareSessionId) {

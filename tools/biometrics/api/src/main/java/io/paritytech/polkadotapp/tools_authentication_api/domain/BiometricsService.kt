@@ -16,7 +16,11 @@ interface BiometricsService {
 
     /**
      * Like [performOneTimeAuthentication], but only a strong biometric counts: the phone's own PIN, pattern or password,
-     * which other people may know, is not accepted. Fails when none is enrolled.
+     * which other people may know, is not accepted. Fails when none is enrolled, and with
+     * [BiometricEnrollmentChangedException] when one was added since [trustEnrolledBiometrics].
      */
     suspend fun performBiometricOnlyAuthentication(): Result<Unit>
+
+    /** From now on [performBiometricOnlyAuthentication] accepts the biometrics that are on the phone at this moment. */
+    fun trustEnrolledBiometrics()
 }

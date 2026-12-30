@@ -6,7 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.clickable
@@ -57,7 +57,7 @@ fun SayLoLockOverlay(
 ) {
     AnimatedVisibility(
         visible = locked,
-        enter = fadeIn(),
+        enter = EnterTransition.None,
         exit = fadeOut() + scaleOut(targetScale = 1.08f),
     ) {
         var pin by remember { mutableStateOf("") }

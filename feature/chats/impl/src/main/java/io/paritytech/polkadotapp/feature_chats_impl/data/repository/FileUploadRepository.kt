@@ -50,6 +50,14 @@ class FileUploadRepository @Inject constructor(
         dao.scheduleRetry(messageId, nodeUrl, attemptCount, firstFailureAt.toEpochMilliseconds(), nextAttemptAt.toEpochMilliseconds())
     }
 
+    /** From the first piece again: the node may have dropped what it received the first time. */
+    suspend fun retryFailed(messageId: ChatMessageId) {
+        val upload = dao.get(messageId)?.takeIf { it.status == FileUploadLocal.Status.FAILED } ?: return
+        val now = timeProvider.now().toEpochMilliseconds()
+        dao.updateProgress(messageId, uploadedChunks = 0, chunkHashes = "")
+        dao.scheduleRetry(messageId, upload.nodeUrl, attemptCount = 0, firstFailureAt = now, nextAttemptAt = now)
+    }
+
     suspend fun getNextBackoffEndAt(): Instant? {
         return dao.getNextBackoffEndAt()?.let(Instant::fromEpochMilliseconds)
     }

@@ -1,5 +1,7 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed
 
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.voice.LocalVoiceTranscriptController
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.voice.VoiceTranscriptController
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -42,6 +44,9 @@ class ChatFeedFragment : BaseComposeFragment<ChatFeedViewModel>() {
     @Inject
     lateinit var multimediaMessageController: MultimediaMessageController
 
+    @Inject
+    internal lateinit var voiceTranscriptController: VoiceTranscriptController
+
     @Composable
     override fun Screen() {
         val anchorTimestamp by rememberCurrentTimeMillisWithDelay(1.minutes)
@@ -52,7 +57,8 @@ class ChatFeedFragment : BaseComposeFragment<ChatFeedViewModel>() {
             LocalTokenAmountFormatter provides tokenAmountFormatter,
             LocalInformationSizeFormatter provides informationSizeFormatter,
             LocalChatFeedTimestampAnchor provides anchorTimestamp,
-            LocalMultimediaMessageController provides multimediaMessageController
+            LocalMultimediaMessageController provides multimediaMessageController,
+            LocalVoiceTranscriptController provides voiceTranscriptController,
         ) {
             ChatMediaViewerHost {
                 ChatFeedScreen(viewModel)

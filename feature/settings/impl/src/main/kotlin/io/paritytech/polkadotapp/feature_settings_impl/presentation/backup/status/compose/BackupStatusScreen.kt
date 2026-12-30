@@ -2,6 +2,7 @@
 
 package io.paritytech.polkadotapp.feature_settings_impl.presentation.backup.status.compose
 
+import io.paritytech.polkadotapp.feature_settings_api.presentation.privacy.PinCheckDialog
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -34,6 +35,7 @@ import io.paritytech.polkadotapp.common.R as RCommon
 @Composable
 fun BackupStatusScreen(viewModel: BackupStatusViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val isPinAsked by viewModel.isPinAsked.collectAsStateWithLifecycle()
     var isRecoveryPhraseConfirmationVisible by remember { mutableStateOf(false) }
 
     BackupStatusScreenInternal(
@@ -51,6 +53,16 @@ fun BackupStatusScreen(viewModel: BackupStatusViewModel) {
         },
         onDismiss = { isRecoveryPhraseConfirmationVisible = false }
     )
+
+    if (isPinAsked) {
+        PinCheckDialog(
+            title = stringResource(RCommon.string.settings_backup_title),
+            description = stringResource(RCommon.string.privacy_pin_check_description),
+            checkPin = viewModel::checkPin,
+            onConfirmed = viewModel::onPinConfirmed,
+            onDismiss = viewModel::onPinDismissed,
+        )
+    }
 }
 
 @Composable

@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose
 
+import androidx.activity.compose.BackHandler
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.groups.compose.FirstGroupInviteCard
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.groups.compose.FirstJoinRequestCard
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.groups.compose.GroupMembersDialog
@@ -120,6 +121,7 @@ fun ChatFeedScreen(contract: ChatFeedContract) {
     if (isViewOnceShown) HideFromCaptureEffect()
 
     val voiceRecording by contract.voiceRecording.collectAsStateWithLifecycle()
+    BackHandler(enabled = voiceRecording != null, onBack = contract::onBackClick)
     val voiceInput = VoiceInput(
         recording = voiceRecording,
         onStart = contract::onVoiceStart,
@@ -223,6 +225,8 @@ fun ChatFeedScreen(contract: ChatFeedContract) {
             onSendPhoto = contract::onSendPhoto,
             onScheduleSend = contract::onScheduleSend,
             onMakePrivateAgain = contract::onMakeChatPrivateAgain,
+            onCancelScheduled = contract::onCancelScheduled,
+            onDiscardVoiceConfirm = contract::onVoiceDiscardConfirm,
             onDeleteForMe = contract::onDeleteMessageForMe,
             onDeleteForEveryone = contract::onDeleteMessageForEveryone,
         ),

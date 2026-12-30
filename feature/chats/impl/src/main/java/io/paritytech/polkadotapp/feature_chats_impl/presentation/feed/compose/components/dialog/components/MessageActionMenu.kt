@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.dialog.components
 
+import io.paritytech.polkadotapp.design.components.icon.vectors.Share
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -60,6 +61,14 @@ internal fun ActionMenuList(
                             text = stringResource(RCommon.string.common_copy),
                             icon = NovaIcons.ContentCopy,
                             onClick = { onMessageAction(MessageAction.Copy(action.text)) }
+                        )
+                    }
+
+                    is AllowedMessageMenuAction.Forward -> {
+                        ActionMenuItem(
+                            text = stringResource(RCommon.string.chat_forward),
+                            icon = NovaIcons.Share,
+                            onClick = { onMessageAction(MessageAction.Forward(state.message, action.text)) }
                         )
                     }
 

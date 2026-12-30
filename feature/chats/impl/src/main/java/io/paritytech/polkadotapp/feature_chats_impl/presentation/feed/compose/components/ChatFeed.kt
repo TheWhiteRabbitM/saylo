@@ -305,6 +305,9 @@ internal fun ChatFeed(
                                 showTimestamp = showTimestamps,
                                 grouping = grouping,
                                 isHighlighted = isHighlighted,
+                                canBeReplied = isInputEnabled && !isViewOnce,
+                                onMessageAction = onMessageAction,
+                                onLongPress = { layoutInfo -> if (!isViewOnce) onMessageLongPress(message, layoutInfo) },
                                 customBubbleStyle = customBubbleStyle,
                             )
 

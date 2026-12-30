@@ -1,5 +1,11 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.messages
 
+import androidx.compose.foundation.layout.Column
+import io.paritytech.polkadotapp.feature_chats_api.presentation.transfer.LocalMultimediaMessageController
+import io.paritytech.polkadotapp.feature_chats_api.presentation.transfer.FileTransferUiState
+import io.paritytech.polkadotapp.design.components.icon.vectors.Retry
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -76,16 +82,19 @@ fun VoiceMessage(
         replyPreview = message.replyPreview,
         surfaceStyle = customBubbleStyle ?: ChatMessageSurfaceStyle.default(message.direction),
     ) {
-        Row(
-            modifier = Modifier.padding(PolkadotTheme.spacings.small),
-            horizontalArrangement = Arrangement.spacedBy(PolkadotTheme.spacings.small),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            VoiceMessageContent(message)
+        Column(modifier = Modifier.padding(PolkadotTheme.spacings.small)) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(PolkadotTheme.spacings.small),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                VoiceMessageContent(message)
 
-            if (showTimestamp) {
-                FlatMessageTimestamp(modifier = Modifier.align(Alignment.Bottom), message = message)
+                if (showTimestamp) {
+                    FlatMessageTimestamp(modifier = Modifier.align(Alignment.Bottom), message = message)
+                }
             }
+
+            VoiceTranscriptSection(message)
         }
     }
 }
@@ -95,18 +104,32 @@ private fun VoiceMessageContent(message: ChatMessageUiModel.Voice) {
     val context = LocalContext.current
     val player = LocalVoicePlayer.current
     val uri = message.uri
+    val controller = LocalMultimediaMessageController.current
+    val transferState by controller.observe(message.id).collectAsStateWithLifecycle(null)
     val waveform by produceState<VoiceWaveform?>(initialValue = uri?.let(VoiceWaveformReader::cached), uri) {
         if (uri != null) value = VoiceWaveformReader.read(context, uri)
     }
     val isCurrent = player?.currentId == message.id
     val color = message.direction.defaultTextColor
 
-    PlayButton(
-        direction = message.direction,
-        isPlaying = isCurrent && player?.isPlaying == true,
-        isEnabled = uri != null,
-        onClick = { if (uri != null) player?.toggle(message.id, uri) },
-    )
+    when (transferState) {
+        is FileTransferUiState.Failed,
+        is FileTransferUiState.Cancelled -> RoundButton(
+            direction = message.direction,
+            icon = NovaIcons.Retry,
+            description = stringResource(RCommon.string.common_retry),
+            isEnabled = true,
+            onClick = { controller.redownload(message.id) },
+        )
+
+        is FileTransferUiState.InProgress,
+        null -> PlayButton(
+            direction = message.direction,
+            isPlaying = isCurrent && player?.isPlaying == true,
+            isEnabled = uri != null,
+            onClick = { if (uri != null) player?.toggle(message.id, uri) },
+        )
+    }
 
     VoiceBars(
         modifier = Modifier
@@ -145,6 +168,21 @@ private fun PlayButton(
     isPlaying: Boolean,
     isEnabled: Boolean,
     onClick: () -> Unit,
+) = RoundButton(
+    direction = direction,
+    icon = if (isPlaying) NovaIcons.VideoPause else NovaIcons.Play,
+    description = stringResource(if (isPlaying) RCommon.string.voice_pause else RCommon.string.voice_play),
+    isEnabled = isEnabled,
+    onClick = onClick,
+)
+
+@Composable
+private fun RoundButton(
+    direction: ChatMessageUiModel.Direction,
+    icon: ImageVector,
+    description: String,
+    isEnabled: Boolean,
+    onClick: () -> Unit,
 ) {
     val iconColor: Color
     val backgroundColor: Color
@@ -170,8 +208,8 @@ private fun PlayButton(
     ) {
         Icon(
             modifier = Modifier.size(PLAY_ICON_SIZE),
-            imageVector = if (isPlaying) NovaIcons.VideoPause else NovaIcons.Play,
-            contentDescription = stringResource(if (isPlaying) RCommon.string.voice_pause else RCommon.string.voice_play),
+            imageVector = icon,
+            contentDescription = description,
             tint = iconColor,
         )
     }

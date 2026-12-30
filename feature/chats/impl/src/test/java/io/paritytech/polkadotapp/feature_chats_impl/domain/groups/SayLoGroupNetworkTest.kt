@@ -23,6 +23,7 @@ import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessage
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessageOrigin
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.Contact
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.HopTicket
+import io.paritytech.polkadotapp.feature_chats_impl.data.repository.ChatMessageRepository
 import io.paritytech.polkadotapp.feature_chats_impl.data.repository.ContactsRepository
 import io.paritytech.polkadotapp.feature_chats_impl.data.repository.FileDownloadRepository
 import io.paritytech.polkadotapp.feature_chats_impl.domain.ChatEngine
@@ -484,6 +485,155 @@ class SayLoGroupNetworkTest {
         assertNull(SayLoGroupEnvelope.parse(invite.toWireText("Join")))
     }
 
+    @Test
+    fun `an edit that overtakes its message waits for it`() = runBlocking {
+        val (anna, bruno, _) = lineOfThree()
+
+        bruno.passes(anna, SayLoGroupEnvelope.Type.EDIT, "late", "corrected")
+        assertTrue(anna.revisions.isEmpty())
+        bruno.passes(anna, SayLoGroupEnvelope.Type.MESSAGE, "late", "mistaken")
+
+        assertEquals("bruno\ncorrected", anna.revisions["$groupId:late"])
+        assertEquals(listOf("bruno\nmistaken"), anna.received())
+    }
+
+    @Test
+    fun `a reaction that overtakes its message waits for it`() = runBlocking {
+        val (anna, bruno, _) = lineOfThree()
+
+        bruno.passes(anna, SayLoGroupEnvelope.Type.REACT, "late", "x")
+        coVerify(exactly = 0) { anna.repository.addReaction(any(), any()) }
+        bruno.passes(anna, SayLoGroupEnvelope.Type.MESSAGE, "late", "hello")
+
+        coVerify(exactly = 1) { anna.repository.addReaction(match { it.messageId == "$groupId:late" }, any()) }
+    }
+
+    @Test
+    fun `a vote that overtakes its poll waits for it`() = runBlocking {
+        val (anna, bruno, _) = lineOfThree()
+
+        bruno.passes(anna, SayLoGroupEnvelope.Type.VOTE, "late", "1")
+        bruno.passes(anna, SayLoGroupEnvelope.Type.POLL, "late", "Where?", options = listOf("here", "there"))
+
+        assertEquals(mapOf(bruno.id to 1), anna.polls.byPollId(groupId, "late")!!.votes)
+    }
+
+    @Test
+    fun `a relayed message that could not be stored is taken when it comes again`() = runBlocking {
+        val (anna, _, carla) = lineOfThree()
+        val seen = mutableListOf<Parcel>()
+        tamper = { parcel -> parcel.text.also { if (parcel.to == carla) seen += parcel } }
+        carla.isDiskFull = true
+        anna.say("hello")
+        assertEquals(emptyList<String>(), carla.received())
+
+        carla.isDiskFull = false
+        inTransit += seen.toList()
+        deliver()
+
+        assertEquals(listOf("anna\nhello"), carla.received())
+    }
+
+    @Test
+    fun `the copies of a deleted message are looked for only when we have it`() = runBlocking {
+        val (anna, bruno, _) = lineOfThree()
+
+        bruno.passes(anna, SayLoGroupEnvelope.Type.DELETE, "unknown", null)
+        coVerify(exactly = 0) { anna.repository.getTextMessagesContaining(any(), any()) }
+
+        bruno.passes(anna, SayLoGroupEnvelope.Type.MESSAGE, "known", "hello")
+        bruno.passes(anna, SayLoGroupEnvelope.Type.DELETE, "known", null)
+        coVerify(exactly = 1) { anna.repository.getTextMessagesContaining(any(), any()) }
+    }
+
+    @Test
+    fun `a change numbered far ahead of our clock is refused`() = runBlocking {
+        val (anna, bruno, _) = lineOfThree()
+        val change = bruno.envelope(SayLoGroupEnvelope.Type.UPDATE, messageId = null, text = null)
+            .copy(name = "Tomorrow", owner = bruno.id, revision = System.currentTimeMillis() / 1000 + 10 * 24 * 60 * 60)
+
+        inTransit += Parcel(bruno, anna, change.toWireText(""))
+        deliver()
+        assertEquals("Group", anna.group().name)
+
+        bruno.service.changeGroup(groupId, "Friends", emptySet(), emptySet()).getOrThrow()
+        deliver()
+        assertEquals("Friends", anna.group().name)
+    }
+
+    @Test
+    fun `a group we only heard of from a member waits for its owner's invite`() = runBlocking {
+        val (anna, bruno, carla) = listOf("anna", "bruno", "carla").map(::phone)
+        meet(anna, bruno)
+        meet(anna, carla)
+        anna.asksFirst = true
+        val join = SayLoGroupEnvelope(
+            type = SayLoGroupEnvelope.Type.JOIN,
+            groupId = "0".repeat(32),
+            name = "Group",
+            members = listOf(anna.id, bruno.id, carla.id),
+            messageId = null,
+            text = null,
+            owner = bruno.id,
+            revision = 1,
+        )
+
+        inTransit += Parcel(carla, anna, join.toWireText(""))
+        deliver()
+        assertEquals(emptyList<String>(), anna.invitedTo())
+
+        inTransit += Parcel(bruno, anna, join.copy(type = SayLoGroupEnvelope.Type.INVITE).toWireText("Join"))
+        deliver()
+        assertEquals(listOf(join.groupId), anna.invitedTo())
+
+        anna.acceptInvites()
+        assertEquals(setOf(bruno.id, carla.id), anna.group().ready)
+    }
+
+    @Test
+    fun `joining a group invites none of our contacts to it`() = runBlocking {
+        val (anna, bruno, carla) = listOf("anna", "bruno", "carla").map(::phone)
+        meet(anna, bruno)
+        meet(anna, carla)
+        carla.asksFirst = true
+        val invite = SayLoGroupEnvelope(
+            type = SayLoGroupEnvelope.Type.INVITE,
+            groupId = "0".repeat(32),
+            name = "Group",
+            members = listOf(anna.id, carla.id, bruno.id),
+            messageId = null,
+            text = null,
+            owner = bruno.id,
+            revision = 1,
+        )
+
+        inTransit += Parcel(bruno, anna, invite.toWireText("Join"))
+        deliver()
+        anna.say("hello")
+
+        assertEquals(emptyList<String>(), carla.invitedTo())
+    }
+
+    private suspend fun Phone.passes(
+        to: Phone,
+        type: SayLoGroupEnvelope.Type,
+        messageId: String,
+        text: String?,
+        options: List<String> = emptyList(),
+    ) {
+        inTransit += Parcel(this, to, envelope(type, messageId, text).copy(options = options).toWireText(""))
+        deliver()
+    }
+
+    private fun Phone.envelope(type: SayLoGroupEnvelope.Type, messageId: String?, text: String?) = SayLoGroupEnvelope(
+        type = type,
+        groupId = group().groupId,
+        name = group().name,
+        members = group().members.toList(),
+        messageId = messageId,
+        text = text,
+    )
+
     private val groupId: String get() = phones.values.first { it.hasGroup() }.group().groupId
     private val chatId: ChatId get() = SayLoGroupsExtension.chatIdFor(groupId)
 
@@ -606,7 +756,10 @@ class SayLoGroupNetworkTest {
         val messages = linkedMapOf<String, ChatMessage>()
         val lifecycle: SayLoMessageLifecycle = mockk(relaxed = true)
         val downloads: FileDownloadRepository = mockk(relaxed = true)
+        val repository: ChatMessageRepository = mockk(relaxed = true)
+        val revisions = mutableMapOf<String, String?>()
         var isOnline = true
+        var isDiskFull = false
 
         /** Leaves the answer to an invite to the test, instead of always saying yes. */
         var asksFirst = false
@@ -614,6 +767,7 @@ class SayLoGroupNetworkTest {
         private val context = contextWithPreferences()
         private val store = SayLoGroupStore(context)
         val invites = SayLoGroupInvites(context)
+        val polls = SayLoGroupPolls(context)
 
         val engine: ChatEngine = mockk {
             coEvery { sendUserMessage(any(), any(), any(), any(), any()) } answers {
@@ -632,8 +786,13 @@ class SayLoGroupNetworkTest {
             }
             coEvery { saveMessage(any(), any(), any(), any(), any()) } answers {
                 val message = firstArg<ChatMessage>()
+                check(!isDiskFull) { "Disk full" }
                 messages.putIfAbsent(message.id, message) == null
             }
+            coEvery { saveRevision(any(), any(), any(), any()) } answers {
+                revisions[firstArg()] = (secondArg<ChatMessage.Content>() as? ChatMessage.Content.Text)?.text
+            }
+            coEvery { updateMessageContent(any(), any(), any()) } returns Unit
             coEvery { findMessage(any(), any()) } answers { messages[secondArg()]?.takeIf { it.chatId == arg<Any>(0).asChatId() } }
         }
 
@@ -650,13 +809,16 @@ class SayLoGroupNetworkTest {
                 coEvery { getAccountById(any()) } returns null
             },
             store = store,
-            names = mockk { coEvery { nameOf(any()) } answers { phones.values.first { it.accountId == firstArg<AccountId>() }.name } },
+            names = mockk {
+                coEvery { nameOf(any()) } answers { phones.values.first { it.accountId == firstArg<AccountId>() }.name }
+                every { cachedNameOf(any()) } answers { phones.values.first { it.accountId == firstArg<AccountId>() }.name }
+            },
             signer = mockk {
                 coEvery { sign(any()) } answers { "$id signs ${firstArg<String>()}" }
                 every { isSignedBy(any(), any(), any()) } answers { thirdArg<String>() == "${firstArg<String>()} signs ${secondArg<String>()}" }
             },
-            polls = SayLoGroupPolls(context),
-            chatMessageRepository = mockk(relaxed = true),
+            polls = polls,
+            chatMessageRepository = repository,
             messageDeletion = mockk(relaxed = true),
             messageLifecycle = lifecycle,
             fileDownloadRepository = downloads,

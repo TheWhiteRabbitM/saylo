@@ -119,7 +119,7 @@ A feed is a statement on the People chain's statement store. Topic 1 and the cha
 blake2b256("saylo:feed:v1:" + package name + ":" + account id)
 ```
 
-with the text in UTF-8 and the account id as its 32 raw bytes. The package is the one that published: a debug build with its own package name has its own feeds. Anyone can write under a topic, so check that the signature is valid and that the signer is the account in the topic. If there are several, the one with the highest expiry counts.
+with the text in UTF-8 and the account id as its 32 raw bytes. The package is the one that published: a debug build with its own package name has its own feeds. A debug SayLo is the exception: it drops a final `.debug` from the package, so test builds use the public feeds. Anyone can write under a topic, so check that the signature is valid and that the signer is the account in the topic. If there are several, the one with the highest expiry counts.
 
 ### Reading everybody's feed
 

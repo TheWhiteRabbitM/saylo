@@ -1,5 +1,7 @@
 package io.paritytech.polkadotapp.feature_chats_impl.domain.interactors
 
+import io.paritytech.polkadotapp.feature_chats_impl.domain.lifecycle.SayLoMessageLifecycle
+import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoMessageMeta
 import io.paritytech.polkadotapp.feature_chats_impl.domain.lifecycle.isTakenByAnother
 import io.paritytech.polkadotapp.chains.multiNetwork.ChainRegistry
 import io.paritytech.polkadotapp.chains.multiNetwork.KnownChains
@@ -43,6 +45,7 @@ class RealApplyRemoteChatMessageUseCase @Inject constructor(
     private val knownChains: KnownChains,
     private val processedChatMessageRepository: ProcessedChatMessageRepository,
     private val messageDeletion: SayLoMessageDeletion,
+    private val messageLifecycle: SayLoMessageLifecycle,
 ) : ApplyRemoteChatMessageUseCase {
     // Sync transports bytes; Custom renderers aren't needed here.
     private val customContentDecoder = AlwaysFailCustomContentDecoder()
@@ -57,7 +60,9 @@ class RealApplyRemoteChatMessageUseCase @Inject constructor(
             isFromSync = true,
         )
 
-        if (!isSavedAsNew) {
+        if (isSavedAsNew) {
+            chatMessage.sayLoMeta()?.let { messageLifecycle.track(chatMessage, it, incoming = !message.isOutgoing) }
+        } else {
             chatMessageRepository.updateMessageStatus(chatMessage.id, message.status)
         }
 
@@ -65,6 +70,12 @@ class RealApplyRemoteChatMessageUseCase @Inject constructor(
         if (mustProcess) {
             processChatMessages(message.peerAccountId, message.isOutgoing, chatMessage)
         }
+    }
+
+    private fun ChatMessage.sayLoMeta(): Map<String, String>? = when (val content = content) {
+        is ChatMessage.Content.Text -> SayLoMessageMeta.extract(content.text)
+        is ChatMessage.Content.RichText -> content.text?.let(SayLoMessageMeta::extract)
+        else -> null
     }
 
     /**

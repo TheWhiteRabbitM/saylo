@@ -7,6 +7,7 @@ import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
 import io.paritytech.polkadotapp.common.utils.InformationSize.Companion.bytes
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.CommunicationSessionEvent
+import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.IncomingRequestAcknowledgement
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.IncomingRequestResponsePolicy
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.PendingMessageReplacementPolicy
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.StatementLifetime
@@ -129,6 +130,7 @@ class RealCommunicationSessionRetryTest {
         responsePolicy = IncomingRequestResponsePolicy.Always,
         replacementPolicy = PendingMessageReplacementPolicy.AlwaysKeep,
         statementLifetime = StatementLifetime.Permanent,
+        acknowledgement = IncomingRequestAcknowledgement.ON_RECEIPT,
         scope = backgroundScope,
     )
 }

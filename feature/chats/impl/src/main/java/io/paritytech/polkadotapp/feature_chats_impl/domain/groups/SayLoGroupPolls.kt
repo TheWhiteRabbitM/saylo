@@ -73,7 +73,7 @@ class SayLoGroupPolls @Inject constructor(
 
     private fun save(polls: List<SayLoPoll>) {
         val array = JSONArray()
-        polls.takeLast(MAX_POLLS).forEach { poll ->
+        polls.groupBy { it.groupId }.values.flatMap { it.takeLast(MAX_POLLS_PER_GROUP) }.forEach { poll ->
             array.put(
                 JSONObject()
                     .put("g", poll.groupId)
@@ -90,6 +90,6 @@ class SayLoGroupPolls @Inject constructor(
     private companion object {
         const val KEY = "polls"
         const val BAR_LENGTH = 10
-        const val MAX_POLLS = 200
+        const val MAX_POLLS_PER_GROUP = 50
     }
 }

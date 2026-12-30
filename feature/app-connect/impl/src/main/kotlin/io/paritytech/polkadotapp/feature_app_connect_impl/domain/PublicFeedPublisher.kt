@@ -3,6 +3,7 @@ package io.paritytech.polkadotapp.feature_app_connect_impl.domain
 import io.paritytech.polkadotapp.chains.multiNetwork.KnownChains
 import io.paritytech.polkadotapp.chains.multiNetwork.connection.ChainConnectionRefCounter
 import io.paritytech.polkadotapp.chains.multiNetwork.connection.withConnectionEnabled
+import io.paritytech.polkadotapp.common.BuildConfig
 import io.paritytech.polkadotapp.common.domain.model.AccountId
 import io.paritytech.polkadotapp.common.utils.blake2b256
 import io.paritytech.polkadotapp.common.utils.flatMap
@@ -30,7 +31,7 @@ class PublicFeedPublisher @Inject constructor(
 ) {
     suspend fun publish(packageName: String, feed: ByteArray, basedOn: ByteArray?): FeedResult {
         return connectionRefCounter.withConnectionEnabled(knownChains.people, CONNECTION_LABEL) {
-            runCancellableCatching { replaceFeed(packageName, feed, basedOn) }
+            runCancellableCatching { replaceFeed(feedPackage(packageName, isDebugSayLo = BuildConfig.DEBUG), feed, basedOn) }
                 .onFailure { Timber.w(it, "Public feed was not published") }
                 .getOrDefault(FeedResult.OFFLINE)
         }
@@ -78,6 +79,10 @@ class PublicFeedPublisher @Inject constructor(
         const val CONNECTION_LABEL = "PublicFeed"
     }
 }
+
+/** A debug SayLo puts the posts of an app's debug build in the feed of its public one, so that testers see the real posts. */
+internal fun feedPackage(packageName: String, isDebugSayLo: Boolean): String =
+    if (isDebugSayLo) packageName.removeSuffix(".debug") else packageName
 
 fun publicFeedTopic(packageName: String, account: AccountId): StatementTopic =
     ("saylo:feed:v1:$packageName:".encodeToByteArray() + account.value).blake2b256()

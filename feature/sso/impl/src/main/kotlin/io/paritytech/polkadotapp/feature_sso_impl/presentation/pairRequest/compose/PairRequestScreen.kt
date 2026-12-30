@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_sso_impl.presentation.pairRequest.compose
 
+import io.paritytech.polkadotapp.feature_settings_api.presentation.privacy.PinCheckDialog
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -33,6 +34,7 @@ import io.paritytech.polkadotapp.common.R as RCommon
 @Composable
 fun PairRequestScreen(contract: PairRequestContract) {
     val state by contract.state.collectAsState()
+    val isPinAsked by contract.isPinAsked.collectAsState()
 
     PairRequestScreenInternal(
         state = state,
@@ -40,6 +42,16 @@ fun PairRequestScreen(contract: PairRequestContract) {
         onApproveClicked = contract::onApproveClicked,
         onRejectClicked = contract::onRejectClicked
     )
+
+    if (isPinAsked) {
+        PinCheckDialog(
+            title = stringResource(RCommon.string.pair_request_confirm_title),
+            description = stringResource(RCommon.string.pair_request_pin_description),
+            checkPin = contract::checkPin,
+            onConfirmed = contract::onPinConfirmed,
+            onDismiss = contract::onPinDismissed,
+        )
+    }
 }
 
 @Composable

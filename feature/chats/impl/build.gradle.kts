@@ -27,6 +27,7 @@ dependencies {
     implementation(libs.hilt.lifecycle.viewmodel.compose)
     implementation(libs.androidx.fragment.ktx)
 
+    implementation(project(":bindings:tinyasr"))
     implementation(project(":database"))
     implementation(project(":chains"))
 

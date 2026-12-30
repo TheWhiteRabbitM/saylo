@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.domain.interactors
 
+import io.paritytech.polkadotapp.feature_chats_impl.domain.lifecycle.SayLoMessageLifecycle
 import io.paritytech.polkadotapp.chains.multiNetwork.ChainRegistry
 import io.paritytech.polkadotapp.chains.multiNetwork.KnownChains
 import io.paritytech.polkadotapp.chains.multiNetwork.chain.model.Chain
@@ -51,6 +52,7 @@ class RealApplyRemoteChatMessageUseCaseTest {
         knownChains = knownChains,
         processedChatMessageRepository = processedChatMessageRepository,
         messageDeletion = mock(SayLoMessageDeletion::class.java),
+        messageLifecycle = mock(SayLoMessageLifecycle::class.java),
     )
 
     @Test

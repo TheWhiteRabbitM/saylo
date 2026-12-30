@@ -23,6 +23,7 @@ class BiometricPromptAuthenticationMethodTest {
         mock(DeviceLockStatus::class.java),
         mock(CoroutineDispatchers::class.java),
         overlayCoordinator,
+        mock(BiometricEnrollmentKey::class.java),
     )
 
     @Test

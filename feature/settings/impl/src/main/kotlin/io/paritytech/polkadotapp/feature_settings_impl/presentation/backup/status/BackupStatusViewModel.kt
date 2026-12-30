@@ -50,7 +50,25 @@ class BackupStatusViewModel @Inject constructor(
         router.back()
     }
 
-    fun onShowMnemonic() = launchUnit {
+    val isPinAsked: StateFlow<Boolean>
+        field = MutableStateFlow(false)
+
+    fun checkPin(pin: String): Boolean = interactor.confirmOwnPin(pin)
+
+    fun onPinConfirmed() {
+        isPinAsked.value = false
+        interactor.phraseAccess().onAuthenticated { router.openMnemonic() }
+    }
+
+    fun onPinDismissed() {
+        isPinAsked.value = false
+    }
+
+    fun onShowMnemonic() {
+        if (interactor.asksOwnPin()) isPinAsked.value = true else authenticateAndOpen()
+    }
+
+    private fun authenticateAndOpen() = launchUnit {
         interactor.performOneTimeAuthentication()
             .onAuthenticated { router.openMnemonic() }
     }

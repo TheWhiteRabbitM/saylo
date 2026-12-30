@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.util
 
+import io.paritytech.polkadotapp.feature_chats_impl.domain.calls.isTooOldToRing
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.pluralStringResource
 import io.paritytech.polkadotapp.common.R
@@ -63,6 +64,11 @@ internal fun resolveCallState(
     val closed = callContext.closedByOfferId[offer.id]
 
     return when {
+        // The other phone may have died without closing the call.
+        closed == null && answer == null && offer.isTooOldToRing(System.currentTimeMillis()) -> when (offer.direction) {
+            ChatMessageDirection.INCOMING -> ChatMessageUiModel.Call.State.Missed
+            ChatMessageDirection.OUTGOING -> ChatMessageUiModel.Call.State.Canceled(Duration.ZERO)
+        }
         closed == null && answer == null -> ChatMessageUiModel.Call.State.Ringing
         closed == null -> ChatMessageUiModel.Call.State.Ongoing
         answer != null -> {

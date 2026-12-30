@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.shareToChat.models
 
+import io.paritytech.polkadotapp.feature_chats_impl.domain.models.isImageMimeType
 import android.net.Uri
 import io.novasama.substrate_sdk_android.extensions.toHexString
 import io.paritytech.polkadotapp.feature_chats_impl.domain.models.Chat
@@ -34,7 +35,9 @@ internal fun buildConfirmationUiState(
     outcomes: Map<Int, ShareSendOutcome>,
     isSending: Boolean,
     canReceiveMedia: Boolean?,
+    forwardedText: String?,
 ): ShareConfirmationUiState {
+    val hasTextToSend = sources.isEmpty() && forwardedText != null
     val isPreparing = staged.size < sources.size
     val unsentCount = staged.indices.count { staged[it] is SharedMedia.Ready && outcomes[it] != ShareSendOutcome.SENT }
 
@@ -43,10 +46,11 @@ internal fun buildConfirmationUiState(
         media = sources.mapIndexed { position, source ->
             staged.getOrNull(position).toMediaUi(position, source, outcomes[position])
         }.toImmutableList(),
+        text = forwardedText,
         notices = buildNotices(staged, outcomes, canReceiveMedia).toImmutableList(),
         sendAction = ShareSendActionUiModel(
             isRetry = ShareSendOutcome.FAILED in outcomes.values,
-            enabled = canReceiveMedia == true && unsentCount > 0,
+            enabled = canReceiveMedia == true && (unsentCount > 0 || hasTextToSend),
             loading = isPreparing || isSending || canReceiveMedia == null,
         ),
     )
@@ -61,6 +65,7 @@ private fun SharedMedia?.toMediaUi(position: Int, source: Uri, outcome: ShareSen
             is SharedMedia.Ready -> stagedUri
         },
         isVideo = this is SharedMedia.Ready && isVideo(),
+        isDocument = this is SharedMedia.Ready && !isVideo() && !isImageMimeType(mimeType),
         status = when (this) {
             null -> SharedMediaStatus.PREPARING
             is SharedMedia.Rejected -> SharedMediaStatus.REJECTED

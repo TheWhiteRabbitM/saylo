@@ -387,6 +387,9 @@
     <string name="pair_request_info_chats">Deine Chats und Nachrichten sind dort verfügbar</string>
     <string name="pair_request_info_send_receive">Du kannst damit Nachrichten senden und empfangen</string>
     <string name="pair_request_info_remove">Du kannst es jederzeit in den Einstellungen entfernen</string>
+    <string name="pair_request_info_hidden">Ausgeblendete Chats bleiben auf diesem Telefon</string>
+    <string name="pair_request_info_trust">Verknüpfe nur einen Computer, dem du vertraust: Entfernen löscht nicht, was er schon hat</string>
+    <string name="pair_request_pin_description">Gib deine PIN ein, um dieses Gerät zu verknüpfen.</string>
     <string name="pair_request_progress_verifying">Gerät wird überprüft</string>
     <string name="pair_request_progress_registering">Sichere Registrierung</string>
     <string name="pair_request_progress_syncing">Daten werden synchronisiert</string>
@@ -1224,7 +1227,7 @@
     <string name="view_once_label">Einmal ansehen</string>
     <string name="view_once_notification">👁 Einmal-ansehen-Nachricht</string>
     <string name="disappearing_title">Selbstlöschende Nachrichten</string>
-    <string name="disappearing_description">Neue Nachrichten in diesem Chat werden nach der gewählten Zeit gelöscht. Auch auf dem Telefon deines Kontakts, wenn er SayLo nutzt.</string>
+    <string name="disappearing_description">Neue Nachrichten in diesem Chat werden nach der gewählten Zeit gelöscht, gerechnet ab dem Eintreffen, gelesen oder nicht. Auch auf dem Telefon deines Kontakts, wenn er SayLo nutzt.</string>
     <string name="disappearing_1_hour">1 Stunde</string>
     <string name="disappearing_1_day">24 Stunden</string>
     <string name="disappearing_1_week">7 Tage</string>
@@ -1258,6 +1261,16 @@
     <string name="claim_unavailable_use_existing">Mit bestehendem Konto anmelden</string>
     <string name="schedule_send_confirmed">Nachricht geplant. Sie geht zur gewählten Zeit raus, wenn das Handy an und online ist</string>
     <string name="schedule_send_title">Nachricht planen</string>
+    <string name="chat_notification_request_received">möchte mit dir chatten</string>
+    <string name="schedule_list_title">Geplante Nachrichten</string>
+    <string name="schedule_list_description">Sie gehen zur gewählten Zeit raus, wenn das Telefon an und online ist.</string>
+    <string name="schedule_cancel">Diese Nachricht abbrechen</string>
+    <string name="voice_unsent_title">Du hast eine nicht gesendete Sprachnachricht</string>
+    <string name="voice_unsent_text">Wenn du den Chat jetzt verlässt, geht die Aufnahme verloren.</string>
+    <string name="chat_hide_needs_pin">Wähle zuerst unter Einstellungen, Datenschutz eine PIN für ausgeblendete Chats. Mit ihr werden sie wieder angezeigt.</string>
+    <string name="chat_forward">Weiterleiten</string>
+    <string name="groups_closed_removed">Du bist nicht mehr in dieser Gruppe. Du kannst die Nachrichten lesen, die du schon hast.</string>
+    <string name="groups_closed_dissolved">Der Besitzer hat diese Gruppe geschlossen. Du kannst die Nachrichten lesen, die du schon hast.</string>
     <string name="saylo_group_invite_line">👥 %1$s — Gruppeneinladung von SayLo</string>
     <string name="debug_menu_bulletin_test">Test: auf Bulletin speichern</string>
     <string name="drop_section">Geheimes Versteck</string>
@@ -1283,8 +1296,8 @@
     <string name="chat_backup_section">Backup</string>
     <string name="chat_backup_save">Chats sichern</string>
     <string name="chat_backup_restore">Chats wiederherstellen</string>
-    <string name="chat_backup_save_text">Nachrichten, Kontakte und Gruppen kommen in eine Datei, geschützt durch ein Passwort mit mindestens %1$d Zeichen. Fotos und Dateien sind nicht enthalten. Ohne das Passwort kann niemand die Datei öffnen.</string>
-    <string name="chat_backup_hidden_note">Verborgene Chats sind nicht enthalten. Öffne SayLo mit der PIN für verborgene Chats, um sie einzuschließen.</string>
+    <string name="chat_backup_save_text">Nachrichten, Kontakte und Gruppen kommen in eine Datei, geschützt durch ein Passwort mit mindestens %1$d Zeichen. Fotos, Sprachnachrichten, Dateien und PINs sind nicht enthalten. Ohne das Passwort kann niemand die Datei öffnen.</string>
+    <string name="chat_backup_hidden_note">Falls du verborgene Chats hast, werden sie nur gesichert, wenn du SayLo mit deren PIN geöffnet hast.</string>
     <string name="chat_backup_password">Passwort</string>
     <string name="chat_backup_password_repeat">Passwort wiederholen</string>
     <string name="chat_backup_password_mismatch">Die beiden Passwörter sind verschieden.</string>
@@ -1333,6 +1346,12 @@
     <string name="voice_message">Sprachnachricht</string>
     <string name="voice_record">Sprachnachricht aufnehmen</string>
     <string name="voice_discard">Aufnahme verwerfen</string>
+    <string name="voice_transcribe">Als Text zeigen</string>
+    <string name="voice_transcribe_download_text">Um Sprachnachrichten als Text zu zeigen, lädt SayLo einmalig einige Dateien von GitHub (%1$s). Der Ton bleibt auf deinem Telefon.</string>
+    <string name="voice_transcribe_download">Herunterladen</string>
+    <string name="voice_transcribe_writing">Text wird erstellt…</string>
+    <string name="voice_transcribe_nothing">Keine Wörter erkannt.</string>
+    <string name="voice_transcribe_failed">Diese Nachricht konnte nicht in Text umgewandelt werden.</string>
     <string name="voice_play">Abspielen</string>
     <string name="voice_pause">Pause</string>
     <string name="chat_attachment_emoji_voice">🎤</string>
@@ -1409,4 +1428,6 @@
     <string name="app_connect_will_publish">Sie veröffentlicht öffentliche Beiträge in deinem Namen, ohne jedes Mal zu fragen. Alle können sie lesen, und sie bleiben vielleicht im Netzwerk.</string>
     <string name="app_connect_cannot_publishing">Sie kann deine Chats nicht lesen, nicht darin schreiben und kein Geld bewegen.</string>
     <string name="app_connect_disconnect_posts">Sie veröffentlicht nichts mehr in deinem Namen. Was schon veröffentlicht ist, bleibt im Netzwerk.</string>
+    <string name="call_no_answer">Keine Antwort</string>
+    <string name="call_reconnecting">Verbindung wird wiederhergestellt…</string>
 </resources>

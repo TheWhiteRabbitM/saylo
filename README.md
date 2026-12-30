@@ -9,7 +9,7 @@ Free and open source software (FOSS), self-custodial, peer-to-peer where it can 
 SayLo's own code is all open source, but the app still includes a few closed Google libraries inherited from the original: see [Google parts](./PRIVACY.md#google-parts).
 
 > [!WARNING]
-> Version 0.1.0-beta.10 is a test version. Its newest features passed automatic tests but have had little use on real phones. It has not been audited and it uses the real Polkadot network. Don't rely on it where a mistake could put you at risk.
+> Version 0.1.0-beta.11 is a test version. Its newest features passed automatic tests but have had little use on real phones. It has not been audited and it uses the real Polkadot network. Don't rely on it where a mistake could put you at risk.
 
 SayLo is an independent project. It is a modified version of [polkadot-android-community](https://github.com/paritytech/polkadot-android-community), the open source code of the Polkadot app published by Parity, taken at commit `735d7550` (that repository is now archived, and we follow its successor, [trinity-user-agents](https://github.com/paritytech/trinity-user-agents), for fixes) and changed from December 2026 onwards. Parity, the Web3 Foundation and the Polkadot Community Foundation did not make, review or endorse it. If something is wrong with SayLo, please report it here and not to them.
 
@@ -24,12 +24,14 @@ SayLo is an independent project. It is a modified version of [polkadot-android-c
 - A profile photo that only your SayLo contacts receive
 - Sign in to other apps on your phone with your username, if you allow it: see [Sign in with SayLo](./docs/sign-in-with-saylo.md)
 - Photos, GIFs (also from the keyboard), voice messages, voice and video calls
+- Voice messages written out as text on the phone itself, in English, Italian, Spanish, Portuguese, French and German, with [TinyASR](https://github.com/dkaraush/tinyasr) by Telegram
+- Your one-to-one chats on a Windows computer with SayLo for PC, linked with a QR code. The recovery phrase stays on the phone
 - Contact check by scanning a QR code, to be sure nobody is in the middle
 - Message database encrypted on the phone
 - Deleting a message for yourself or for everyone, with limits on the Polkadot app
 - Disappearing messages, hidden chats, a panic PIN and a screen shield
 - Chat backup in a file only your password opens
-- Notifications without a push server: a check every 15 minutes, or a permanent connection if you turn it on
+- Notifications without a push server: a check about every 15 minutes, less often while the phone sleeps, or a permanent connection if you turn it on
 - English, Italian, Spanish, German and French
 
 There is no wallet screen, and SayLo doesn't send or collect payments.
@@ -76,4 +78,4 @@ The rest of [`docs/`](./docs) comes from the original project and may describe p
 
 ## Licence
 
-[GNU General Public License v3.0](./LICENSE), like the original. The original code belongs to its authors. The message database uses SQLCipher, copyright Zetetic LLC, under its [BSD-style licence](https://www.zetetic.net/sqlcipher/license/). Polkadot is a trademark of its owner, and it is named here only to say what SayLo works with.
+[GNU General Public License v3.0](./LICENSE), like the original. The original code belongs to its authors. The speech recognizer, [TinyASR](https://github.com/dkaraush/tinyasr), is under the [Apache License 2.0](./bindings/tinyasr/rust/tinyasr/LICENSE). The message database uses SQLCipher, copyright Zetetic LLC, under its [BSD-style licence](https://www.zetetic.net/sqlcipher/license/). Polkadot is a trademark of its owner, and it is named here only to say what SayLo works with.

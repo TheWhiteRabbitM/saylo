@@ -14,7 +14,10 @@ import io.paritytech.polkadotapp.feature_chats_api.domain.interactors.ChatBackup
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatId
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessage
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessageOrigin
+import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessageReaction
+import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessageReactionContent
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessageSyncCursor
+import io.paritytech.polkadotapp.feature_chats_api.domain.model.MessageRevision
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.SyncedMessagePlacement
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.privacyKey
 import io.paritytech.polkadotapp.feature_chats_impl.data.repository.AlwaysFailCustomContentDecoder
@@ -28,12 +31,20 @@ import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.SayLoGroupPoll
 import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.SayLoGroupStore
 import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.SayLoGroupsExtension
 import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.SayLoPoll
+import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.hasAuthorLine
+import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.invite.SayLoGroupInvites
+import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.withoutAuthorLine
 import io.paritytech.polkadotapp.feature_chats_impl.domain.interactors.RealApplyRemoteChatMessageUseCase
 import io.paritytech.polkadotapp.feature_chats_impl.domain.lifecycle.SayLoMessageLifecycle
+import io.paritytech.polkadotapp.feature_chats_impl.domain.pinned.SayLoPinnedChats
+import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoMessageMeta
 import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoNicknameStore
+import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoPhotoLink
+import io.paritytech.polkadotapp.feature_chats_impl.domain.scheduled.SayLoScheduledMessages
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Instant
 import javax.inject.Inject
 
@@ -50,7 +61,13 @@ class RealChatBackupContentUseCase @Inject constructor(
     private val groups: SayLoGroupStore,
     private val polls: SayLoGroupPolls,
     private val privacy: SayLoPrivacy,
+    private val invites: SayLoGroupInvites,
+    private val pinnedChats: SayLoPinnedChats,
+    private val scheduledMessages: SayLoScheduledMessages,
 ) : ChatBackupContentUseCase {
+    /** A group this phone already had is newer than the backup, so only these take their details from it. */
+    private val restoredGroups = ConcurrentHashMap.newKeySet<String>()
+
     override fun isChatIncluded(contactAccountId: AccountId, includeHidden: Boolean): Boolean {
         return isIncluded(ChatId.fromContact(contactAccountId).privacyKey(), includeHidden)
     }
@@ -72,17 +89,29 @@ class RealChatBackupContentUseCase @Inject constructor(
             .filter { !it.left && isIncluded(chatKeyOf(it), includeHidden) }
             .forEach { group ->
                 emit(group.toBackup().encode())
-                exportGroupMessages(group).chunked(GROUP_PAGE_SIZE).forEach { page ->
-                    emit(ChatBackupLocalState.GroupMessages(group.groupId, page).encode())
-                }
+                emit(group.detailsToBackup().encode())
+
+                val (texts, captions) = exportGroupMessages(group)
+                texts.chunked(GROUP_PAGE_SIZE).forEach { emit(ChatBackupLocalState.GroupMessages(group.groupId, it).encode()) }
+                captions.chunked(GROUP_PAGE_SIZE).forEach { emit(ChatBackupLocalState.GroupCaptions(group.groupId, it).encode()) }
+
+                val exportedIds = (texts + captions).map { it.id }.toSet()
+                exportGroupReactions(group, exportedIds).chunked(GROUP_PAGE_SIZE)
+                    .forEach { emit(ChatBackupLocalState.GroupReactions(group.groupId, it).encode()) }
             }
+
+        emit(exportExtras(includeHidden).encode())
     }
 
     override suspend fun importLocalState(record: ByteArray) {
         when (val state = BinaryScale.decodeFromByteArray<ChatBackupLocalState>(record)) {
             is ChatBackupLocalState.Profile -> importProfile(state)
             is ChatBackupLocalState.Group -> importGroup(state)
-            is ChatBackupLocalState.GroupMessages -> importGroupMessages(state)
+            is ChatBackupLocalState.GroupMessages -> importGroupMessages(state.groupId, state.messages) { ChatMessage.Content.Text(it) }
+            is ChatBackupLocalState.GroupDetails -> importGroupDetails(state)
+            is ChatBackupLocalState.GroupCaptions -> importGroupMessages(state.groupId, state.messages) { ChatMessage.Content.RichText(it, emptyList()) }
+            is ChatBackupLocalState.GroupReactions -> importGroupReactions(state)
+            is ChatBackupLocalState.ChatExtras -> importExtras(state)
         }
     }
 
@@ -147,6 +176,7 @@ class RealChatBackupContentUseCase @Inject constructor(
                 revision = 0,
             )
         )
+        restoredGroups += state.groupId
         chatRoomRepository.createRoom(
             CreateRoomRequest(chatId = SayLoGroupsExtension.chatIdFor(state.groupId), name = state.name, icon = null)
         )
@@ -164,31 +194,117 @@ class RealChatBackupContentUseCase @Inject constructor(
         }
     }
 
-    private suspend fun exportGroupMessages(group: SayLoGroup): List<BackupGroupMessage> {
-        val chatId = SayLoGroupsExtension.chatIdFor(group.groupId)
+    private fun SayLoGroup.detailsToBackup() = ChatBackupLocalState.GroupDetails(
+        groupId = groupId,
+        description = description.orEmpty(),
+        revision = revision.coerceAtLeast(0).toULong(),
+        inviteToken = invites.tokenOf(groupId).orEmpty(),
+        joinRequests = invites.observe().value.requests.filter { it.groupId == groupId }.map { it.member },
+        declinedRequests = invites.observe().value.declined.filter { it.groupId == groupId }.map { it.member },
+    )
 
-        return chatMessageRepository.getMessages(chatId, AlwaysFailCustomContentDecoder()).mapNotNull { message ->
-            val text = (message.content as? ChatMessage.Content.Text)?.text ?: return@mapNotNull null
-            if (lifecycle.isTransient(message.id)) return@mapNotNull null
+    private fun importGroupDetails(state: ChatBackupLocalState.GroupDetails) {
+        val group = groups.get(state.groupId)?.takeIf { it.groupId in restoredGroups && it.revision == 0L } ?: return
 
-            BackupGroupMessage(
-                id = message.id,
-                author = (message.origin as? ChatMessageOrigin.Contact)?.contactAccountId?.toString().orEmpty(),
-                text = text,
-                timestamp = message.timestamp.toULong(),
-                status = message.status.name,
-                replyTo = message.replyToMessageId.orEmpty(),
-            )
+        groups.put(group.copy(description = state.description.ifEmpty { null }, revision = state.revision.toLong()))
+        if (state.inviteToken.isNotEmpty()) {
+            invites.restore(state.groupId, state.inviteToken, state.joinRequests, state.declinedRequests)
         }
     }
 
-    private suspend fun importGroupMessages(state: ChatBackupLocalState.GroupMessages) {
-        if (groups.get(state.groupId)?.left != false) return
-        val known = chatMessageRepository.getMessageStatuses(state.messages.map { it.id }).keys
+    /** Texts first, then captions. */
+    private suspend fun exportGroupMessages(group: SayLoGroup): Pair<List<BackupGroupMessage>, List<BackupGroupMessage>> {
+        val chatId = SayLoGroupsExtension.chatIdFor(group.groupId)
+        val revisions = chatEngine.subscribeRevisions(chatId).first()
 
-        state.messages.filter { it.id !in known }.forEach { saved ->
+        val (texts, captions) = chatMessageRepository.getMessages(chatId, AlwaysFailCustomContentDecoder())
+            .filter { it.content is ChatMessage.Content.Text || it.hasCaption() }
+            .filterNot { lifecycle.isTransient(it.id) }
+            .partition { it.content is ChatMessage.Content.Text }
+
+        return texts.map { it.toBackup(revisions[it.id]) } to captions.map { it.toBackup(revisions[it.id]) }
+    }
+
+    private fun ChatMessage.hasCaption(): Boolean {
+        if (content !is ChatMessage.Content.RichText) return false
+        val caption = if (hasAuthorLine()) content.withoutAuthorLine() else content
+        return caption.text()?.let(SayLoMessageMeta::strip)?.let(SayLoPhotoLink::strip).orEmpty().isNotBlank()
+    }
+
+    /** With the text as it was last edited: earlier ones are not in the backup. */
+    private fun ChatMessage.toBackup(revision: MessageRevision?) = BackupGroupMessage(
+        id = id,
+        author = origin.toBackup(),
+        text = (revision?.content?.text() ?: content.text()).orEmpty(),
+        timestamp = timestamp.toULong(),
+        status = status.name,
+        replyTo = replyToMessageId.orEmpty(),
+    )
+
+    private fun ChatMessage.Content.text(): String? = when (this) {
+        is ChatMessage.Content.Text -> text
+        is ChatMessage.Content.RichText -> text
+        else -> null
+    }
+
+    private fun ChatMessageOrigin.toBackup(): String = (this as? ChatMessageOrigin.Contact)?.contactAccountId?.toString().orEmpty()
+
+    private fun originOf(author: String): ChatMessageOrigin =
+        if (author.isEmpty()) ChatMessageOrigin.User else ChatMessageOrigin.Contact(author.fromHex().toDataByteArray())
+
+    private suspend fun exportGroupReactions(group: SayLoGroup, messageIds: Set<String>): List<BackupReaction> =
+        chatMessageRepository.subscribeReactions(SayLoGroupsExtension.chatIdFor(group.groupId)).first()
+            .filter { it.messageId in messageIds }
+            .map { BackupReaction(it.messageId, it.content.emoji, it.origin.toBackup(), it.timestamp.toULong()) }
+
+    private suspend fun importGroupReactions(state: ChatBackupLocalState.GroupReactions) {
+        if (state.groupId !in restoredGroups) return
+        val known = chatMessageRepository.getMessageStatuses(state.reactions.map { it.messageId }.distinct()).keys
+
+        state.reactions.filter { it.messageId in known }.forEach { saved ->
+            val reaction = ChatMessageReaction(
+                messageId = saved.messageId,
+                content = ChatMessageReactionContent(saved.emoji),
+                origin = originOf(saved.author),
+                timestamp = saved.timestamp.toLong(),
+            )
+            chatMessageRepository.addReaction(reaction, SayLoGroupsExtension.chatIdFor(state.groupId))
+        }
+    }
+
+    private fun exportExtras(includeHidden: Boolean) = ChatBackupLocalState.ChatExtras(
+        pinnedChats = pinnedChats.observe().value.filter { isIncluded(it, includeHidden) },
+        scheduledMessages = scheduledMessages.due(Long.MAX_VALUE)
+            .map { it to scheduledMessages.chatIdOf(it).privacyKey() }
+            .filter { (_, chatKey) -> isIncluded(chatKey, includeHidden) }
+            .map { (message, chatKey) -> BackupScheduledMessage(chatKey, message.text, message.sendAt.toULong(), message.replyTo.orEmpty()) },
+    )
+
+    private fun importExtras(state: ChatBackupLocalState.ChatExtras) {
+        // The last one pinned comes first.
+        if (pinnedChats.observe().value.isEmpty()) state.pinnedChats.reversed().forEach { pinnedChats.pin(chatIdOf(it)) }
+
+        val now = System.currentTimeMillis()
+        state.scheduledMessages.filter { it.sendAt.toLong() > now }.forEach { saved ->
+            val chatId = chatIdOf(saved.chatKey)
+            val isKnown = scheduledMessages.of(chatId).any { it.text == saved.text && it.sendAt == saved.sendAt.toLong() }
+            if (!isKnown) scheduledMessages.schedule(chatId, saved.text, saved.sendAt.toLong(), saved.replyTo.ifEmpty { null })
+        }
+    }
+
+    private fun chatIdOf(chatKey: String): ChatId = ChatId.fromRawValue(chatKey.fromHex())
+
+    private suspend fun importGroupMessages(
+        groupId: String,
+        messages: List<BackupGroupMessage>,
+        contentOf: (text: String) -> ChatMessage.Content,
+    ) {
+        if (groups.get(groupId)?.left != false) return
+        val known = chatMessageRepository.getMessageStatuses(messages.map { it.id }).keys
+
+        messages.filter { it.id !in known }.forEach { saved ->
             chatEngine.saveMessage(
-                saved.toMessage(SayLoGroupsExtension.chatIdFor(state.groupId)),
+                saved.toMessage(SayLoGroupsExtension.chatIdFor(groupId), contentOf(saved.text)),
                 onConflict = ChatMessageSaveConflictStrategy.IGNORE,
                 placement = ChatMessagePlacement.ByTimestamp,
                 isFromSync = true,
@@ -196,12 +312,12 @@ class RealChatBackupContentUseCase @Inject constructor(
         }
     }
 
-    private fun BackupGroupMessage.toMessage(chatId: ChatId) = ChatMessage(
+    private fun BackupGroupMessage.toMessage(chatId: ChatId, content: ChatMessage.Content) = ChatMessage(
         id = id,
         chatId = chatId,
         timestamp = timestamp.toLong(),
-        origin = if (author.isEmpty()) ChatMessageOrigin.User else ChatMessageOrigin.Contact(author.fromHex().toDataByteArray()),
-        content = ChatMessage.Content.Text(text),
+        origin = originOf(author),
+        content = content,
         status = ChatMessage.Status.entries.firstOrNull { it.name == status } ?: ChatMessage.Status.IS_READ,
         sortOrder = null,
         replyToMessageId = replyTo.takeIf { it.isNotEmpty() },

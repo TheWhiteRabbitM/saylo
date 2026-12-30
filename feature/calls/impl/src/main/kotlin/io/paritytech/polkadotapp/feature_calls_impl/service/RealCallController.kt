@@ -14,7 +14,9 @@ import io.paritytech.polkadotapp.feature_calls_api.domain.OfferId
 import io.paritytech.polkadotapp.feature_calls_api.domain.models.CallDirection
 import io.paritytech.polkadotapp.feature_calls_impl.models.CallParams
 import io.paritytech.polkadotapp.feature_calls_impl.presentation.CallActivity
+import io.paritytech.polkadotapp.feature_chats_api.domain.ContactDisplayProvider
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatId
+import io.paritytech.polkadotapp.feature_chats_api.domain.model.contactOrNull
 import timber.log.Timber
 import java.util.UUID
 import javax.inject.Inject
@@ -24,6 +26,7 @@ class RealCallController @Inject constructor(
     private val callStateTracker: CallStateTracker,
     private val incomingCallGate: IncomingCallGate,
     private val externalCallSignaling: ExternalCallSignaling,
+    private val contactDisplayProvider: ContactDisplayProvider,
 ) : CallController {
     override fun initiateCall(chatId: ChatId, callerName: String, withVideo: Boolean) {
         if (!hasRecordAudioPermission()) {
@@ -70,7 +73,8 @@ class RealCallController @Inject constructor(
             return
         }
 
-        context.startForegroundService(CallService.incomingCallIntent(context, params))
+        val ringingParams = CallParams(chatId.value.value, offerId, visibleName(chatId) ?: callerName, CallDirection.Incoming, withVideo)
+        context.startForegroundService(CallService.incomingCallIntent(context, ringingParams))
     }
 
     override fun openOngoingCallScreen() {
@@ -109,6 +113,12 @@ class RealCallController @Inject constructor(
     override fun selectAudioDevice(deviceId: Int) {
         context.startService(CallService.selectAudioDeviceIntent(context, deviceId))
     }
+
+    private suspend fun visibleName(chatId: ChatId): String? = runCancellableCatching {
+        chatId.contactOrNull()?.let { contactDisplayProvider.getContactDisplay(it.contactAccountId)?.username }
+    }
+        .onFailure { Timber.w(it, "visibleName: contact display is not available") }
+        .getOrNull()
 
     private fun hasRecordAudioPermission(): Boolean {
         return ContextCompat.checkSelfPermission(

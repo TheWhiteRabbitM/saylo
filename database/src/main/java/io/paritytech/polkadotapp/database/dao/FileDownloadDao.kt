@@ -101,6 +101,12 @@ interface FileDownloadDao {
     @Query("SELECT EXISTS(SELECT 1 FROM file_downloads WHERE messageId = :messageId AND status IN ('PENDING', 'IN_PROGRESS'))")
     suspend fun isPendingOrInProgress(messageId: String): Boolean
 
+    @Query("SELECT EXISTS(SELECT 1 FROM file_downloads WHERE messageId = :messageId)")
+    suspend fun exists(messageId: String): Boolean
+
+    @Query("SELECT filePath FROM file_downloads WHERE messageId = :messageId")
+    suspend fun getFilePath(messageId: String): String?
+
     @Query("UPDATE file_downloads SET status = 'CANCELLED' WHERE messageId = :messageId")
     suspend fun markCancelled(messageId: String)
 

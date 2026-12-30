@@ -5,15 +5,22 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.flow
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import io.paritytech.polkadotapp.common.domain.model.intoAccountId
 import io.paritytech.polkadotapp.common.domain.model.requireX25519PublicKey
 import io.paritytech.polkadotapp.feature_account_api.domain.model.SharedSecretDerivationDomain
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatId
+import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessage
+import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessageOrigin
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.Contact
+import io.paritytech.polkadotapp.feature_chats_api.domain.model.MessageRevision
+import io.paritytech.polkadotapp.feature_chats_impl.data.repository.ChatMessageRepository
 import io.paritytech.polkadotapp.feature_chats_impl.data.repository.ContactsRepository
+import io.paritytech.polkadotapp.feature_chats_impl.data.repository.MessageRevisionRepository
 import io.paritytech.polkadotapp.feature_chats_impl.domain.chatDisplay.ChatDisplayGenerator
+import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.SayLoGroupsExtension
 import io.paritytech.polkadotapp.feature_chats_impl.domain.models.ChatAvatar
 import io.paritytech.polkadotapp.feature_chats_impl.domain.models.ChatDisplay
 import kotlinx.coroutines.flow.flowOf
@@ -30,16 +37,18 @@ class ChatEngineTest {
     private val chatDisplayGenerator: ChatDisplayGenerator = mockk()
 
     private val securityCheck: SayLoSecurityCheck = mockk()
+    private val chatMessageRepository: ChatMessageRepository = mockk()
+    private val messageRevisionRepository: MessageRevisionRepository = mockk()
 
     private val chatEngine = ChatEngine(
-        chatMessageRepository = mockk(),
+        chatMessageRepository = chatMessageRepository,
         messageLifecycle = mockk(relaxed = true),
         securityCheck = securityCheck,
         chatMessageProcessingRepository = mockk(),
-        chatExtensionRegistry = mockk(),
+        chatExtensionRegistry = mockk { coEvery { getExtensionForChat(any()) } returns null },
         accountRepository = mockk(),
         contactsRepository = contactsRepository,
-        messageRevisionRepository = mockk(),
+        messageRevisionRepository = messageRevisionRepository,
         dmChatMessageOriginDisplayResolverFactory = mockk(),
         chatDisplayGenerator = chatDisplayGenerator,
         messageSaveProcessors = emptySet(),
@@ -79,5 +88,21 @@ class ChatEngineTest {
         assertEquals(2, emissions.size)
         assertSame(contactDisplay, emissions[0].getOrNull())
         assertTrue(emissions[1].exceptionOrNull() is IllegalStateException)
+    }
+
+    @Test
+    fun `the edits of a group message are listed without their author's name`() = runTest {
+        val chatId = SayLoGroupsExtension.chatIdFor("0".repeat(32))
+        val message = ChatMessage.new(
+            messageId = "message",
+            chatId = chatId,
+            content = ChatMessage.Content.Text("alice\nfirst"),
+            origin = ChatMessageOrigin.Contact(contactAccountId),
+        )
+        coEvery { chatMessageRepository.getMessageById(any(), any(), any()) } returns message
+        coEvery { messageRevisionRepository.getRevisionsForMessage(any(), any()) } returns
+            listOf(MessageRevision("message", ChatMessage.Content.Text("alice\nsecond"), chatId, timestamp = 1))
+
+        assertEquals(listOf("second", "first"), chatEngine.getEditHistory(chatId, "message").map { it.text })
     }
 }

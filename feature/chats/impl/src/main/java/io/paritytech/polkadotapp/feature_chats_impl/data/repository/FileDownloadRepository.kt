@@ -24,6 +24,10 @@ class FileDownloadRepository @Inject constructor(
         dao.insert(download.toLocal())
     }
 
+    suspend fun isQueued(messageId: ChatMessageId): Boolean = dao.exists(messageId)
+
+    suspend fun getFilePath(messageId: ChatMessageId): String? = dao.getFilePath(messageId)
+
     suspend fun getNextPending(): FileDownload? {
         return dao.getNextPending(System.currentTimeMillis())?.toDomain()
     }

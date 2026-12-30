@@ -9,8 +9,10 @@ import android.os.IBinder
 import androidx.core.app.ServiceCompat
 import dagger.hilt.android.AndroidEntryPoint
 import io.paritytech.polkadotapp.common.utils.childScope
+import io.paritytech.polkadotapp.feature_calls_api.domain.OfferId
 import io.paritytech.polkadotapp.feature_calls_api.domain.models.CallDirection
 import io.paritytech.polkadotapp.feature_calls_api.domain.models.CallStatus
+import io.paritytech.polkadotapp.feature_calls_api.domain.models.isTerminal
 import io.paritytech.polkadotapp.feature_calls_impl.media.CallAlertManager
 import io.paritytech.polkadotapp.feature_calls_impl.media.CallAudioRouteController
 import io.paritytech.polkadotapp.feature_calls_impl.media.CallWakeLockManager
@@ -118,6 +120,9 @@ class CallService : Service(), CoroutineScope {
     lateinit var callSessionManager: CallSessionManager
 
     @Inject
+    lateinit var callRingTimer: CallRingTimer
+
+    @Inject
     lateinit var contactChatSessionRefCounter: ContactChatSessionRefCounter
 
     @Inject
@@ -196,6 +201,8 @@ class CallService : Service(), CoroutineScope {
                     onCanceled = ::stopSelf
                 )
                 Timber.i("INIT_INCOMING_CALL: observing close signal")
+
+                stopIfUnanswered(callParams.offerId)
             }
 
             ACTION_START_CALL -> {
@@ -289,6 +296,7 @@ class CallService : Service(), CoroutineScope {
         Timber.i("startOutgoingCall: foreground started with ${foregroundTypeLabel(callParams.withVideo)}")
 
         callStateHolder.initCall(chatId, callParams.offerId, callParams.direction, callParams.withVideo)
+        stopIfUnanswered(callParams.offerId)
 
         callSessionManager.startSession(
             sessionScope = childScope(true),
@@ -313,12 +321,17 @@ class CallService : Service(), CoroutineScope {
         )
         Timber.i("acceptIncomingCall: foreground changed to ${foregroundTypeLabel(callParams.withVideo)}")
 
+        if (!callStateHolder.answerIfRinging(callParams.offerId)) {
+            Timber.w("acceptIncomingCall: call is not ringing any more, activeCall=${callStateHolder.getActiveCall()}")
+            stopUnlessInCall()
+            return
+        }
+
         // we don't need to listen for cancel signals separately anymore,
         // manager is already observing everything we need after the call has been accepted
         incomingCallCanceledJob?.cancel()
         incomingCallCanceledJob = null
 
-        callStateHolder.updateStatus(CallStatus.Connecting)
         Timber.i("acceptIncomingCall: status updated, activeCall=${callStateHolder.getActiveCall()}")
 
         callSessionManager.startSession(
@@ -330,6 +343,15 @@ class CallService : Service(), CoroutineScope {
             onTerminated = ::stopSelf,
         )
         Timber.i("acceptIncomingCall: session started")
+    }
+
+    private fun stopIfUnanswered(offerId: OfferId) = launch {
+        if (callRingTimer.endIfUnanswered(offerId)) stopSelf()
+    }
+
+    private fun stopUnlessInCall() {
+        val status = callStateHolder.getActiveCall()?.status
+        if (status == null || status.isTerminal()) stopSelf()
     }
 
     private fun declineCall() = launch {

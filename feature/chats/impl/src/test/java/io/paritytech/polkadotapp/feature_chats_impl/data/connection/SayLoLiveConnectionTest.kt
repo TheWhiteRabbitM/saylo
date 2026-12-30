@@ -1,5 +1,7 @@
 package io.paritytech.polkadotapp.feature_chats_impl.data.connection
 
+import kotlinx.coroutines.awaitCancellation
+import io.paritytech.polkadotapp.feature_chats_api.domain.chatRequest.ChatRequestServiceCoordinator
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -31,6 +33,9 @@ class SayLoLiveConnectionTest {
     private val installationState = MutableStateFlow(ActiveInstallationState.THIS_INSTALLATION)
     private val peopleConnection = mockk<ChainConnection>(relaxUnitFun = true)
     private val seen = mutableListOf<Boolean>()
+    private val chatRequestServices = mockk<ChatRequestServiceCoordinator> {
+        coEvery { runChatRequestServices() } coAnswers { awaitCancellation() }
+    }
 
     private val connection = SayLoLiveConnection(
         contactsRepository = mockk<ContactsRepository> {
@@ -43,6 +48,7 @@ class SayLoLiveConnectionTest {
         activeInstallationStateProvider = mockk<ActiveInstallationStateProvider> {
             every { observeState() } returns installationState
         },
+        chatRequestServices = chatRequestServices,
     )
 
     @Test

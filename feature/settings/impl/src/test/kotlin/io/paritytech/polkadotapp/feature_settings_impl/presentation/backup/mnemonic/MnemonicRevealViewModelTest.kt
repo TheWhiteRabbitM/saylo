@@ -32,6 +32,7 @@ class MnemonicRevealViewModelTest {
     private val isConfirmationRelevant = MutableStateFlow(Result.success(false))
     private val router = mockk<SettingsRouter>(relaxed = true)
     private val interactor = mockk<MnemonicRevealInteractor> {
+        every { canReveal() } returns true
         coEvery { getMnemonic() } returns mnemonic
         every { observeIsFirstTimePhraseConfirmationRelevant() } returns isConfirmationRelevant
     }
@@ -46,6 +47,16 @@ class MnemonicRevealViewModelTest {
     @After
     fun tearDown() {
         Dispatchers.resetMain()
+    }
+
+    @Test
+    fun `goes back when the owner was not asked`() = runTest(mainDispatcher) {
+        every { interactor.canReveal() } returns false
+
+        MnemonicRevealViewModel(router, interactor)
+        advanceUntilIdle()
+
+        verify { router.back() }
     }
 
     @Test

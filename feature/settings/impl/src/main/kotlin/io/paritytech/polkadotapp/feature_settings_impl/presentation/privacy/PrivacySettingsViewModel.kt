@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_settings_impl.presentation.privacy
 
+import io.paritytech.polkadotapp.tools_authentication_api.domain.BiometricsService
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -7,7 +8,6 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.combine
 import io.paritytech.polkadotapp.common.domain.privacy.SayLoSessionMode
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.paritytech.polkadotapp.common.domain.privacy.SayLoPinKind
@@ -20,11 +20,11 @@ import javax.inject.Inject
 @HiltViewModel
 class PrivacySettingsViewModel @Inject constructor(
     private val privacy: SayLoPrivacy,
+    private val biometricsService: BiometricsService,
 ) : BaseViewModel() {
     // Under the panic PIN the screen must look like a plain locked app: no trace of the other PINs, nothing to switch off.
-    val settings: StateFlow<SayLoPrivacySettings> = combine(privacy.settings, privacy.mode) { settings, mode ->
-        if (mode == SayLoSessionMode.DECOY) settings.copy(hasHiddenPin = false, hasPanicPin = false) else settings
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, privacy.settings.value)
+    val settings: StateFlow<SayLoPrivacySettings> = privacy.shownSettings
+        .stateIn(viewModelScope, SharingStarted.Eagerly, privacy.currentShownSettings())
 
     private val openedWith = MutableStateFlow<SayLoPinKind?>(null)
 
@@ -67,31 +67,48 @@ class PrivacySettingsViewModel @Inject constructor(
     fun confirmHiddenPin(pin: String): Boolean = privacy.confirmPin(pin, setOf(SayLoPinKind.HIDDEN)) != null
 
     fun onBiometricClick() {
-        if (canChangeLock()) privacy.setBiometricUnlock(!settings.value.biometricUnlock)
+        if (!canChangeLock()) return
+        val enable = !settings.value.biometricUnlock
+        if (isDecoy) {
+            privacy.changeDecoySettings { it.copy(biometricUnlock = enable) }
+        } else {
+            if (enable) biometricsService.trustEnrolledBiometrics()
+            privacy.setBiometricUnlock(enable)
+        }
     }
 
     fun onLockAfterClick() {
         if (!canChangeLock()) return
         val options = LOCK_AFTER_OPTIONS
         val next = options[(options.indexOf(settings.value.lockAfterSeconds) + 1) % options.size]
-        privacy.setLockAfterSeconds(next)
+        if (isDecoy) privacy.changeDecoySettings { it.copy(lockAfterSeconds = next) } else privacy.setLockAfterSeconds(next)
     }
 
     fun disableAppLock() {
         if (!canChangeLock()) return
-        privacy.setAppLock(false)
+        if (isDecoy) privacy.changeDecoySettings { it.copy(appLock = false) } else privacy.setAppLock(false)
         closeLockSettings()
     }
 
     fun removePin(kind: SayLoPinKind) {
-        if (canChangeLock()) privacy.setPin(kind, null)
+        if (!canChangeLock()) return
+        if (isDecoy) privacy.changeDecoySettings { it.withPin(kind, isSet = false) } else privacy.setPin(kind, null)
     }
 
-    private fun canChangeLock() = !isDecoy && openedWith.value != null
+    private fun canChangeLock() = openedWith.value != null
+
+    private fun SayLoPrivacySettings.withPin(kind: SayLoPinKind, isSet: Boolean) = when (kind) {
+        SayLoPinKind.MAIN -> copy(appLock = isSet)
+        SayLoPinKind.HIDDEN -> copy(hasHiddenPin = isSet)
+        SayLoPinKind.PANIC -> copy(hasPanicPin = isSet)
+    }
 
     /** Returns false when the PIN is already used for another purpose. */
     fun savePin(kind: SayLoPinKind, pin: String): Boolean {
-        if (isDecoy) return true
+        if (isDecoy) {
+            privacy.changeDecoySettings { it.withPin(kind, isSet = true) }
+            return true
+        }
         if (!privacy.setPin(kind, pin)) return false
         if (kind == SayLoPinKind.MAIN) privacy.setAppLock(true)
         return true

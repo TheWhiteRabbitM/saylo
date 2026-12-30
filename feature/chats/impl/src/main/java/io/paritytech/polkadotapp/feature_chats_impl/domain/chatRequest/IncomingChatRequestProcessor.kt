@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.domain.chatRequest
 
+import io.paritytech.polkadotapp.feature_chats_impl.data.notifications.ChatPushNotificationHandler
 import io.novasama.substrate_sdk_android.koltinx_serialization_scale.binary.BinaryScale
 import io.novasama.substrate_sdk_android.koltinx_serialization_scale.binary.encodeToByteArray
 import io.paritytech.polkadotapp.common.data.os.OperatingSystem
@@ -117,7 +118,7 @@ interface IncomingChatRequestProcessor {
 }
 
 @Singleton
-class RealIncomingChatRequestProcessor @Inject constructor(
+class RealIncomingChatRequestProcessor @Inject internal constructor(
     private val contactsRepository: ContactsRepository,
     private val chatRequestRepository: ChatRequestRepository,
     private val chatRoomRepository: ChatRoomRepository,
@@ -130,6 +131,7 @@ class RealIncomingChatRequestProcessor @Inject constructor(
     private val chatAcceptanceRepository: ChatAcceptanceRepository,
     private val deleteRoomUseCase: DeleteRoomUseCase,
     private val contactDevicesRepository: ContactDevicesRepository,
+    private val notificationHandler: dagger.Lazy<ChatPushNotificationHandler>,
 ) : IncomingChatRequestProcessor {
     override suspend fun processIncomingRequest(
         data: IncomingChatRequestData
@@ -164,7 +166,13 @@ class RealIncomingChatRequestProcessor @Inject constructor(
         }
     }
         .onSuccess { Timber.d("Processing outcome for request ${data.chatRequestId}: $it") }
+        .onSuccess { if (it is IncomingRequestProcessingResult.NewContactCreated) notifyNewRequest(it) }
         .logFailure("Failed to process incoming chat request")
+
+    private suspend fun notifyNewRequest(created: IncomingRequestProcessingResult.NewContactCreated) {
+        runCancellableCatching { notificationHandler.get().notifyChatRequest(created.contact, created.request.timestamp) }
+            .logFailure("Failed to notify about a chat request")
+    }
 
     override suspend fun processIncomingRequestForOutgoingRequest(
         data: IncomingChatRequestData,

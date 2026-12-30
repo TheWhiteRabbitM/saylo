@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.utils
 
+import io.paritytech.polkadotapp.common.utils.logFailure
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
@@ -21,7 +22,8 @@ import javax.inject.Inject
 data class AttachmentResult(
     val uri: Uri,
     val mimeType: String,
-    val size: InformationSize
+    val size: InformationSize,
+    val fileName: String? = null,
 )
 
 class AttachmentExecutor @Inject constructor(
@@ -35,7 +37,6 @@ class AttachmentExecutor @Inject constructor(
     override fun createIntent(): Intent {
         val getContentIntent = Intent(Intent.ACTION_GET_CONTENT).apply {
             type = "*/*"
-            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("image/*", "video/*"))
             addCategory(Intent.CATEGORY_OPENABLE)
         }
 
@@ -74,13 +75,25 @@ class AttachmentExecutor @Inject constructor(
 
         val contentResolver = contextManager.applicationContext.contentResolver
         val mimeType = contentResolver.getType(uri) ?: "application/octet-stream"
-        val fileSize = contentResolver.query(uri, null, null, null, null)?.use { cursor ->
-            val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
-            cursor.moveToFirst()
-            cursor.getLong(sizeIndex)
-        } ?: 0L
+        val described = runCatching {
+            contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                if (!cursor.moveToFirst()) return@use null
+                val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
+                val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                val size = if (sizeIndex >= 0 && !cursor.isNull(sizeIndex)) cursor.getLong(sizeIndex) else 0L
+                size to (if (nameIndex >= 0) cursor.getString(nameIndex) else null)
+            }
+        }.logFailure("Picked file not described").getOrNull()
 
-        return Result.success(AttachmentResult(uri = uri, mimeType = mimeType, size = fileSize.bytes))
+        // A size of zero means unknown: it is measured on the copy.
+        return Result.success(
+            AttachmentResult(
+                uri = uri,
+                mimeType = mimeType,
+                size = (described?.first ?: 0L).coerceAtLeast(0L).bytes,
+                fileName = described?.second?.takeUnless { mimeType.startsWith("image/") || mimeType.startsWith("video/") },
+            )
+        )
     }
 
     /** For a picture that did not come from the picker; whoever provides it may not tell its size, so it is measured. */

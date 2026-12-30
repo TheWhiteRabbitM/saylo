@@ -90,6 +90,7 @@ import io.paritytech.polkadotapp.database.migrations.Migration60To61
 import io.paritytech.polkadotapp.database.migrations.Migration62To63
 import io.paritytech.polkadotapp.database.migrations.Migration63To64
 import io.paritytech.polkadotapp.database.migrations.Migration65To66
+import io.paritytech.polkadotapp.database.migrations.Migration78To79
 import io.paritytech.polkadotapp.database.migrations.Migration67To68Spec
 import io.paritytech.polkadotapp.database.migrations.Migration70To71Spec
 import io.paritytech.polkadotapp.database.migrations.Migration73To74Spec
@@ -123,6 +124,7 @@ import io.paritytech.polkadotapp.database.model.MessageNotificationSentLocal
 import io.paritytech.polkadotapp.database.model.MessageRevisionLocal
 import io.paritytech.polkadotapp.database.model.MetaAccountLocal
 import io.paritytech.polkadotapp.database.model.ProcessedChatMessageLocal
+import io.paritytech.polkadotapp.database.model.ReceivedChatMessageLocal
 import io.paritytech.polkadotapp.database.model.ProductFundingOperationLocal
 import io.paritytech.polkadotapp.database.model.ProductIntegrationLocal
 import io.paritytech.polkadotapp.database.model.ProductLocal
@@ -149,7 +151,7 @@ import io.paritytech.polkadotapp.database.model.chain.ChainNodeLocal
 import io.paritytech.polkadotapp.database.model.chain.ChainRuntimeInfoLocal
 
 @Database(
-    version = 78,
+    version = 79,
     entities = [
         ProductFundingOperationLocal::class,
         ChainLocal::class,
@@ -192,6 +194,7 @@ import io.paritytech.polkadotapp.database.model.chain.ChainRuntimeInfoLocal
         RemovedChatLocal::class,
         SsoHandledRequestLocal::class,
         ProcessedChatMessageLocal::class,
+        ReceivedChatMessageLocal::class,
         ChatDraftLocal::class,
         BrowserTabLocal::class,
         ChatSearchRecentLocal::class,
@@ -354,6 +357,7 @@ abstract class AppDatabase : RoomDatabase() {
                 Migration62To63(),
                 Migration63To64(),
                 Migration65To66(),
+                Migration78To79(),
                 *chatMessageContentMigrations.toTypedArray() // 25 -> 26, 31 -> 32, 37 -> 38, 44 -> 45
             )
         }

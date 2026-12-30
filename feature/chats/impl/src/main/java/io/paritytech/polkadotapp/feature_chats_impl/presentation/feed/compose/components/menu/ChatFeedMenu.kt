@@ -120,6 +120,19 @@ fun ChatFeedMenu(
                         onDismiss = onDismiss,
                     )
 
+                    is ChatMenuType.ScheduledMessages -> ScheduledMessagesContent(
+                        messages = it.messages,
+                        onCancel = sayLoCallbacks.onCancelScheduled,
+                        onDismiss = onDismiss,
+                    )
+
+                    ChatMenuType.DiscardVoice -> DiscardVoiceContent(
+                        onConfirm = sayLoCallbacks.onDiscardVoiceConfirm,
+                        onDismiss = onDismiss,
+                    )
+
+                    ChatMenuType.HideNeedsPin -> HideNeedsPinContent(onDismiss = onDismiss)
+
                     ChatMenuType.NoPushInfo -> NoPushInfoContent(onDismiss = onDismiss)
 
                     ChatMenuType.SendingStuck -> SendingStuckContent(onDismiss = onDismiss)

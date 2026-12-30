@@ -75,6 +75,7 @@ class IncomingChatRequestReplayTest {
         chatAcceptanceRepository = mockk(relaxed = true),
         deleteRoomUseCase = mockk(relaxed = true),
         contactDevicesRepository = mockk(relaxed = true),
+        notificationHandler = { mockk(relaxed = true) },
     )
 
     @Before

@@ -30,6 +30,7 @@ include(":database")
 include(":bindings:bandersnatch-crypto")
 include(":bindings:hydra-dx-math")
 include(":bindings:sr25519-vrf")
+include(":bindings:tinyasr")
 
 include(":test-shared")
 

@@ -38,6 +38,8 @@ data class SayLoGroupInvitesState(
     val declined: Set<SayLoJoinRequest>,
     val pending: List<SayLoPendingJoin>,
     val received: List<SayLoGroupInvite>,
+    /** Groups we only heard of from their members: the user is asked once the owner invites us. */
+    val introduced: List<SayLoGroupInvite>,
     /** Groups the user said no to. */
     val refused: List<String>,
     val asked: List<SayLoAskedGroup>,
@@ -63,6 +65,19 @@ class SayLoGroupInvites @Inject constructor(
         val token = ByteArray(TOKEN_BYTES).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
         write(state.value.copy(tokens = state.value.tokens + (groupId to token), declined = state.value.declined.outsideOf(groupId)))
         return token
+    }
+
+    /** Brings back the link of a group from a backup, unless there is a newer one. */
+    @Synchronized
+    fun restore(groupId: String, token: String, requests: List<String>, declined: List<String>) {
+        if (tokenOf(groupId) != null) return
+        write(
+            state.value.copy(
+                tokens = state.value.tokens + (groupId to token),
+                requests = state.value.requests + requests.take(MAX_REQUESTS).map { SayLoJoinRequest(groupId, it) },
+                declined = state.value.declined + declined.map { SayLoJoinRequest(groupId, it) },
+            )
+        )
     }
 
     @Synchronized
@@ -113,6 +128,18 @@ class SayLoGroupInvites @Inject constructor(
         return true
     }
 
+    fun introducedTo(groupId: String): SayLoGroupInvite? = state.value.introduced.firstOrNull { it.groupId == groupId }
+
+    @Synchronized
+    fun putIntroduced(invite: SayLoGroupInvite) {
+        val (ofInviter, ofOthers) = state.value.introduced.filterNot { it.groupId == invite.groupId }.partition { it.inviter == invite.inviter }
+        val kept = ofOthers + (ofInviter + invite).takeLast(MAX_RECEIVED_PER_CONTACT)
+        write(state.value.copy(introduced = kept.takeLast(MAX_RECEIVED)))
+    }
+
+    @Synchronized
+    fun removeIntroduced(groupId: String) = write(state.value.copy(introduced = state.value.introduced.filterNot { it.groupId == groupId }))
+
     @Synchronized
     fun updateReceived(invite: SayLoGroupInvite) =
         write(state.value.copy(received = state.value.received.map { if (it.groupId == invite.groupId) invite else it }))
@@ -123,6 +150,7 @@ class SayLoGroupInvites @Inject constructor(
     @Synchronized
     fun refuse(groupId: String) {
         removeReceived(groupId)
+        removeIntroduced(groupId)
         write(state.value.copy(refused = (state.value.refused - groupId + groupId).takeLast(MAX_REFUSED)))
     }
 
@@ -156,10 +184,8 @@ class SayLoGroupInvites @Inject constructor(
             pending = json.rows("p").mapNotNull { row ->
                 SayLoGroupLink.parse(row.getString(0))?.let { SayLoPendingJoin(it, row.getLong(1)) }
             }.filter { it.createdAt >= oldest },
-            received = json.rows("i").map { row ->
-                val heard = row.getJSONObject(3)
-                SayLoGroupInvite(row.getString(0), row.getString(1), row.getString(2), heard.keys().asSequence().associateWith(heard::getString))
-            },
+            received = json.invites("i"),
+            introduced = json.invites("h"),
             refused = json.rows("n").map { it.getString(0) },
             asked = json.rows("a").map { SayLoAskedGroup(it.getString(0), it.getString(1)) },
         )
@@ -170,6 +196,7 @@ class SayLoGroupInvites @Inject constructor(
             declined = emptySet(),
             pending = emptyList(),
             received = emptyList(),
+            introduced = emptyList(),
             refused = emptyList(),
             asked = emptyList(),
         )
@@ -180,12 +207,21 @@ class SayLoGroupInvites @Inject constructor(
         .put("r", state.requests.toJson())
         .put("d", state.declined.toJson())
         .put("p", JSONArray(state.pending.map { JSONArray(listOf(it.link.toAppUrl(), it.createdAt)) }))
-        .put("i", JSONArray(state.received.map { JSONArray(listOf(it.groupId, it.inviter, it.payload)).put(JSONObject(it.heard)) }))
+        .put("i", state.received.invitesToJson())
+        .put("h", state.introduced.invitesToJson())
         .put("n", JSONArray(state.refused.map { JSONArray(listOf(it)) }))
         .put("a", JSONArray(state.asked.map { JSONArray(listOf(it.owner, it.name)) }))
         .toString()
 
     private fun Collection<SayLoJoinRequest>.toJson() = JSONArray(map { JSONArray(listOf(it.groupId, it.member)) })
+
+    private fun List<SayLoGroupInvite>.invitesToJson() =
+        JSONArray(map { JSONArray(listOf(it.groupId, it.inviter, it.payload)).put(JSONObject(it.heard)) })
+
+    private fun JSONObject.invites(key: String): List<SayLoGroupInvite> = rows(key).map { row ->
+        val heard = row.getJSONObject(3)
+        SayLoGroupInvite(row.getString(0), row.getString(1), row.getString(2), heard.keys().asSequence().associateWith(heard::getString))
+    }
 
     private fun JSONObject.requests(key: String) = rows(key).map { SayLoJoinRequest(it.getString(0), it.getString(1)) }
 

@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.transfer
 
+import io.paritytech.polkadotapp.feature_chats_api.presentation.transfer.FileTransferDirection
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessageId
 import io.paritytech.polkadotapp.feature_chats_api.presentation.transfer.FileTransferUiState
 import io.paritytech.polkadotapp.feature_chats_api.presentation.transfer.MultimediaMessageController
@@ -31,9 +32,16 @@ class MultimediaMessageStateHolder @Inject constructor(
     }
 ), MultimediaMessageController {
     override fun redownload(messageId: ChatMessageId) {
-        currentState(messageId) as? FileTransferUiState.Cancelled ?: return
+        val direction = when (val state = currentState(messageId)) {
+            is FileTransferUiState.Cancelled -> state.direction
+            is FileTransferUiState.Failed -> state.direction
+            is FileTransferUiState.InProgress, null -> return
+        }
         scope.launch {
-            interactor.redownload(messageId)
+            when (direction) {
+                FileTransferDirection.UPLOAD -> interactor.retryUpload(messageId)
+                FileTransferDirection.DOWNLOAD -> interactor.redownload(messageId)
+            }
         }
     }
 

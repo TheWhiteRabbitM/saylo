@@ -26,7 +26,7 @@ class ChatMenuActionsProvider @Inject constructor() {
         }
     }
 
-    fun getChatMenuActions(userInputState: ChatUserInputState, chatId: ChatId, isPinned: Boolean, isHidden: Boolean, canHide: Boolean): ImmutableList<ChatMenuAction> {
+    fun getChatMenuActions(userInputState: ChatUserInputState, chatId: ChatId, isPinned: Boolean, isHidden: Boolean, hasScheduled: Boolean): ImmutableList<ChatMenuAction> {
         val isGroup = SayLoGroupsExtension.groupIdOf(chatId) != null
         return buildList {
             if (isGroup) {
@@ -41,7 +41,8 @@ class ChatMenuActionsProvider @Inject constructor() {
                 add(ChatMenuAction.DISAPPEARING)
             }
             add(if (isPinned) ChatMenuAction.UNPIN_CHAT else ChatMenuAction.PIN_CHAT)
-            if (canHide || isHidden) add(if (isHidden) ChatMenuAction.UNHIDE_CHAT else ChatMenuAction.HIDE_CHAT)
+            if (hasScheduled) add(ChatMenuAction.SCHEDULED_MESSAGES)
+            add(if (isHidden) ChatMenuAction.UNHIDE_CHAT else ChatMenuAction.HIDE_CHAT)
             if (isGroup) return@buildList
 
             // Leave + Block only once established or peer-left; hidden while pending/blocked (matches iOS).
@@ -59,6 +60,8 @@ class ChatMenuActionsProvider @Inject constructor() {
             }
 
             tryAddCopy(message)
+
+            if (message.isForwardable()) add(AllowedMessageMenuAction.Forward(extractCopiableText(message)))
 
             userInputState.doWhenCanSendMessage {
                 tryAddEdit(message)
@@ -91,6 +94,22 @@ class ChatMenuActionsProvider @Inject constructor() {
         if (isEditedTextMessage || isEditedMultimediaMessage) {
             add(AllowedMessageMenuAction.ViewEditHistory)
         }
+    }
+
+    private fun ChatMessageUiModel.isForwardable(): Boolean = when (this) {
+        is ChatMessageUiModel.Text -> true
+        is ChatMessageUiModel.Multimedia -> isOpenable()
+        is ChatMessageUiModel.Voice -> uri != null
+        is ChatMessageUiModel.File -> uri != null
+
+        is ChatMessageUiModel.ChatRequest,
+        is ChatMessageUiModel.ChatAccepted,
+        is ChatMessageUiModel.ContactAdded,
+        is ChatMessageUiModel.Custom<*>,
+        is ChatMessageUiModel.CoinagePayment,
+        is ChatMessageUiModel.Unsupported,
+        is ChatMessageUiModel.CompactionUnavailable,
+        is ChatMessageUiModel.Call -> false
     }
 
     private fun ChatMessageUiModel.isDeletable(): Boolean = when (this) {

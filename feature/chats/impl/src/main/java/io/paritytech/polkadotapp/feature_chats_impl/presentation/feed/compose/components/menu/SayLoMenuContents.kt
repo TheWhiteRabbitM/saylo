@@ -1,5 +1,16 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.menu
 
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.models.ScheduledMessageUiModel
+import io.paritytech.polkadotapp.design.components.menu.NovaMenuOptionStyle
+import io.paritytech.polkadotapp.design.components.icon.vectors.Trash
+import io.paritytech.polkadotapp.design.components.icon.NovaIcon
+import kotlinx.collections.immutable.ImmutableList
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.clickable
+import android.text.format.DateUtils
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.imePadding
@@ -347,6 +358,86 @@ internal fun PhotoSendOptionsContent(
 }
 
 @Composable
+internal fun ScheduledMessagesContent(
+    messages: ImmutableList<ScheduledMessageUiModel>,
+    onCancel: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+
+    SheetColumn(
+        title = stringResource(RCommon.string.schedule_list_title),
+        subtitle = stringResource(RCommon.string.schedule_list_description),
+        onDismiss = onDismiss,
+    ) {
+        messages.forEach { message ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = PolkadotTheme.spacings.large, vertical = PolkadotTheme.spacings.small),
+                horizontalArrangement = Arrangement.spacedBy(PolkadotTheme.spacings.small),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    NovaText(
+                        text = message.text,
+                        style = PolkadotTheme.typography.body.large,
+                        color = PolkadotTheme.colors.fg.primary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    NovaText(
+                        text = DateUtils.formatDateTime(context, message.sendAt, SCHEDULED_TIME_FORMAT),
+                        style = PolkadotTheme.typography.body.small,
+                        color = PolkadotTheme.colors.fg.secondary,
+                    )
+                }
+                NovaIcon(
+                    modifier = Modifier
+                        .clip(PolkadotTheme.shapes.full)
+                        .clickable(role = Role.Button) { onCancel(message.id) }
+                        .padding(PolkadotTheme.spacings.smallIncreased)
+                        .size(20.dp),
+                    imageVector = NovaIcons.Trash,
+                    contentDescription = stringResource(RCommon.string.schedule_cancel),
+                    tint = PolkadotTheme.colors.fg.error,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun DiscardVoiceContent(
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    SheetColumn(
+        title = stringResource(RCommon.string.voice_unsent_title),
+        subtitle = stringResource(RCommon.string.voice_unsent_text),
+        onDismiss = onDismiss,
+    ) {
+        NovaMenuOption(
+            text = stringResource(RCommon.string.voice_discard),
+            icon = NovaIcons.Trash,
+            style = NovaMenuOptionStyle.Destructive,
+            onClick = onConfirm,
+        )
+    }
+}
+
+@Composable
+internal fun HideNeedsPinContent(onDismiss: () -> Unit) {
+    SheetColumn(
+        title = stringResource(RCommon.string.chat_hide),
+        subtitle = stringResource(RCommon.string.chat_hide_needs_pin),
+        onDismiss = onDismiss,
+    ) {}
+}
+
+private const val SCHEDULED_TIME_FORMAT = DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_ALL
+
+@Composable
 private fun FieldPill(value: String, placeholder: String, onValueChange: (String) -> Unit) {
     IncognitoKeyboard {
         PolkadotInputField(
@@ -435,6 +526,8 @@ class SayLoMenuCallbacks(
     val onSendPhoto: (viewOnce: Boolean) -> Unit,
     val onScheduleSend: (Long) -> Unit,
     val onMakePrivateAgain: () -> Unit,
+    val onCancelScheduled: (String) -> Unit,
+    val onDiscardVoiceConfirm: () -> Unit,
     val onDeleteForMe: () -> Unit,
     val onDeleteForEveryone: () -> Unit,
 )

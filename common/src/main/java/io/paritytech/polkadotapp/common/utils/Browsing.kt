@@ -35,10 +35,11 @@ fun Context.browseUrl(url: String): Boolean {
     return tryStartActivity(intent)
 }
 
-fun Context.openPdf(uri: Uri): Boolean {
+/** Opens one of our own files with whatever app the phone has for its type. */
+fun Context.openFile(uri: Uri): Boolean {
     val intent = Intent(ACTION_VIEW).apply {
         setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or FLAG_ACTIVITY_NEW_TASK or FLAG_GRANT_READ_URI_PERMISSION)
-        setDataAndType(uri, "application/pdf")
+        setDataAndType(uri, contentResolver.getType(uri) ?: "*/*")
     }
 
     return tryStartActivity(intent)
@@ -76,7 +77,7 @@ fun Context.openUri(uri: Uri): Boolean {
         // SpaBrowserViewModel / RealSpaHost). The safetyStart helpers only
         // add NEW_TASK on SDK >= R, so on API 29 (minSdk) startActivity
         // throws AndroidRuntimeException — which is NOT one of the caught
-        // exception types. Set it unconditionally, like openPdf.
+        // exception types. Set it unconditionally, like openFile.
         addFlags(FLAG_ACTIVITY_NEW_TASK)
     }
     return tryStartActivity(intent)

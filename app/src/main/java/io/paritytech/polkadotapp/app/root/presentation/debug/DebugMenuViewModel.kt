@@ -8,6 +8,7 @@ import io.paritytech.polkadotapp.app.root.domain.debug.GetWalletMnemonicUseCase
 import io.paritytech.polkadotapp.app.root.presentation.root.RootRouter
 import io.paritytech.polkadotapp.common.presentation.clipboard.ClipboardService
 import io.paritytech.polkadotapp.common.presentation.screens.BaseViewModel
+import io.paritytech.polkadotapp.app.BuildConfig
 import io.paritytech.polkadotapp.common.utils.Urls
 import io.paritytech.polkadotapp.common.utils.launchUnit
 import io.paritytech.polkadotapp.feature_coinage_api.domain.debug.CoinageDebugSettings
@@ -55,7 +56,7 @@ class DebugMenuViewModel @Inject constructor(
     }
 
     override fun onCopyWalletMnemonicClick() = launchUnit {
-        clipboardService.setPrimaryClip(getWalletMnemonicUseCase().words)
+        if (BuildConfig.DEBUG) clipboardService.setPrimaryClip(getWalletMnemonicUseCase().words)
     }
 
     override fun onProductBotsClick() {

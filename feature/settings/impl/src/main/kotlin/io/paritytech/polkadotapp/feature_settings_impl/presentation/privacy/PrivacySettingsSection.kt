@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_settings_impl.presentation.privacy
 
+import io.paritytech.polkadotapp.feature_settings_api.presentation.privacy.PinCheckDialog
 import io.paritytech.polkadotapp.design.components.icon.vectors.CheckCircleFilled
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding

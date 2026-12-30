@@ -1,7 +1,9 @@
 package io.paritytech.polkadotapp.feature_chats_impl.domain.groups
 
-/** A message whose author is not a member yet, as far as we know: the news that they joined is still on its way. */
-class EarlyGroupMessage(val author: String, val payload: String)
+/**
+ * What arrived too soon: its author is not a member yet, as far as we know, or it is about a message still on its way.
+ */
+data class EarlyGroupMessage(val author: String, val payload: String)
 
 /**
  * Group membership kept on this device only. Members are 0x-prefixed lowercase account ids;
@@ -48,6 +50,16 @@ data class SayLoGroup(
         )
     }
 
+    /** Whoever has the most waiting makes room first, so that nobody pushes out what the others wrote. */
+    fun withEarly(message: EarlyGroupMessage): SayLoGroup {
+        val ofAuthor = early.filter { it.author == message.author && it != message } + message
+        val kept = early.filter { it.author != message.author } + ofAuthor.takeLast(MAX_EARLY_PER_AUTHOR)
+        if (kept.size <= MAX_EARLY) return copy(early = kept)
+
+        val busiest = kept.groupBy { it.author }.values.maxBy { it.size }
+        return copy(early = kept - busiest.first())
+    }
+
     /** What is kept of a dissolved group, so that nothing late can bring it back. */
     fun asDissolved(): SayLoGroup =
         copy(left = true, removed = false, dissolved = true, pending = emptyMap(), unrouted = emptyMap(), early = emptyList())
@@ -59,6 +71,9 @@ data class SayLoGroup(
     }
 
     companion object {
+        const val MAX_EARLY = 100
+        const val MAX_EARLY_PER_AUTHOR = 25
+
         fun new(groupId: String, name: String, description: String?, members: Collection<String>, ready: Set<String>, owner: String?, revision: Long) = SayLoGroup(
             groupId = groupId,
             name = name,

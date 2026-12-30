@@ -42,6 +42,8 @@ class ShareToChatViewModel @Inject constructor(
     private val payload: ShareToChatPayload = savedStateHandle.getPayload()
     private val sessionId = ShareSessionId(payload.sessionId)
 
+    private val forwardedText = interactor.forwardedText(sessionId)
+
     private val query = MutableStateFlow("")
     private val selectedChatId = MutableStateFlow<ChatId?>(null)
     private val isConfirmationVisible = MutableStateFlow(false)
@@ -96,6 +98,7 @@ class ShareToChatViewModel @Inject constructor(
                 outcomes = outcomes,
                 isSending = sending,
                 canReceiveMedia = canReceiveMedia,
+                forwardedText = forwardedText,
             )
         }
     }
@@ -139,7 +142,7 @@ class ShareToChatViewModel @Inject constructor(
         isSending.value = true
 
         launchUnit {
-            sendUnsentMedia(chatId)
+            if (payload.sources.isEmpty()) sendForwardedText(chatId) else sendUnsentMedia(chatId)
 
             val anyFailed = ShareSendOutcome.FAILED in sendOutcomes.value[chatId].orEmpty().values
             if (anyFailed) {
@@ -182,6 +185,16 @@ class ShareToChatViewModel @Inject constructor(
         }
     }
 
+    private suspend fun sendForwardedText(chatId: ChatId) {
+        setOutcome(chatId, FORWARDED_TEXT_POSITION, ShareSendOutcome.SENDING)
+
+        val outcome = interactor.sendForwardedText(chatId, sessionId)
+            .logFailure("ShareToChat.sendForwardedText")
+            .fold(onSuccess = { ShareSendOutcome.SENT }, onFailure = { ShareSendOutcome.FAILED })
+
+        setOutcome(chatId, FORWARDED_TEXT_POSITION, outcome)
+    }
+
     private fun setOutcome(chatId: ChatId, position: Int, outcome: ShareSendOutcome) {
         sendOutcomes.update { all ->
             val chatOutcomes = all[chatId].orEmpty() + (position to outcome)
@@ -198,6 +211,7 @@ private val InitialShareToChatUiState = ShareToChatUiState(
     isSending = false,
 )
 
+private const val FORWARDED_TEXT_POSITION = -1
 private const val SENT_MEDIA_KEY = "ShareToChatViewModel.sentMedia"
 
 // Saved with the screen, so a process the system recreated does not send the same items again.

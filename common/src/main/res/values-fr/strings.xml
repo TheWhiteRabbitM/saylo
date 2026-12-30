@@ -395,6 +395,9 @@
     <string name="pair_request_info_chats">Tes discussions et messages y seront disponibles</string>
     <string name="pair_request_info_send_receive">Tu pourras envoyer et recevoir des messages depuis cet appareil</string>
     <string name="pair_request_info_remove">Tu peux le retirer à tout moment dans les Paramètres</string>
+    <string name="pair_request_info_hidden">Les discussions que tu as masquées restent sur ce téléphone</string>
+    <string name="pair_request_info_trust">Associe seulement un ordinateur de confiance : le retirer n\'efface pas ce qu\'il a déjà reçu</string>
+    <string name="pair_request_pin_description">Saisis ton PIN pour associer cet appareil.</string>
     <string name="pair_request_progress_verifying">Vérification de l\'appareil</string>
     <string name="pair_request_progress_registering">Enregistrement sécurisé</string>
     <string name="pair_request_progress_syncing">Synchronisation des données</string>
@@ -1244,7 +1247,7 @@
     <string name="view_once_label">Vue unique</string>
     <string name="view_once_notification">👁 Message à vue unique</string>
     <string name="disappearing_title">Messages éphémères</string>
-    <string name="disappearing_description">Les nouveaux messages de cette discussion sont supprimés après la durée choisie. Aussi sur le téléphone de votre contact, s\'il utilise SayLo.</string>
+    <string name="disappearing_description">Les nouveaux messages de cette discussion sont supprimés après la durée choisie, comptée dès leur arrivée, lus ou non. Aussi sur le téléphone de votre contact, s\'il utilise SayLo.</string>
     <string name="disappearing_1_hour">1 heure</string>
     <string name="disappearing_1_day">24 heures</string>
     <string name="disappearing_1_week">7 jours</string>
@@ -1278,6 +1281,16 @@
     <string name="claim_unavailable_use_existing">Se connecter avec un compte existant</string>
     <string name="schedule_send_confirmed">Message programmé. Il part à l\'heure choisie si le téléphone est allumé et connecté</string>
     <string name="schedule_send_title">Programmer le message</string>
+    <string name="chat_notification_request_received">veut discuter avec toi</string>
+    <string name="schedule_list_title">Messages programmés</string>
+    <string name="schedule_list_description">Ils partent à l’heure choisie si le téléphone est allumé et connecté.</string>
+    <string name="schedule_cancel">Annuler ce message</string>
+    <string name="voice_unsent_title">Tu as un message vocal non envoyé</string>
+    <string name="voice_unsent_text">Si tu quittes la discussion maintenant, l’enregistrement est perdu.</string>
+    <string name="chat_hide_needs_pin">Choisis d’abord un code PIN pour les discussions masquées dans Paramètres, Confidentialité. C’est lui qui les fait réapparaître.</string>
+    <string name="chat_forward">Transférer</string>
+    <string name="groups_closed_removed">Tu ne fais plus partie de ce groupe. Tu peux lire les messages que tu as déjà.</string>
+    <string name="groups_closed_dissolved">Le propriétaire a fermé ce groupe. Tu peux lire les messages que tu as déjà.</string>
     <string name="saylo_group_invite_line">👥 %1$s — invitation à un groupe depuis SayLo</string>
     <string name="debug_menu_bulletin_test">Test : enregistrer sur Bulletin</string>
     <string name="drop_section">Cachette secrète</string>
@@ -1303,8 +1316,8 @@
     <string name="chat_backup_section">Sauvegarde</string>
     <string name="chat_backup_save">Sauvegarder les discussions</string>
     <string name="chat_backup_restore">Restaurer les discussions</string>
-    <string name="chat_backup_save_text">Messages, contacts et groupes vont dans un fichier protégé par un mot de passe d’au moins %1$d caractères. Les photos et fichiers ne sont pas inclus. Si vous oubliez le mot de passe, personne ne pourra ouvrir le fichier.</string>
-    <string name="chat_backup_hidden_note">Les discussions masquées ne sont pas incluses. Pour les inclure, ouvrez SayLo avec leur code PIN.</string>
+    <string name="chat_backup_save_text">Messages, contacts et groupes vont dans un fichier protégé par un mot de passe d’au moins %1$d caractères. Les photos, messages vocaux, fichiers et codes PIN ne sont pas inclus. Si vous oubliez le mot de passe, personne ne pourra ouvrir le fichier.</string>
+    <string name="chat_backup_hidden_note">Si vous avez des discussions masquées, elles ne sont enregistrées que si vous avez ouvert SayLo avec leur code PIN.</string>
     <string name="chat_backup_password">Mot de passe</string>
     <string name="chat_backup_password_repeat">Répétez le mot de passe</string>
     <string name="chat_backup_password_mismatch">Les deux mots de passe sont différents.</string>
@@ -1353,6 +1366,12 @@
     <string name="voice_message">Message vocal</string>
     <string name="voice_record">Enregistrer un message vocal</string>
     <string name="voice_discard">Supprimer l’enregistrement</string>
+    <string name="voice_transcribe">Transcrire</string>
+    <string name="voice_transcribe_download_text">Pour transcrire les messages vocaux, SayLo télécharge quelques fichiers depuis GitHub, une seule fois (%1$s). Le son reste sur ton téléphone.</string>
+    <string name="voice_transcribe_download">Télécharger</string>
+    <string name="voice_transcribe_writing">Transcription…</string>
+    <string name="voice_transcribe_nothing">Aucun mot reconnu.</string>
+    <string name="voice_transcribe_failed">Impossible de transcrire ce message.</string>
     <string name="voice_play">Lire</string>
     <string name="voice_pause">Pause</string>
     <string name="chat_attachment_emoji_voice">🎤</string>
@@ -1429,4 +1448,6 @@
     <string name="app_connect_will_publish">Elle publiera des messages publics en ton nom, sans te demander à chaque fois. Tout le monde peut les lire et ils peuvent rester sur le réseau.</string>
     <string name="app_connect_cannot_publishing">Elle ne peut pas lire tes discussions, y écrire ni déplacer d\'argent.</string>
     <string name="app_connect_disconnect_posts">Elle ne publiera plus en ton nom. Ce qu\'elle a déjà publié reste sur le réseau.</string>
+    <string name="call_no_answer">Pas de réponse</string>
+    <string name="call_reconnecting">Reconnexion…</string>
 </resources>

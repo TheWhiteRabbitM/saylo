@@ -1,8 +1,9 @@
-@file:OptIn(ExperimentalCoroutinesApi::class)
-
 package io.paritytech.polkadotapp.feature_calls_impl.service
 
-import io.paritytech.polkadotapp.common.utils.currentTimestampFlow
+import io.paritytech.polkadotapp.common.utils.runCancellableCatching
+import io.paritytech.polkadotapp.common.utils.logFailure
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.withTimeoutOrNull
 import io.paritytech.polkadotapp.feature_calls_api.domain.ExternalCallSignaling
 import io.paritytech.polkadotapp.feature_calls_api.domain.OfferId
 import io.paritytech.polkadotapp.feature_calls_api.domain.models.CallDirection
@@ -16,18 +17,15 @@ import io.paritytech.polkadotapp.tools_media_connection_api.domain.PeerChannel
 import io.paritytech.polkadotapp.tools_media_connection_api.domain.PeerChannelFactory
 import io.paritytech.polkadotapp.tools_media_connection_api.domain.PeerConnectionLogger
 import io.paritytech.polkadotapp.tools_media_connection_api.domain.models.MediaConfiguration
-import io.paritytech.polkadotapp.tools_media_connection_api.domain.models.PeerChannelConnectionState
 import io.paritytech.polkadotapp.tools_media_connection_api.domain.models.VideoDegradationPreference
 import io.paritytech.polkadotapp.tools_media_connection_api.domain.models.VideoEncodingProfile
-import io.paritytech.polkadotapp.tools_media_connection_api.domain.models.isTerminal
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import javax.inject.Inject
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
+
+private val CLOSE_TIMEOUT = 5.seconds
 
 class CallSessionManager @Inject constructor(
     private val externalCallSignaling: ExternalCallSignaling,
@@ -50,7 +48,13 @@ class CallSessionManager @Inject constructor(
 
         with(sessionScope) { callAudioRouteController.start(defaultToSpeaker = withVideo) }
 
-        val signaling = externalCallSignaling.asPeerChannelSignaling(chatId, offerId, withVideo)
+        val isAnswered = MutableStateFlow(false)
+        val signaling = externalCallSignaling.asPeerChannelSignaling(
+            chatId = chatId,
+            offerId = offerId,
+            withVideo = withVideo,
+            onAnswerReceived = { isAnswered.value = true },
+        )
 
         sessionScope.launch {
             val channel = peerChannelFactory.createSingleConnection(
@@ -72,7 +76,7 @@ class CallSessionManager @Inject constructor(
 
             channel.startConnection()
 
-            observeStatus(sessionScope, channel, chatId, offerId, callDirection, onTerminated)
+            observeStatus(sessionScope, channel, chatId, offerId, callDirection, isAnswered, onTerminated)
             observeMediaTracks(sessionScope, channel)
             observeMediaState(sessionScope, channel)
 
@@ -121,49 +125,43 @@ class CallSessionManager @Inject constructor(
         chatId: ChatId,
         offerId: OfferId,
         callDirection: CallDirection,
+        isAnswered: Flow<Boolean>,
         onTerminated: () -> Unit,
     ) {
-        var connectedTimestamp: Long? = null
-
         val closeSignals = externalCallSignaling.subscribeIncomingCloseSignal(offerId, chatId)
-            .map { CallStatus.Ended }
+            .map { CallProgress(CallStatus.Ended, detail = null) }
 
-        val connectionStatuses = channel.connectionState.flatMapLatest { state ->
-            Timber.i("connectionState=$state")
-            when {
-                state.isTerminal() -> flowOf(CallStatus.Failed)
-
-                // Once Connected has been reached at least once, the call is established
-                // from the user's perspective. WebRTC may transiently report Connecting
-                // again during media renegotiation (data-channel-first setup) or ICE
-                // restarts — those are transport-level concerns, not user-facing state.
-                state == PeerChannelConnectionState.Connected || connectedTimestamp != null -> {
-                    val start = connectedTimestamp ?: System.currentTimeMillis()
-                        .also { connectedTimestamp = it }
-
-                    currentTimestampFlow(1.seconds).map { currentTimestamp ->
-                        CallStatus.Connected((currentTimestamp - start).milliseconds)
-                    }
-                }
-
-                else -> when (callDirection) {
-                    CallDirection.Outgoing -> externalCallSignaling.observeOfferDeliveredStatus(offerId)
-                        .map { isRead -> if (isRead) CallStatus.Ringing else CallStatus.Requesting }
-                    CallDirection.Incoming -> flowOf(CallStatus.Connecting)
-                }
-            }
+        val statusBeforeConnected = when (callDirection) {
+            CallDirection.Outgoing -> outgoingStatusBeforeConnected(
+                isAnswered = isAnswered,
+                isDelivered = externalCallSignaling.observeOfferDeliveredStatus(offerId),
+            )
+            CallDirection.Incoming -> flowOf(CallStatus.Connecting)
         }
 
-        merge(closeSignals, connectionStatuses)
-            .transformWhile { status ->
-                emit(status)
-                !status.isTerminal()
+        val connectionProgress = callProgress(
+            connectionState = channel.connectionState.onEach { Timber.i("connectionState=$it") },
+            statusBeforeConnected = statusBeforeConnected,
+        )
+
+        merge(closeSignals, connectionProgress)
+            .transformWhile { progress ->
+                emit(progress)
+                !progress.status.isTerminal()
             }
-            .onEach { status ->
-                callStateHolder.updateStatus(status)
-                if (status.isTerminal()) onTerminated()
+            .onEach { progress ->
+                callStateHolder.updateStatus(progress.status, progress.detail)
+                if (progress.status == CallStatus.Failed) closeFailedCall(offerId, chatId)
+                if (progress.status.isTerminal()) onTerminated()
             }
             .launchIn(sessionScope)
+    }
+
+    /** Without this the history of both phones would show a lost call as still going on. */
+    private suspend fun closeFailedCall(offerId: OfferId, chatId: ChatId) {
+        withTimeoutOrNull(CLOSE_TIMEOUT) {
+            runCancellableCatching { declineOffer(offerId, chatId) }.logFailure("Failed call not closed")
+        }
     }
 
     private fun observeMediaTracks(sessionScope: CoroutineScope, channel: PeerChannel) {

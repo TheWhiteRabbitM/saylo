@@ -10,7 +10,15 @@ interface PairRequestContract {
 
     val stalenessReport: StalenessReportDisplay
 
+    val isPinAsked: StateFlow<Boolean>
+
     fun onApproveClicked()
+
+    fun checkPin(pin: String): Boolean
+
+    fun onPinConfirmed()
+
+    fun onPinDismissed()
 
     fun onRejectClicked()
 }

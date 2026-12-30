@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_settings_impl.presentation.privacy
 
+import io.paritytech.polkadotapp.common.presentation.privacy.rememberPinWaitText
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
@@ -53,6 +54,8 @@ fun PinSetupDialog(
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         SayLoProtectedWindow(onLocked = onDismiss)
+        val waitText = rememberPinWaitText(errors)
+        val problem = waitText ?: message?.let { stringResource(it) }
         PolkadotSurface(modifier = Modifier.fillMaxSize(), color = PolkadotTheme.colors.bg.surface.main) {
             Column(
                 modifier = Modifier
@@ -70,10 +73,10 @@ fun PinSetupDialog(
                 )
                 VerticalSpacer { small }
                 NovaText(
-                    text = message?.let { stringResource(it) }
+                    text = problem
                         ?: if (first == null) description else stringResource(RCommon.string.privacy_pin_confirm),
                     style = PolkadotTheme.typography.body.medium,
-                    color = if (message != null) PolkadotTheme.colors.fg.error else PolkadotTheme.colors.fg.secondary,
+                    color = if (problem != null) PolkadotTheme.colors.fg.error else PolkadotTheme.colors.fg.secondary,
                     textAlign = TextAlign.Center,
                 )
                 VerticalSpacer { extraLarge }
@@ -82,7 +85,7 @@ fun PinSetupDialog(
                 PinKeypad(
                     modifier = Modifier,
                     onDigit = { digit ->
-                        if (!saving && pin.length < SAYLO_PIN_LENGTH) pin += digit
+                        if (!saving && waitText == null && pin.length < SAYLO_PIN_LENGTH) pin += digit
                         if (!saving && pin.length == SAYLO_PIN_LENGTH) {
                             val entered = pin
                             pin = ""

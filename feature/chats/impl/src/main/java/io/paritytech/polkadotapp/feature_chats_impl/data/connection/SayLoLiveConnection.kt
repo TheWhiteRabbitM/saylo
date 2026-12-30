@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.data.connection
 
+import io.paritytech.polkadotapp.feature_chats_api.domain.chatRequest.ChatRequestServiceCoordinator
 import io.paritytech.polkadotapp.chains.multiNetwork.ChainRegistry
 import io.paritytech.polkadotapp.chains.multiNetwork.KnownChains
 import io.paritytech.polkadotapp.chains.multiNetwork.connection.ChainConnection
@@ -31,6 +32,7 @@ class SayLoLiveConnection @Inject constructor(
     private val chainRegistry: ChainRegistry,
     private val knownChains: KnownChains,
     private val activeInstallationStateProvider: ActiveInstallationStateProvider,
+    private val chatRequestServices: ChatRequestServiceCoordinator,
 ) {
     suspend fun hold() {
         activeInstallationStateProvider.observeState()
@@ -41,6 +43,7 @@ class SayLoLiveConnection @Inject constructor(
                     coroutineScope {
                         launch { holdChain() }
                         launch { holdSessions() }
+                        launch { chatRequestServices.runChatRequestServices() }
                     }
                 }
             }
@@ -49,7 +52,7 @@ class SayLoLiveConnection @Inject constructor(
     /** Returns once the chats are really connected, not just apparently; see [ChainConnection.ensureAlive]. */
     suspend fun ensureAlive() = chainRegistry.getConnection(knownChains.people).ensureAlive()
 
-    /** Connects every active chat while [block] runs. */
+    /** Connects every active chat, and looks for new chat requests, while [block] runs. */
     suspend fun <T> withChatsConnected(block: suspend () -> T): T {
         val contacts = contactsRepository.subscribeContactsWithChatRequests().first()
             .filter { it.shouldStartPolling() }
@@ -57,7 +60,16 @@ class SayLoLiveConnection @Inject constructor(
             .toSet()
 
         return chainConnectionRefCounter.withConnectionEnabled(knownChains.people, LABEL) {
-            sessionRefCounter.withSessionsEnabled(contacts, LABEL) { block() }
+            sessionRefCounter.withSessionsEnabled(contacts, LABEL) {
+                coroutineScope {
+                    val requests = launch { chatRequestServices.runChatRequestServices() }
+                    try {
+                        block()
+                    } finally {
+                        requests.cancel()
+                    }
+                }
+            }
         }
     }
 

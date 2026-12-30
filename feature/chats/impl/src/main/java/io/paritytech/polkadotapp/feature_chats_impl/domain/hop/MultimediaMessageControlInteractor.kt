@@ -1,5 +1,7 @@
 package io.paritytech.polkadotapp.feature_chats_impl.domain.hop
 
+import io.paritytech.polkadotapp.feature_chats_impl.data.hop.upload.FileUploadStarter
+import io.paritytech.polkadotapp.feature_chats_impl.data.repository.FileUploadRepository
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessageId
 import io.paritytech.polkadotapp.feature_chats_api.presentation.transfer.FileTransferDirection
 import io.paritytech.polkadotapp.feature_chats_impl.data.hop.download.FileDownloadStarter
@@ -10,8 +12,15 @@ import javax.inject.Inject
 class MultimediaMessageControlInteractor @Inject constructor(
     private val downloadRepository: FileDownloadRepository,
     private val chatMessageRepository: ChatMessageRepository,
-    private val downloadStarter: FileDownloadStarter
+    private val downloadStarter: FileDownloadStarter,
+    private val uploadRepository: FileUploadRepository,
+    private val uploadStarter: FileUploadStarter,
 ) {
+    suspend fun retryUpload(messageId: ChatMessageId) {
+        uploadRepository.retryFailed(messageId)
+        uploadStarter.startUploading()
+    }
+
     suspend fun redownload(messageId: ChatMessageId) {
         downloadRepository.redownload(messageId)
         downloadStarter.startDownloading()

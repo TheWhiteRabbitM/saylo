@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.domain.scheduled
 
+import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessageId
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
@@ -18,6 +19,7 @@ class ScheduledMessage(
     val chatIdHex: String,
     val text: String,
     val sendAt: Long,
+    val replyTo: String? = null,
 )
 
 /** Messages written now and sent later; they stay on this phone until their time comes. */
@@ -38,8 +40,8 @@ class SayLoScheduledMessages @Inject constructor(
     }
 
     @Synchronized
-    fun schedule(chatId: ChatId, text: String, sendAt: Long) {
-        val message = ScheduledMessage(UUID.randomUUID().toString(), chatId.value.value.toHex(), text, sendAt)
+    fun schedule(chatId: ChatId, text: String, sendAt: Long, replyTo: ChatMessageId? = null) {
+        val message = ScheduledMessage(UUID.randomUUID().toString(), chatId.value.value.toHex(), text, sendAt, replyTo)
         save(all() + message)
         arm()
     }
@@ -48,7 +50,26 @@ class SayLoScheduledMessages @Inject constructor(
     fun due(now: Long): List<ScheduledMessage> = all().filter { it.sendAt <= now }
 
     @Synchronized
-    fun remove(message: ScheduledMessage) = save(all().filterNot { it.id == message.id })
+    fun of(chatId: ChatId): List<ScheduledMessage> {
+        val chatIdHex = chatId.value.value.toHex()
+        return all().filter { it.chatIdHex == chatIdHex }.sortedBy { it.sendAt }
+    }
+
+    @Synchronized
+    fun remove(message: ScheduledMessage) = cancel(message.id)
+
+    @Synchronized
+    fun cancel(id: String) = save(all().filterNot { it.id == id })
+
+    @Synchronized
+    fun cancelAll(chatId: ChatId) {
+        val chatIdHex = chatId.value.value.toHex()
+        save(all().filterNot { it.chatIdHex == chatIdHex })
+    }
+
+    /** False when it was cancelled in the meantime. */
+    @Synchronized
+    fun isPending(message: ScheduledMessage): Boolean = all().any { it.id == message.id }
 
     /** Sets the alarm for the next message. Android forgets alarms when the phone or the app restarts. */
     @Synchronized
@@ -70,13 +91,15 @@ class SayLoScheduledMessages @Inject constructor(
         val array = JSONArray(prefs.getString(KEY, "[]"))
         (0 until array.length()).map { index ->
             val json = array.getJSONObject(index)
-            ScheduledMessage(json.getString("id"), json.getString("c"), json.getString("t"), json.getLong("at"))
+            ScheduledMessage(json.getString("id"), json.getString("c"), json.getString("t"), json.getLong("at"), json.optString("r").ifEmpty { null })
         }
     }.getOrDefault(emptyList())
 
     private fun save(messages: List<ScheduledMessage>) {
         val array = JSONArray()
-        messages.forEach { array.put(JSONObject().put("id", it.id).put("c", it.chatIdHex).put("t", it.text).put("at", it.sendAt)) }
+        messages.forEach {
+            array.put(JSONObject().put("id", it.id).put("c", it.chatIdHex).put("t", it.text).put("at", it.sendAt).putOpt("r", it.replyTo))
+        }
         prefs.edit().putString(KEY, array.toString()).apply()
     }
 

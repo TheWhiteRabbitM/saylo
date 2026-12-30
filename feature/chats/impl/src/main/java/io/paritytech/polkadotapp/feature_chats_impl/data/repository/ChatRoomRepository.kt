@@ -13,6 +13,9 @@ import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatExtensionId
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatId
 import io.paritytech.polkadotapp.feature_chats_impl.domain.models.toLocal
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.runningReduce
 import javax.inject.Inject
 
 interface ChatRoomRepository : ReadOnlyChatRoomRepository {
@@ -23,6 +26,8 @@ interface ChatRoomRepository : ReadOnlyChatRoomRepository {
     suspend fun deleteRoom(chatId: ChatId)
 
     suspend fun updateRoomMetadata(chatId: ChatId, metadata: RoomMetadata)
+
+    fun subscribeRoomMetadata(chatId: ChatId): Flow<RoomMetadata>
 
     fun subscribeChatSummaries(): Flow<List<ChatRoomSummaryLocal>>
 }
@@ -67,6 +72,14 @@ class RealChatRoomRepository @Inject constructor(
     override suspend fun getRoomMetadata(chatId: ChatId): RoomMetadata {
         val room = chatRoomDao.getRoom(chatId.toLocal())
         return RoomMetadata(name = room?.name, icon = room?.icon)
+    }
+
+    // A room that is being closed keeps its name for as long as its chat is on screen.
+    override fun subscribeRoomMetadata(chatId: ChatId): Flow<RoomMetadata> {
+        return chatRoomDao.subscribeRoom(chatId.toLocal())
+            .runningReduce { last, room -> room ?: last }
+            .map { RoomMetadata(name = it?.name, icon = it?.icon) }
+            .distinctUntilChanged()
     }
 
     override fun subscribeChatSummaries(): Flow<List<ChatRoomSummaryLocal>> {

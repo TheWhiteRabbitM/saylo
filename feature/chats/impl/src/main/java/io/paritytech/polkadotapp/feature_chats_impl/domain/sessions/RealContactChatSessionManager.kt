@@ -45,6 +45,7 @@ import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallati
 import io.paritytech.polkadotapp.feature_statement_store_api.data.encryption.CommunicationEncryption
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.CommunicationSessionCreator
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.StatementStoreMessageProver
+import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.IncomingRequestAcknowledgement
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.IncomingRequestResponsePolicy
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.SessionAccount
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.StatementStoreActivityReporting
@@ -445,6 +446,7 @@ internal class RealContactChatSessionManager @Inject constructor(
                     identityChatDomain = contact.sharedSecretDerivationDomain,
                     maxStatementSize = MAX_STATEMENT_SIZE,
                     compactor = chatMessageCompactor,
+                    acknowledgement = IncomingRequestAcknowledgement.AFTER_HANDLING,
                     replacementPolicy = keepSingleSeenMessagePolicy,
                 )
 
@@ -456,6 +458,7 @@ internal class RealContactChatSessionManager @Inject constructor(
                     encryption = identityEncryption,
                     maxStatementSize = MAX_STATEMENT_SIZE,
                     compactor = chatMessageCompactor,
+                    acknowledgement = IncomingRequestAcknowledgement.AFTER_HANDLING,
                     responsePolicy = ACCEPTANCES_UNACKNOWLEDGED,
                 )
 
@@ -470,6 +473,7 @@ internal class RealContactChatSessionManager @Inject constructor(
                     encryption = identityEncryption,
                     maxStatementSize = MAX_STATEMENT_SIZE,
                     compactor = chatMessageCompactor,
+                    acknowledgement = IncomingRequestAcknowledgement.AFTER_HANDLING,
                     responsePolicy = ACCEPTANCES_UNACKNOWLEDGED,
                     replacementPolicy = keepSingleSeenMessagePolicy,
                 )

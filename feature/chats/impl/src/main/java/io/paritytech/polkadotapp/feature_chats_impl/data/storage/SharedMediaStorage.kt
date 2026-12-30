@@ -40,12 +40,13 @@ class SharedMediaStorage @Inject constructor(
         position: Int,
         source: Uri,
         declaredMimeType: String?,
+        forwardedMimeType: String? = null,
     ): SharedMedia = withContext(coroutineDispatchers.io) {
-        if (!ownContentAuthorities.isThirdPartyContent(source)) {
+        if (forwardedMimeType == null && !ownContentAuthorities.isThirdPartyContent(source)) {
             return@withContext SharedMedia.Rejected(source, SharedMedia.RejectionReason.Unsupported)
         }
 
-        val mimeType = resolveShareableMimeType(
+        val mimeType = forwardedMimeType ?: resolveShareableMimeType(
             providerType = contentResolver.queryMimeType(source),
             declaredType = declaredMimeType,
             extensionType = source.extensionMimeType(),

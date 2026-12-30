@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.messages.multimedia
 
+import io.paritytech.polkadotapp.design.components.icon.vectors.Retry
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -136,7 +137,13 @@ internal fun TransferStateControl(
     onCancel: () -> Unit
 ) {
     when (state) {
-        is FileTransferUiState.Failed -> Unit
+        is FileTransferUiState.Failed -> {
+            TransferControlButton(
+                modifier = modifier,
+                icon = NovaIcons.Retry,
+                onClick = onRedownload
+            )
+        }
 
         is FileTransferUiState.Cancelled -> {
             TransferControlButton(

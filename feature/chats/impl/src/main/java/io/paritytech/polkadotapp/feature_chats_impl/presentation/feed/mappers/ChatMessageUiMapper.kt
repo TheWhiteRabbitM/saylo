@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.mappers
 
+import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoFileName
 import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.withoutAuthorLine
 import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.hasAuthorLine
 import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoPhotoLink
@@ -432,6 +433,7 @@ private suspend fun mapRichText(
     return mapAttachmentToUi(
         message = message,
         text = content.text?.let(SayLoMessageMeta::strip)?.let(SayLoPhotoLink::strip)?.ifEmpty { null },
+        sentFileName = SayLoFileName.ofMessage(content.text),
         attachment = content.attachments.firstOrNull(),
         direction = direction,
         status = status,
@@ -444,6 +446,7 @@ private suspend fun mapRichText(
 private fun mapAttachmentToUi(
     message: ChatMessage,
     text: String?,
+    sentFileName: String?,
     attachment: Attachment?,
     direction: ChatMessageUiModel.Direction,
     status: ChatMessageUiModel.Status,
@@ -499,7 +502,7 @@ private fun mapAttachmentToUi(
             isEdited = isEdited
         )
 
-        is Attachment.Meta.General -> if (meta.isAudio() && text.isNullOrBlank()) {
+        is Attachment.Meta.General -> if (meta.isAudio() && text.isNullOrBlank() && sentFileName == null) {
             ChatMessageUiModel.Voice(
                 id = message.id,
                 timestamp = message.timestamp,
@@ -516,12 +519,14 @@ private fun mapAttachmentToUi(
                 timestamp = message.timestamp,
                 direction = direction,
                 status = status,
-                fileName = meta.fileName,
+                fileName = sentFileName ?: meta.fileName,
                 size = meta.size,
                 thumbnailUri = null,
                 text = text,
                 origin = message.origin,
-                uri = attachment.uri ?: return null,
+                uri = attachment.uri,
+                replyPreview = replyPreview,
+                reactions = messageReactions,
             )
         }
     }
@@ -636,6 +641,7 @@ private suspend fun ChatMessage.Content.toReplyPreviewContent(
 
 private fun ChatMessage.Content.RichText.toReplyPreviewContent(): ReplyPreview.Content {
     val caption = text?.let(SayLoMessageMeta::strip)?.let(SayLoPhotoLink::strip).nullIfEmpty()
+    val sentFileName = SayLoFileName.ofMessage(text)
 
     return when (val meta = attachments.firstOrNull()?.meta) {
         is Attachment.Meta.Image -> ReplyPreview.Content.Image(
@@ -648,10 +654,10 @@ private fun ChatMessage.Content.RichText.toReplyPreviewContent(): ReplyPreview.C
             caption = caption
         )
 
-        is Attachment.Meta.General -> if (meta.isAudio() && caption.isNullOrBlank()) {
+        is Attachment.Meta.General -> if (meta.isAudio() && caption.isNullOrBlank() && sentFileName == null) {
             ReplyPreview.Content.Voice
         } else {
-            ReplyPreview.Content.File(fileName = meta.fileName, caption = caption)
+            ReplyPreview.Content.File(fileName = sentFileName ?: meta.fileName, caption = caption)
         }
 
         null -> ReplyPreview.Content.Text(caption.orEmpty())

@@ -12,11 +12,12 @@ fun ExternalCallSignaling.asPeerChannelSignaling(
     chatId: ChatId,
     offerId: OfferId,
     withVideo: Boolean,
+    onAnswerReceived: () -> Unit,
 ): PeerChannelSignaling = object : PeerChannelSignaling {
     override suspend fun sendOffer(sdp: EncodedSdp) = sendOffer(offerId, chatId, sdp, withVideo)
     override suspend fun sendAnswer(sdp: EncodedSdp) = sendAnswer(offerId, chatId, sdp)
     override suspend fun sendIceCandidates(candidates: EncodedIceCandidates) = sendIceCandidates(offerId, chatId, candidates)
     override fun subscribeIncomingIceCandidates(): Flow<EncodedIceCandidates> = subscribeIncomingIceCandidates(chatId, offerId)
-    override suspend fun awaitIncomingAnswer(): EncodedSdp = awaitIncomingAnswer(offerId, chatId)
+    override suspend fun awaitIncomingAnswer(): EncodedSdp = awaitIncomingAnswer(offerId, chatId).also { onAnswerReceived() }
     override suspend fun awaitIncomingOffer(): EncodedSdp = awaitIncomingOffer(offerId).sdp
 }

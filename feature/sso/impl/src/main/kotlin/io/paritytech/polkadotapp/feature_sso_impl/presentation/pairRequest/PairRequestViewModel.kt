@@ -1,5 +1,9 @@
 package io.paritytech.polkadotapp.feature_sso_impl.presentation.pairRequest
 
+import io.paritytech.polkadotapp.common.domain.privacy.SayLoPinKind
+import io.paritytech.polkadotapp.common.domain.privacy.SayLoPrivacy
+import io.paritytech.polkadotapp.common.domain.privacy.SayLoSessionMode
+import io.paritytech.polkadotapp.tools_authentication_api.domain.BiometricsService
 import androidx.lifecycle.SavedStateHandle
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.paritytech.polkadotapp.common.presentation.loading.LoadingState
@@ -8,6 +12,7 @@ import io.paritytech.polkadotapp.common.presentation.notification.error
 import io.paritytech.polkadotapp.common.presentation.notification.success
 import io.paritytech.polkadotapp.common.presentation.resources.ContextManager
 import io.paritytech.polkadotapp.common.presentation.screens.BaseViewModel
+import io.paritytech.polkadotapp.common.utils.launchUnit
 import io.paritytech.polkadotapp.common.utils.findInCauseChain
 import io.paritytech.polkadotapp.common.utils.progressStallReport.StalenessReport
 import io.paritytech.polkadotapp.common.utils.progressStallReport.launchWithDiagnostics
@@ -30,6 +35,8 @@ class PairRequestViewModel @Inject constructor(
     private val interactor: PairRequestInteractor,
     private val appNotifier: AppNotifier,
     private val contextManager: ContextManager,
+    private val privacy: SayLoPrivacy,
+    private val biometricsService: BiometricsService,
 ) : BaseViewModel(), PairRequestContract {
     private val payload: PairRequestPayload = savedStateHandle.getPayload()
     private val offer: HandshakeOffer = payload.toDomain()
@@ -37,6 +44,8 @@ class PairRequestViewModel @Inject constructor(
     override val stalenessReport = StalenessReport(this)
 
     private val phase = MutableStateFlow<Phase>(Phase.Confirm)
+
+    override val isPinAsked = MutableStateFlow(false)
 
     override val state: StateFlow<LoadingState<PairRequestUiState>> = phase
         .map<Phase, LoadingState<PairRequestUiState>> { currentPhase ->
@@ -50,8 +59,37 @@ class PairRequestViewModel @Inject constructor(
         }
         .stateIn(this, SharingStarted.Eagerly, LoadingState.Loading)
 
+    /** The computer gets the chats and the key they are written to, so an open SayLo is not enough to link one. */
     override fun onApproveClicked() {
         if (phase.value !is Phase.Confirm) return
+
+        if (privacy.hasOwnLock()) {
+            isPinAsked.value = true
+        } else {
+            launchUnit { biometricsService.performOneTimeAuthentication().onAuthenticated { link() } }
+        }
+    }
+
+    override fun checkPin(pin: String): Boolean {
+        val accepted = if (privacy.mode.value == SayLoSessionMode.DECOY) setOf(SayLoPinKind.PANIC) else setOf(SayLoPinKind.MAIN, SayLoPinKind.HIDDEN)
+        return privacy.confirmPin(pin, accepted) != null
+    }
+
+    override fun onPinConfirmed() {
+        isPinAsked.value = false
+        link()
+    }
+
+    override fun onPinDismissed() {
+        isPinAsked.value = false
+    }
+
+    private fun link() {
+        if (phase.value !is Phase.Confirm) return
+        if (privacy.mode.value == SayLoSessionMode.DECOY) {
+            appNotifier.error(contextManager.applicationContext.getString(RCommon.string.generic_error_notification))
+            return
+        }
 
         launchWithDiagnostics(stalenessReport) {
             phase.value = Phase.Connecting(ConnectingStep.VERIFYING)

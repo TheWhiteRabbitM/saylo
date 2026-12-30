@@ -394,6 +394,9 @@
     <string name="pair_request_info_chats">Your chats and messages will be available on it</string>
     <string name="pair_request_info_send_receive">You can send and receive messages from it</string>
     <string name="pair_request_info_remove">You can remove it anytime in Settings</string>
+    <string name="pair_request_info_hidden">Chats you\'ve hidden stay on this phone</string>
+    <string name="pair_request_info_trust">Link only a computer you trust: removing it doesn\'t take back what it already has</string>
+    <string name="pair_request_pin_description">Enter your PIN to link this device.</string>
     <string name="pair_request_progress_verifying">Verifying device</string>
     <string name="pair_request_progress_registering">Registering securely</string>
     <string name="pair_request_progress_syncing">Syncing data</string>
@@ -1241,7 +1244,7 @@
     <string name="view_once_label">View once</string>
     <string name="view_once_notification">👁 View-once message</string>
     <string name="disappearing_title">Disappearing messages</string>
-    <string name="disappearing_description">New messages in this chat are deleted after the chosen time. On your contact\'s phone too, if they use SayLo.</string>
+    <string name="disappearing_description">New messages in this chat are deleted after the chosen time, counted from when they arrive, read or not. On your contact\'s phone too, if they use SayLo.</string>
     <string name="disappearing_1_hour">1 hour</string>
     <string name="disappearing_1_day">24 hours</string>
     <string name="disappearing_1_week">7 days</string>
@@ -1275,6 +1278,16 @@
     <string name="claim_unavailable_use_existing">Sign in with an existing account</string>
     <string name="schedule_send_confirmed">Message scheduled. It leaves at the chosen time if the phone is on and online</string>
     <string name="schedule_send_title">Schedule message</string>
+    <string name="chat_notification_request_received">wants to chat with you</string>
+    <string name="schedule_list_title">Scheduled messages</string>
+    <string name="schedule_list_description">They leave at the chosen time if the phone is on and online.</string>
+    <string name="schedule_cancel">Cancel this message</string>
+    <string name="voice_unsent_title">You have an unsent voice message</string>
+    <string name="voice_unsent_text">If you leave the chat now, the recording is lost.</string>
+    <string name="chat_hide_needs_pin">First choose a hidden chats PIN in Settings, Privacy. It is the PIN that shows the hidden chats again.</string>
+    <string name="chat_forward">Forward</string>
+    <string name="groups_closed_removed">You are no longer in this group. You can read the messages you already have.</string>
+    <string name="groups_closed_dissolved">This group was closed by its owner. You can read the messages you already have.</string>
     <string name="saylo_group_invite_line">👥 %1$s — group invite from SayLo</string>
     <string name="debug_menu_bulletin_test">Test: store on Bulletin</string>
     <string name="drop_section">Secret drop</string>
@@ -1300,8 +1313,8 @@
     <string name="chat_backup_section">Backup</string>
     <string name="chat_backup_save">Save chats</string>
     <string name="chat_backup_restore">Restore chats</string>
-    <string name="chat_backup_save_text">Messages, contacts and groups go into one file protected by a password of at least %1$d characters. Photos and files are not included. If you forget the password, nobody can open the file.</string>
-    <string name="chat_backup_hidden_note">Hidden chats are left out. To include them, open SayLo with the hidden-chats PIN.</string>
+    <string name="chat_backup_save_text">Messages, contacts and groups go into one file protected by a password of at least %1$d characters. Photos, voice messages, files and PINs are not included. If you forget the password, nobody can open the file.</string>
+    <string name="chat_backup_hidden_note">If you have hidden chats, they are saved only when SayLo was opened with their PIN.</string>
     <string name="chat_backup_password">Password</string>
     <string name="chat_backup_password_repeat">Repeat the password</string>
     <string name="chat_backup_password_mismatch">The two passwords are different.</string>
@@ -1351,6 +1364,12 @@
     <string name="voice_message">Voice message</string>
     <string name="voice_record">Record a voice message</string>
     <string name="voice_discard">Discard the recording</string>
+    <string name="voice_transcribe">Write out</string>
+    <string name="voice_transcribe_download_text">To write out voice messages SayLo downloads some files from GitHub, one time only (%1$s). The sound stays on your phone.</string>
+    <string name="voice_transcribe_download">Download</string>
+    <string name="voice_transcribe_writing">Writing out…</string>
+    <string name="voice_transcribe_nothing">No words recognized.</string>
+    <string name="voice_transcribe_failed">It was not possible to write out this message.</string>
     <string name="voice_play">Play</string>
     <string name="voice_pause">Pause</string>
     <string name="chat_attachment_emoji_voice">🎤</string>
@@ -1427,4 +1446,6 @@
     <string name="app_connect_will_publish">It will publish public posts in your name, without asking you each time. Anyone can read them, and they may stay on the network.</string>
     <string name="app_connect_cannot_publishing">It can\'t read your chats, write in them or move money.</string>
     <string name="app_connect_disconnect_posts">It will no longer publish in your name. What it has already published stays on the network.</string>
+    <string name="call_no_answer">No answer</string>
+    <string name="call_reconnecting">Reconnecting…</string>
 </resources>

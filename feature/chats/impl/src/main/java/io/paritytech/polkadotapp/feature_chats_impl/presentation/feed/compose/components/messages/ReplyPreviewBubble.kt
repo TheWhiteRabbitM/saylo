@@ -140,7 +140,7 @@ private fun ReplyPreview.Content.subtitle(style: TextStyle): AnnotatedString {
         is ReplyPreview.Content.Image -> AnnotatedString(caption ?: stringResource(RCommon.string.chat_attachment_name_image))
         is ReplyPreview.Content.Video -> AnnotatedString(caption ?: stringResource(RCommon.string.chat_attachment_name_video))
         is ReplyPreview.Content.Voice -> AnnotatedString(stringResource(RCommon.string.voice_message))
-        is ReplyPreview.Content.File -> AnnotatedString(caption ?: fileName)
+        is ReplyPreview.Content.File -> AnnotatedString(caption ?: fileName.ifBlank { stringResource(RCommon.string.chat_attachment_name_file) })
         is ReplyPreview.Content.Payment -> paymentSubtitle(style)
     }
 }

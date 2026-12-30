@@ -43,7 +43,8 @@ class SettingsViewModel @Inject constructor(
         SettingsUiState(
             isDebug = BuildConfig.DEBUG,
             debugMenuEnabled = FeatureOption.DEBUG_MENU.isEnabled,
-            linkedDevicesEnabled = FeatureOption.LINKED_DEVICES.isEnabled,
+            // Like the backup, not there after the panic PIN.
+            linkedDevicesEnabled = FeatureOption.LINKED_DEVICES.isEnabled && isBackupVisible,
             productSettingsEnabled = FeatureOption.PRODUCT_SETTINGS.isEnabled,
             isLanguageSettingsAvailable = isLanguageSettingsAvailable,
             selectedTheme = selectedTheme,
@@ -61,7 +62,7 @@ class SettingsViewModel @Inject constructor(
             initialValue = SettingsUiState(
                 isDebug = BuildConfig.DEBUG,
                 debugMenuEnabled = FeatureOption.DEBUG_MENU.isEnabled,
-                linkedDevicesEnabled = FeatureOption.LINKED_DEVICES.isEnabled,
+                linkedDevicesEnabled = false,
                 productSettingsEnabled = FeatureOption.PRODUCT_SETTINGS.isEnabled,
                 isLanguageSettingsAvailable = isLanguageSettingsAvailable,
                 selectedTheme = PolkadotAppTheme.DEFAULT,

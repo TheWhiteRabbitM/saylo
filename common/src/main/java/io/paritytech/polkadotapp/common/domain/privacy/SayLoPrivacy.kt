@@ -71,7 +71,13 @@ class SayLoPrivacy @Inject constructor(
     @Volatile
     private var backgroundedAt: Long? = null
 
+    // What was changed after opening with the panic PIN: it looks done, and nothing real moves.
+    private val decoyState = MutableStateFlow<SayLoPrivacySettings?>(null)
+
     val settings: StateFlow<SayLoPrivacySettings> = settingsState.asStateFlow()
+
+    /** [settings] as the lock's own screen may show them. */
+    val shownSettings: Flow<SayLoPrivacySettings> = combine(settingsState, modeState, decoyState) { _, _, _ -> currentShownSettings() }
     val mode: StateFlow<SayLoSessionMode> = modeState.asStateFlow()
     val hiddenChats: StateFlow<Set<String>> = hiddenState.asStateFlow()
 
@@ -91,6 +97,17 @@ class SayLoPrivacy @Inject constructor(
     /** Notifications must not reveal the sender or text of hidden chats, nor anything while the decoy is open. */
     fun shouldMaskNotification(chatKey: String): Boolean {
         return chatKey in hiddenState.value || modeState.value == SayLoSessionMode.DECOY
+    }
+
+    fun currentShownSettings(): SayLoPrivacySettings {
+        val real = settingsState.value
+        if (modeState.value != SayLoSessionMode.DECOY) return real
+
+        return decoyState.value ?: real.copy(hasHiddenPin = false, hasPanicPin = false)
+    }
+
+    fun changeDecoySettings(change: (SayLoPrivacySettings) -> SayLoPrivacySettings) {
+        if (modeState.value == SayLoSessionMode.DECOY) decoyState.value = change(currentShownSettings())
     }
 
     fun setHidden(chatKey: String, hidden: Boolean) {
@@ -130,7 +147,7 @@ class SayLoPrivacy @Inject constructor(
         if (!enabled) modeState.value = SayLoSessionMode.NORMAL
     }
 
-    /** Returns false when [pin] is already used by another kind, so each PIN opens exactly one mode. */
+    /** Returns false when [pin] is already used by another kind, so each PIN opens exactly one mode. That counts as a wrong PIN. */
     fun setPin(kind: SayLoPinKind, pin: String?): Boolean {
         if (pin == null) {
             val editor = prefs.edit().remove(kind.key)
@@ -142,8 +159,12 @@ class SayLoPrivacy @Inject constructor(
             settingsState.value = readSettings()
             return true
         }
+        if (pinAttempts.waitMillis() > 0) return false
         val clash = SayLoPinKind.entries.any { it != kind && matches(it, pin) }
-        if (clash) return false
+        if (clash) {
+            pinAttempts.attempt { null }
+            return false
+        }
 
         val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
         val value = encode(salt) + ":" + encode(hash(pin, salt))
@@ -152,26 +173,21 @@ class SayLoPrivacy @Inject constructor(
         return true
     }
 
-    fun unlockWithPin(pin: String): Boolean = pinAttempts.attempt {
-        val mode = when (kindOf(pin)) {
+    fun unlockWithPin(pin: String): Boolean {
+        val kind = pinAttempts.attempt { kindOf(pin) } ?: return false
+        modeState.value = when (kind) {
             SayLoPinKind.MAIN -> SayLoSessionMode.NORMAL
             SayLoPinKind.HIDDEN -> SayLoSessionMode.REVEALED
             SayLoPinKind.PANIC -> SayLoSessionMode.DECOY
-            null -> null
         }
-        if (mode != null) modeState.value = mode
-        mode != null
+        return true
     }
 
     /** Checks one of the [accepted] PINs without changing what the app shows. */
-    fun confirmPin(pin: String, accepted: Set<SayLoPinKind>): SayLoPinKind? {
-        var confirmed: SayLoPinKind? = null
-        pinAttempts.attempt {
-            confirmed = kindOf(pin)?.takeIf { it in accepted }
-            confirmed != null
-        }
-        return confirmed
-    }
+    fun confirmPin(pin: String, accepted: Set<SayLoPinKind>): SayLoPinKind? = pinAttempts.attempt { kindOf(pin)?.takeIf { it in accepted } }
+
+    /** Whether SayLo has a PIN of its own to ask before showing or saving what matters most. */
+    fun hasOwnLock(): Boolean = settingsState.value.appLock && settingsState.value.hasPin
 
     /** How long PINs are refused after too many wrong ones, 0 when they are not. */
     fun pinWaitMillis(): Long = pinAttempts.waitMillis()
@@ -209,7 +225,7 @@ class SayLoPrivacy @Inject constructor(
     fun onAppForegrounded() {
         val since = backgroundedAt ?: return
         backgroundedAt = null
-        val settings = settingsState.value
+        val settings = currentShownSettings()
         if (!settings.appLock || !settings.hasPin) return
         if (SystemClock.elapsedRealtime() - since >= settings.lockAfterSeconds * 1000L) {
             modeState.value = SayLoSessionMode.LOCKED

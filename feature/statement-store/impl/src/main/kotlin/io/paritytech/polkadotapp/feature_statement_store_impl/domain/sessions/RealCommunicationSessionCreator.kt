@@ -12,6 +12,7 @@ import io.paritytech.polkadotapp.feature_statement_store_api.domain.Communicatio
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.MessageCompactor
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.StatementStoreMessageProver
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.ContactDeviceProvider
+import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.IncomingRequestAcknowledgement
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.IncomingRequestResponsePolicy
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.PendingMessageReplacementPolicy
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.SessionAccount
@@ -92,6 +93,7 @@ class RealCommunicationSessionCreator(
         responsePolicy: IncomingRequestResponsePolicy,
         replacementPolicy: PendingMessageReplacementPolicy,
         statementLifetime: StatementLifetime,
+        acknowledgement: IncomingRequestAcknowledgement,
     ): CommunicationSession {
         val topics = SessionTopics.forEcdhSession(localAccount, remoteAccount, encryption)
         val envelopeEncryption = buildEnvelopeEncryption(localAccount.accountId)
@@ -121,6 +123,7 @@ class RealCommunicationSessionCreator(
             responsePolicy = responsePolicy,
             replacementPolicy = replacementPolicy,
             statementLifetime = statementLifetime,
+            acknowledgement = acknowledgement,
         )
     }
 
@@ -134,6 +137,7 @@ class RealCommunicationSessionCreator(
         compactor: MessageCompactor?,
         responsePolicy: IncomingRequestResponsePolicy,
         replacementPolicy: PendingMessageReplacementPolicy,
+        acknowledgement: IncomingRequestAcknowledgement,
     ): CommunicationSession {
         val topics = SessionTopics.forEcdhSession(localAccount, remoteAccount, perDeviceEncryption)
         val envelopeEncryption = buildEnvelopeEncryption(localAccount.accountId)
@@ -166,6 +170,7 @@ class RealCommunicationSessionCreator(
             responsePolicy = responsePolicy,
             replacementPolicy = replacementPolicy,
             statementLifetime = StatementLifetime.Permanent,
+            acknowledgement = acknowledgement,
         )
     }
 
@@ -209,6 +214,7 @@ class RealCommunicationSessionCreator(
             responsePolicy = IncomingRequestResponsePolicy.Always,
             replacementPolicy = PendingMessageReplacementPolicy.AlwaysKeep,
             statementLifetime = statementLifetime,
+            acknowledgement = IncomingRequestAcknowledgement.ON_RECEIPT,
         )
     }
 
@@ -231,6 +237,7 @@ class RealCommunicationSessionCreator(
         responsePolicy: IncomingRequestResponsePolicy,
         replacementPolicy: PendingMessageReplacementPolicy,
         statementLifetime: StatementLifetime,
+        acknowledgement: IncomingRequestAcknowledgement,
     ): CommunicationSession {
         val decoder = StatementDecoder(
             encryption = encryption,
@@ -264,6 +271,7 @@ class RealCommunicationSessionCreator(
             responsePolicy = responsePolicy,
             replacementPolicy = replacementPolicy,
             statementLifetime = statementLifetime,
+            acknowledgement = acknowledgement,
             scope = scope,
         )
     }

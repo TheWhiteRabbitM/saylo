@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_api.presentation.model
 
+import kotlinx.collections.immutable.persistentListOf
 import android.content.ContentResolver
 import android.net.Uri
 import androidx.compose.runtime.Immutable
@@ -139,11 +140,14 @@ sealed interface ChatMessageUiModel {
         override val direction: Direction,
         override val status: Status,
         override val origin: ChatMessageOrigin,
-        val uri: Uri,
+        /** Null until it is downloaded. */
+        val uri: Uri?,
         val fileName: String,
         val size: InformationSize,
         val thumbnailUri: Uri?,
         val text: String?,
+        val replyPreview: ReplyPreview? = null,
+        val reactions: ImmutableList<Reaction> = persistentListOf(),
     ) : ChatMessageUiModel
 
     data class Unsupported(
@@ -292,6 +296,7 @@ sealed interface MessageAction {
     data class Press(val message: ChatMessageUiModel) : MessageAction
     data class Reply(val message: ChatMessageUiModel) : MessageAction
     data class Copy(val text: String) : MessageAction
+    data class Forward(val message: ChatMessageUiModel, val text: String?) : MessageAction
     data class Edit(val message: ChatMessageUiModel, val text: String) : MessageAction
     data class Reaction(val message: ChatMessageUiModel, val emoji: String) : MessageAction
     data class ShowReactionDetails(val message: ChatMessageUiModel) : MessageAction
@@ -305,6 +310,7 @@ sealed interface MessageAction {
 sealed interface AllowedMessageMenuAction {
     data object Reply : AllowedMessageMenuAction
     data class Copy(val text: String) : AllowedMessageMenuAction
+    data class Forward(val text: String?) : AllowedMessageMenuAction
     data class Edit(val text: String) : AllowedMessageMenuAction
     data object ViewEditHistory : AllowedMessageMenuAction
     data object Delete : AllowedMessageMenuAction

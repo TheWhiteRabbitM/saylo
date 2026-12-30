@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_settings_impl.presentation.backup
 
+import io.paritytech.polkadotapp.feature_settings_api.presentation.privacy.PinCheckDialog
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -68,8 +69,15 @@ internal fun ChatBackupSection() {
     when (val current = state) {
         ChatBackupUiState.Idle -> Unit
 
-        is ChatBackupUiState.AskNewPassword -> NewPasswordDialog(
-            hiddenChatsLeftOut = current.hiddenChatsLeftOut,
+        ChatBackupUiState.AskPin -> PinCheckDialog(
+            title = stringResource(RCommon.string.chat_backup_save),
+            description = stringResource(RCommon.string.privacy_pin_check_description),
+            checkPin = viewModel::checkPin,
+            onConfirmed = viewModel::onPinConfirmed,
+            onDismiss = viewModel::reset,
+        )
+
+        ChatBackupUiState.AskNewPassword -> NewPasswordDialog(
             onConfirm = { password ->
                 if (viewModel.onNewPasswordChosen(password)) saveLauncher.launch("SayLo-backup-${LocalDate.now()}.saylo")
             },
@@ -134,7 +142,7 @@ private fun failureText(failure: ChatBackupUiState.Failed): String = stringResou
 )
 
 @Composable
-private fun NewPasswordDialog(hiddenChatsLeftOut: Boolean, onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
+private fun NewPasswordDialog(onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
     // Plain remember on purpose: a password must not end up in the saved instance state.
     var password by remember { mutableStateOf("") }
     var repeated by remember { mutableStateOf("") }
@@ -148,7 +156,7 @@ private fun NewPasswordDialog(hiddenChatsLeftOut: Boolean, onConfirm: (String) -
         onDismiss = onDismiss,
     ) {
         DialogText(stringResource(RCommon.string.chat_backup_save_text, CHAT_BACKUP_MIN_PASSWORD_LENGTH))
-        if (hiddenChatsLeftOut) DialogText(stringResource(RCommon.string.chat_backup_hidden_note))
+        DialogText(stringResource(RCommon.string.chat_backup_hidden_note))
         PasswordField(password, stringResource(RCommon.string.chat_backup_password)) { password = it }
         PasswordField(repeated, stringResource(RCommon.string.chat_backup_password_repeat)) { repeated = it }
         if (isLongEnough && repeated.length >= password.length && repeated != password) {

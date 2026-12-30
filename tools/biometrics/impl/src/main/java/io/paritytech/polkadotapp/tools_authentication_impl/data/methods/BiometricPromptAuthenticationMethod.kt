@@ -28,6 +28,7 @@ class BiometricPromptAuthenticationMethod @Inject constructor(
     private val deviceLockStatus: DeviceLockStatus,
     private val coroutineDispatchers: CoroutineDispatchers,
     private val overlayCoordinator: OverlayCoordinator,
+    private val enrollmentKey: BiometricEnrollmentKey,
 ) : AuthenticationMethod {
     companion object {
         private const val ALLOWED_BIOMETRICS = BIOMETRIC_WEAK or DEVICE_CREDENTIAL
@@ -36,6 +37,8 @@ class BiometricPromptAuthenticationMethod @Inject constructor(
     override suspend fun authenticateUser(): Result<Unit> = authenticateOnActivity(::authenticateUseInternal)
 
     override suspend fun authenticateWithBiometricOnly(): Result<Unit> = authenticateOnActivity(::authenticateWithBiometricOnlyInternal)
+
+    override fun trustEnrolledBiometrics() = enrollmentKey.forget()
 
     private suspend fun authenticateOnActivity(authenticate: suspend (FragmentActivity) -> Result<Unit>): Result<Unit> {
         val activity = contextManager.getActivity() as? FragmentActivity
@@ -75,10 +78,13 @@ class BiometricPromptAuthenticationMethod @Inject constructor(
             .setAllowedAuthenticators(BIOMETRIC_STRONG)
             .build()
 
-        return promptInfo.authenticate(activity)
+        return enrollmentKey.cipher().flatMap { cipher -> promptInfo.authenticate(activity, BiometricPrompt.CryptoObject(cipher)) }
     }
 
-    private suspend fun BiometricPrompt.PromptInfo.authenticate(activity: FragmentActivity): Result<Unit> {
+    private suspend fun BiometricPrompt.PromptInfo.authenticate(
+        activity: FragmentActivity,
+        proof: BiometricPrompt.CryptoObject? = null,
+    ): Result<Unit> {
         return withContext(coroutineDispatchers.main) {
             suspendCancellableCoroutine { continuation ->
                 if (activity.supportFragmentManager.isStateSaved) {
@@ -98,7 +104,7 @@ class BiometricPromptAuthenticationMethod @Inject constructor(
                         }
 
                         override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                            continuation.resume(Result.success(Unit))
+                            continuation.resume(runCatching { result.useProof(proof) })
                         }
                     })
 
@@ -106,9 +112,14 @@ class BiometricPromptAuthenticationMethod @Inject constructor(
                     biometricPrompt.cancelAuthentication()
                 }
 
-                biometricPrompt.authenticate(this@authenticate)
+                if (proof == null) biometricPrompt.authenticate(this@authenticate) else biometricPrompt.authenticate(this@authenticate, proof)
             }
         }
+    }
+
+    // The cipher refuses to work unless a biometric of the time of the key was really used.
+    private fun BiometricPrompt.AuthenticationResult.useProof(proof: BiometricPrompt.CryptoObject?) {
+        if (proof != null) checkNotNull(cryptoObject?.cipher) { "The prompt gave no proof back" }.doFinal(ByteArray(1))
     }
 
     private suspend fun BiometricManager.prepareForAuthentication(): Result<Unit> {

@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.shareToChat.compose.components
 
+import io.paritytech.polkadotapp.design.components.icon.vectors.FileOutlined
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
@@ -33,11 +34,22 @@ internal fun SharedMediaThumbnail(media: SharedMediaUiModel) {
         color = PolkadotTheme.colors.bg.surface.nested,
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            ImagePreview(
-                modifier = Modifier.fillMaxSize(),
-                uri = media.previewUri,
-                blurHash = null,
-            )
+            if (media.isDocument) {
+                NovaIcon(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .size(StatusIconSize),
+                    imageVector = NovaIcons.FileOutlined,
+                    contentDescription = stringResource(RCommon.string.chat_attachment_name_file),
+                    tint = PolkadotTheme.colors.fg.primary,
+                )
+            } else {
+                ImagePreview(
+                    modifier = Modifier.fillMaxSize(),
+                    uri = media.previewUri,
+                    blurHash = null,
+                )
+            }
 
             if (media.isVideo) {
                 NovaIcon(

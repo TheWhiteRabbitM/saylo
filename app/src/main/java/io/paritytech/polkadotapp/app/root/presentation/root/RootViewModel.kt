@@ -6,6 +6,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.paritytech.polkadotapp.app.root.domain.RootInteractor
 import io.paritytech.polkadotapp.app.root.presentation.main.BottomNavHeightProvider
 import io.paritytech.polkadotapp.common.data.memory.ComputationalScope
+import io.paritytech.polkadotapp.common.domain.privacy.SayLoPrivacy
+import io.paritytech.polkadotapp.common.domain.privacy.SayLoSessionMode
 import io.paritytech.polkadotapp.common.presentation.deeplink.DeepLinkHandler
 import io.paritytech.polkadotapp.common.presentation.deeplink.DeeplinkProcessingOutcome
 import io.paritytech.polkadotapp.common.presentation.deeplink.flatten
@@ -70,6 +72,7 @@ class RootViewModel @Inject constructor(
     private val rootRouter: RootRouter,
     private val chatBotStateController: ChatBotStateController,
     private val mediaShareHandler: MediaShareHandler,
+    private val privacy: SayLoPrivacy,
     appThemeSelector: AppThemeSelector,
     chatEngine: ChatEngine,
     observeAccountOnboardingStatus: ObserveAccountOnboardingStatusUseCase,
@@ -126,11 +129,11 @@ class RootViewModel @Inject constructor(
     }
 
     private suspend fun openTransferRequests() {
-        combine(isOnboarded, deviceTransferRequestListener.observePendingRequest()) { isOnboarded, request ->
-            request?.takeIf { isOnboarded }
+        combine(isOnboarded, deviceTransferRequestListener.observePendingRequest(), privacy.mode) { isOnboarded, request, mode ->
+            request?.takeIf { isOnboarded && (mode == SayLoSessionMode.NORMAL || mode == SayLoSessionMode.REVEALED) }
         }
-            .distinctUntilChangedBy { it?.requestId }
             .filterNotNull()
+            .distinctUntilChangedBy { it.requestId }
             .collect { request ->
                 rootRouter.openDeviceTransferRequest(
                     DeviceTransferRequestPayload(

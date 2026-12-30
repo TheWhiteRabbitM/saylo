@@ -1,5 +1,6 @@
 plugins {
     id("polkadotapp.android.library")
+    id("polkadotapp.android.compose")
 }
 
 android {
@@ -8,4 +9,6 @@ android {
 
 dependencies {
     api(project(":common"))
+
+    implementation(project(":design"))
 }

@@ -29,9 +29,15 @@ sealed interface ChatMenuType {
     data object PollComposer : ChatMenuType
     data object SendOptions : ChatMenuType
     data class PhotoSendOptions(val photo: AttachmentResult) : ChatMenuType
+    data class ScheduledMessages(val messages: ImmutableList<ScheduledMessageUiModel>) : ChatMenuType
+    data object DiscardVoice : ChatMenuType
+    data object HideNeedsPin : ChatMenuType
     data object NoPushInfo : ChatMenuType
     data object SendingStuck : ChatMenuType
 }
+
+@Immutable
+data class ScheduledMessageUiModel(val id: String, val text: String, val sendAt: Long)
 
 enum class ChatMenuAction {
     COPY_USERNAME,
@@ -44,6 +50,7 @@ enum class ChatMenuAction {
     UNPIN_CHAT,
     SECURITY_CHECK,
     NEW_POLL,
+    SCHEDULED_MESSAGES,
     GROUP_MEMBERS
 }
 

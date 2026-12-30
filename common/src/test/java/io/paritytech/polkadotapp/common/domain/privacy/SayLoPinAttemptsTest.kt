@@ -1,7 +1,7 @@
 package io.paritytech.polkadotapp.common.domain.privacy
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -13,7 +13,7 @@ class SayLoPinAttemptsTest {
     fun `the first wrong PINs do not wait`() {
         val attempts = create()
 
-        repeat(4) { attempts.attempt { false } }
+        repeat(4) { attempts.attempt { null } }
 
         assertEquals(0L, attempts.waitMillis())
     }
@@ -21,13 +21,13 @@ class SayLoPinAttemptsTest {
     @Test
     fun `the fifth wrong PIN makes even the right one wait`() {
         val attempts = create()
-        repeat(5) { attempts.attempt { false } }
+        repeat(5) { attempts.attempt { null } }
 
         assertEquals(30_000L, attempts.waitMillis())
-        assertFalse(attempts.attempt { true })
+        assertNull(attempts.attempt { SayLoPinKind.MAIN })
 
         now += 30_000
-        assertTrue(attempts.attempt { true })
+        assertEquals(SayLoPinKind.MAIN, attempts.attempt { SayLoPinKind.MAIN })
     }
 
     @Test
@@ -35,7 +35,7 @@ class SayLoPinAttemptsTest {
         val attempts = create()
         val waits = (1..14).map {
             now += attempts.waitMillis()
-            attempts.attempt { false }
+            attempts.attempt { null }
             attempts.waitMillis()
         }
 
@@ -46,7 +46,7 @@ class SayLoPinAttemptsTest {
     @Test
     fun `closing the app does not cancel the wait`() {
         val first = create()
-        repeat(5) { first.attempt { false } }
+        repeat(5) { first.attempt { null } }
 
         assertEquals(30_000L, create().waitMillis())
     }
@@ -54,11 +54,33 @@ class SayLoPinAttemptsTest {
     @Test
     fun `the right PIN starts the count again`() {
         val attempts = create()
-        repeat(4) { attempts.attempt { false } }
-        attempts.attempt { true }
-        attempts.attempt { false }
+        repeat(4) { attempts.attempt { null } }
+        attempts.attempt { SayLoPinKind.MAIN }
+        attempts.attempt { null }
 
         assertEquals(0L, attempts.waitMillis())
+    }
+
+    @Test
+    fun `knowing the main PIN does not make trying another one free`() {
+        val attempts = create()
+
+        repeat(2) {
+            repeat(4) { attempts.attempt { null } }
+            attempts.attempt { SayLoPinKind.MAIN }
+        }
+
+        assertTrue(attempts.waitMillis() > 0)
+    }
+
+    @Test
+    fun `the hidden-chats PIN clears the count`() {
+        val attempts = create()
+        repeat(4) { attempts.attempt { null } }
+
+        attempts.attempt { SayLoPinKind.HIDDEN }
+
+        assertEquals(0, failures)
     }
 
     private fun create() = SayLoPinAttempts(now = { now }, loadFailures = { failures }, saveFailures = { failures = it })

@@ -18,7 +18,7 @@ import androidx.room.Index
     indices = [
         Index(value = ["chatId"]),
     ],
-    primaryKeys = ["messageId", "emoji", "origintype"]
+    primaryKeys = ["messageId", "emoji", "origintype", "authorKey"]
 )
 class ChatMessageReactionLocal(
     val messageId: String,
@@ -27,4 +27,7 @@ class ChatMessageReactionLocal(
     val origin: ChatMessageLocal.Origin,
     val chatId: ByteArray,
     val timestamp: Long
-)
+) {
+    // A primary key cannot hold the null that our own reactions have as origin key.
+    var authorKey: ByteArray = origin.key ?: ByteArray(0)
+}

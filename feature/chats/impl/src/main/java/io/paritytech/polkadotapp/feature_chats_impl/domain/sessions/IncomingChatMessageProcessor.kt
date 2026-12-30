@@ -14,6 +14,8 @@ import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.SayLoGroupServ
 import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.SayLoGroupEnvelope
 import io.paritytech.polkadotapp.common.domain.model.AccountId
 import io.paritytech.polkadotapp.common.domain.model.Timestamp
+import io.paritytech.polkadotapp.common.utils.coerceToUnit
+import io.paritytech.polkadotapp.common.utils.flatMap
 import io.paritytech.polkadotapp.common.utils.logFailure
 import io.paritytech.polkadotapp.feature_calls_api.domain.CallController
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatId
@@ -48,9 +50,14 @@ import io.paritytech.polkadotapp.feature_chats_impl.domain.hop.FileDownload
 import io.paritytech.polkadotapp.feature_chats_impl.domain.sessions.signer.ContactChatSigners
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.EncodedMessage
 import io.paritytech.polkadotapp.common.utils.runCancellableCatching
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import timber.log.Timber
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
+import javax.inject.Singleton
 
+@Singleton
 class IncomingChatMessageProcessor @Inject internal constructor(
     private val chatEngine: ChatEngine,
     private val processedChatMessageRepository: ProcessedChatMessageRepository,
@@ -71,7 +78,25 @@ class IncomingChatMessageProcessor @Inject internal constructor(
     private val messageDeletion: SayLoMessageDeletion,
     private val incomingNotifier: Lazy<ChatPushNotificationHandler>,
 ) {
+    private val contactLocks = ConcurrentHashMap<AccountId, Mutex>()
+    private val retries = IncomingMessageRetries()
+
+    /**
+     * Returns once every message is stored and handled, or given up on after a few attempts. Throws when some of them
+     * have to be delivered again; the others are not handled twice.
+     */
     suspend fun processRaw(
+        contactAccountId: AccountId,
+        rawMessages: List<EncodedMessage>,
+        placement: ChatMessagePlacement,
+    ) {
+        // Both sessions of a contact, and its compacted batches, may bring the same message at the same time.
+        contactLocks.getOrPut(contactAccountId) { Mutex() }.withLock {
+            processInOrder(contactAccountId, rawMessages, placement)
+        }
+    }
+
+    private suspend fun processInOrder(
         contactAccountId: AccountId,
         rawMessages: List<EncodedMessage>,
         placement: ChatMessagePlacement,
@@ -85,7 +110,37 @@ class IncomingChatMessageProcessor @Inject internal constructor(
         val (transientMessages, chatMessages) = rawMessages.partitionTransient()
         transientMessageProcessor.processReceived(contact, transientMessages)
 
-        val parsedMessages = chatMessages.mapNotNull { encodedMessage ->
+        val parsedMessages = parse(contactAccountId, chatMessages)
+        val storedIds = chatMessageRepository.getMessageStatuses(parsedMessages.map { it.id }).keys
+        val messages = parsedMessages.withoutDeleted(storedIds)
+        if (messages.isEmpty()) return
+
+        retries.awaitNotice(messages.map { it.id } - storedIds)
+        val unsaved = save(messages, placement)
+        val failures = unsaved.toMutableMap()
+
+        if (messages.any { it.content is ChatMessage.Content.CompactionCommit }) {
+            compactionExpansionStarter.startExpansion()
+        }
+
+        val processedIds = processedChatMessageRepository.getProcessed(messages.map { it.id })
+        messages.filterNot { it.id in unsaved }.forEach { message ->
+            handle(contact, message, isProcessed = message.id in processedIds).onFailure { failures[message.id] = it }
+        }
+
+        val (abandoned, toRetry) = failures.entries.partition { (messageId, _) -> retries.isLastAttempt(messageId) }
+        abandoned.forEach { (messageId, error) -> abandon(messageId, error) }
+
+        val finished = messages.filterNot { message -> toRetry.any { it.key == message.id } }
+        processedChatMessageRepository.markReceived(finished.map { it.id })
+        finished.forEach { retries.forgetAttempts(it.id) }
+
+        notifyNew(contact, finished.filterNot { it.id in unsaved })
+        toRetry.firstOrNull()?.let { (messageId, error) -> throw IllegalStateException("$messageId has to be delivered again", error) }
+    }
+
+    private suspend fun parse(contactAccountId: AccountId, rawMessages: List<EncodedMessage>): List<ChatMessage> {
+        return rawMessages.mapNotNull { encodedMessage ->
             encodedMessage.toChatMessageOrUnsupported(
                 authorAccountId = contactAccountId,
                 contactAccountId = contactAccountId,
@@ -94,35 +149,82 @@ class IncomingChatMessageProcessor @Inject internal constructor(
                 .logFailure("Dropping an undecodable incoming message of ${encodedMessage.size} bytes")
                 .getOrNull()
         }.filterNot { message ->
-            chatMessageRepository.isTakenByAnother(message.id, message.chatId, message.origin)
+            runCancellableCatching { chatMessageRepository.isTakenByAnother(message.id, message.chatId, message.origin) }
+                .getOrDefault(false)
                 .also { if (it) Timber.w("Dropping ${message.id}: the id belongs to another message") }
-        }
+        }.distinctBy { it.id }
+    }
 
-        val messageIds = parsedMessages.map { it.id }
-        val alreadyStored = chatMessageRepository.getMessageStatuses(messageIds).keys
+    /** What was received once and is no longer here was deleted, with its chat or by its timer. */
+    private suspend fun List<ChatMessage>.withoutDeleted(storedIds: Set<ChatMessageId>): List<ChatMessage> {
+        val receivedIds = processedChatMessageRepository.getReceived(map { it.id })
+        return filter { it.id in storedIds || it.id !in receivedIds || it.content.setsUpChat() }
+    }
 
-        chatEngine.saveMessages(parsedMessages, ChatMessageSaveConflictStrategy.IGNORE, placement)
+    // A chat that is opened again after being deleted starts from these, which may still be the ones on the network.
+    private fun ChatMessage.Content.setsUpChat(): Boolean = this is ChatMessage.Content.ChatRequest ||
+        this is ChatMessage.Content.ChatAccepted ||
+        this is ChatMessage.Content.DeviceChatAccepted ||
+        this is ChatMessage.Content.DeviceAdded ||
+        this is ChatMessage.Content.DeviceRemoved ||
+        this is ChatMessage.Content.Token
 
-        if (parsedMessages.any { it.content is ChatMessage.Content.CompactionCommit }) {
-            compactionExpansionStarter.startExpansion()
-        }
+    /** Returns what could not be saved. One message that cannot be stored must not take the rest of its batch with it. */
+    private suspend fun save(messages: List<ChatMessage>, placement: ChatMessagePlacement): Map<ChatMessageId, Throwable> {
+        val saved = runCancellableCatching { chatEngine.saveMessages(messages, ChatMessageSaveConflictStrategy.IGNORE, placement) }
+            .logFailure("Failed to save ${messages.size} incoming messages together")
+        if (saved.isSuccess) return emptyMap()
 
-        val claimedIds = processedChatMessageRepository.tryMarkProcessed(messageIds)
-
-        parsedMessages.forEach { message ->
-            if (messageLifecycle.isTombstoned(message)) {
-                Timber.i("Skipping ${message.id} - deleted")
-            } else if (message.id in claimedIds) {
-                Timber.i("Processing ${message.id} ${message.content::class.simpleName}")
-                dispatch(contact, message)
-            } else {
-                Timber.i("Skipping ${message.id} (${message.content::class.simpleName}) - already processed")
+        return buildMap {
+            messages.forEach { message ->
+                runCancellableCatching { chatEngine.saveMessages(listOf(message), ChatMessageSaveConflictStrategy.IGNORE, placement) }
+                    .logFailure("Failed to save ${message.id}")
+                    .onFailure { put(message.id, it) }
             }
         }
+    }
 
-        val newlyReceived = parsedMessages.filter { it.id in claimedIds && it.id !in alreadyStored && !messageLifecycle.isTombstoned(it) }
-        runCatching { incomingNotifier.get().notifyReceivedInSession(contact, newlyReceived) }
+    private suspend fun handle(contact: Contact, message: ChatMessage, isProcessed: Boolean): Result<Unit> {
+        val name = "${message.id} (${message.content::class.simpleName})"
+        return when {
+            messageLifecycle.isTombstoned(message) -> {
+                Timber.i("Skipping $name - deleted")
+                Result.success(Unit)
+            }
+
+            message.content is ChatMessage.Content.DataChannelOffer -> ringOnce(contact, message)
+
+            isProcessed -> {
+                Timber.i("Skipping $name - already processed")
+                Result.success(Unit)
+            }
+
+            else -> {
+                Timber.i("Processing $name")
+                dispatch(contact, message).flatMap { markProcessed(message.id) }
+            }
+        }
+    }
+
+    // Claimed first, unlike everything else: the push of the same call may be ringing right now.
+    private suspend fun ringOnce(contact: Contact, offer: ChatMessage): Result<Unit> =
+        runCancellableCatching { processedChatMessageRepository.tryMarkProcessed(offer.id) }
+            .onSuccess { isClaimed -> if (isClaimed) dispatch(contact, offer) else retries.forgetNotice(offer.id) }
+            .coerceToUnit()
+
+    private suspend fun markProcessed(messageId: ChatMessageId): Result<Unit> =
+        runCancellableCatching { processedChatMessageRepository.tryMarkProcessed(messageId) }.coerceToUnit()
+
+    private suspend fun abandon(messageId: ChatMessageId, error: Throwable) {
+        Timber.w(error, "Giving up on $messageId")
+        if (isStored(messageId)) markProcessed(messageId).logFailure("Failed to mark $messageId processed")
+    }
+
+    private suspend fun notifyNew(contact: Contact, messages: List<ChatMessage>) {
+        val newlyReceived = messages.filter { retries.isAwaitingNotice(it.id) && !messageLifecycle.isTombstoned(it) }
+        runCancellableCatching { incomingNotifier.get().notifyReceivedInSession(contact, newlyReceived) }
             .onFailure { Timber.w(it, "Failed to notify session messages") }
+        messages.forEach { retries.forgetNotice(it.id) }
     }
 
     suspend fun processParsed(contactAccountId: AccountId, message: ChatMessage) {
@@ -139,9 +241,28 @@ class IncomingChatMessageProcessor @Inject internal constructor(
         dispatch(contact, message)
     }
 
-    private suspend fun dispatch(contact: Contact, chatMessage: ChatMessage) = runCatching {
+    private suspend fun dispatch(contact: Contact, chatMessage: ChatMessage): Result<Unit> =
+        runCancellableCatching { dispatchContent(contact, chatMessage) }
+            .flatMap { dispatchGroupEnvelope(contact, chatMessage) }
+            .logFailure(
+                "Failed to process message ${chatMessage.id} " +
+                    "(content=${chatMessage.content::class.simpleName}, status=${chatMessage.status})"
+            )
+
+    private suspend fun dispatchGroupEnvelope(contact: Contact, chatMessage: ChatMessage): Result<Unit> {
+        val envelope = (chatMessage.content as? ChatMessage.Content.Text)
+            ?.takeIf { chatMessage.origin is ChatMessageOrigin.Contact }
+            ?.let { SayLoGroupEnvelope.parse(it.text) }
+            ?: return Result.success(Unit)
+
+        peerStore.onSeen(contact.accountId, mark = null)
+        return groupService.onEnvelopeReceived(contact, chatMessage, envelope)
+    }
+
+    private suspend fun dispatchContent(contact: Contact, chatMessage: ChatMessage) {
         val contactAccountId = contact.accountId
         val chatId = ChatId.fromContact(contactAccountId)
+        val isAlreadyQueued = chatMessage.content is ChatMessage.Content.RichText && fileDownloadRepository.isQueued(chatMessage.id)
 
         val incomingText = (chatMessage.content as? ChatMessage.Content.Text)
             ?.takeIf { chatMessage.origin is ChatMessageOrigin.Contact }
@@ -162,11 +283,6 @@ class IncomingChatMessageProcessor @Inject internal constructor(
             runCancellableCatching { photoStore.onPhotoReceived(contactAccountId, photo) }
                 .onFailure { Timber.w(it, "Profile photo not saved") }
         }
-        incomingText?.let(SayLoGroupEnvelope::parse)
-            ?.let { envelope ->
-                peerStore.onSeen(contactAccountId, mark = null)
-                groupService.onEnvelopeReceived(contact, chatMessage, envelope)
-            }
 
         chatMessage.onTokenContent { content ->
             Timber.d("dispatch: received Token message from ${contact.username}, isVoIP=${content.isVoIP}, os=${content.operatingSystem}")
@@ -176,6 +292,8 @@ class IncomingChatMessageProcessor @Inject internal constructor(
                 contactsRepository.updateContactPushToken(contactAccountId, content.token, content.operatingSystem)
             }
         }.onReacted {
+            if (!isStored(it.messageId)) return@onReacted
+
             val reaction = createChatMessageReaction(contactAccountId, it.messageId, it.content, chatMessage.timestamp)
             chatMessageRepository.addReaction(reaction, chatId)
         }.onReactionRemoved {
@@ -194,7 +312,7 @@ class IncomingChatMessageProcessor @Inject internal constructor(
             if (chatMessageRepository.isTakenByAnother(editedContent.messageId, chatId, editor)) return@onEdited
 
             val isDeletion = messageDeletion.onEditReceived(chatId, editedContent, editor)
-            if (!isDeletion) {
+            if (!isDeletion && isStored(editedContent.messageId)) {
                 chatEngine.saveRevision(
                     messageId = editedContent.messageId,
                     content = editedContent.content,
@@ -212,6 +330,9 @@ class IncomingChatMessageProcessor @Inject internal constructor(
                 withVideo = offer.purpose == ChatMessage.Content.DataChannelOffer.Purpose.VIDEO_CALL
             )
         }.onAttachment { attachment ->
+            // Its file may already be here, and the place it came from empty.
+            if (isAlreadyQueued) return@onAttachment
+
             fileDownloadRepository.addDownloadToQueue(
                 FileDownload.new(
                     messageId = chatMessage.id,
@@ -224,10 +345,11 @@ class IncomingChatMessageProcessor @Inject internal constructor(
             )
             fileDownloadStarter.startDownloading()
         }
-    }.logFailure(
-        "Failed to process message ${chatMessage.id} " +
-            "(content=${chatMessage.content::class.simpleName}, status=${chatMessage.status})"
-    )
+    }
+
+    // Without its message, a reaction or an edit has nowhere to be stored.
+    private suspend fun isStored(messageId: ChatMessageId): Boolean =
+        chatMessageRepository.getMessageStatuses(listOf(messageId)).isNotEmpty()
 
     private fun createChatMessageReaction(
         contactAccountId: AccountId,

@@ -1,5 +1,10 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed
 
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.shareToChat.ShareToChatPayload
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.models.ScheduledMessageUiModel
+import io.paritytech.polkadotapp.feature_chats_api.presentation.model.MessagePopUpUiState
+import io.paritytech.polkadotapp.feature_chats_api.presentation.model.AllowedMessageMenuAction
+import kotlinx.coroutines.flow.onStart
 import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.hex
 import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.SayLoGroupsExtension
 import kotlinx.collections.immutable.persistentMapOf
@@ -254,6 +259,9 @@ class ChatFeedViewModel @Inject constructor(
         if (popupSelection == null) return@combine null
 
         messageUiMapper.constructPopUpState(popupSelection, reactions, originDisplayResolver, messagesList, chatInputStateType)
+    }.combine(interactor.observeMessageMarks().onStart { emit(emptyMap()) }) { popup, marks ->
+        // What is meant to disappear must not live on in another chat.
+        if (popup is MessagePopUpUiState.ActionMenu && popup.message.id in marks) popup.withoutForward() else popup
     }.stateIn(this, SharingStarted.Eagerly, null)
 
     private val messageInputState = MutableStateFlow(ChatSendMessageInputState())
@@ -264,9 +272,11 @@ class ChatFeedViewModel @Inject constructor(
     override val chatInputUiState = combine(
         messageInputState,
         chatInputStateType,
-        chatRequestAnswerProgress
-    ) { messageInput, chatInputStateType, answerProgress ->
-        chatInputStateType.toChatInputUiState(messageInput, answerProgress)
+        chatRequestAnswerProgress,
+        interactor.observeGroupClosed(chatId).onStart { emit(null) },
+    ) { messageInput, chatInputStateType, answerProgress, groupClosed ->
+        val state = chatInputStateType.toChatInputUiState(messageInput, answerProgress)
+        if (state is ChatInputUiState.Hidden && groupClosed != null) ChatInputUiState.GroupClosed(groupClosed) else state
     }.stateIn(this, SharingStarted.Eagerly, ChatInputUiState.Hidden)
 
     private val firstNewMessageInfo = messages
@@ -359,6 +369,16 @@ class ChatFeedViewModel @Inject constructor(
     }
 
     override fun onBackClick() {
+        if (voiceRecordingController.state.value != null) {
+            menuState.update { it.copy(isVisible = true, type = ChatMenuType.DiscardVoice) }
+        } else {
+            router.back()
+        }
+    }
+
+    override fun onVoiceDiscardConfirm() {
+        voiceRecordingController.discard()
+        onCloseMenu()
         router.back()
     }
 
@@ -432,7 +452,7 @@ class ChatFeedViewModel @Inject constructor(
                         Timber.w("Unexpected input relation for chat request: $inputRelation. It will be ignored")
                     }
 
-                    sendChatRequest(text)
+                    sendChatRequest(text, inputRelation)
                 }
 
                 is ChatUserInputState.SendMessage -> sendMessageToActiveChat(text, inputRelation)
@@ -555,7 +575,7 @@ class ChatFeedViewModel @Inject constructor(
                 chatId = chatId,
                 isPinned = interactor.isChatPinned(chatId),
                 isHidden = interactor.isChatHidden(chatId),
-                canHide = interactor.canHideChats(),
+                hasScheduled = interactor.scheduledMessagesOf(chatId).isNotEmpty(),
             )
             ChatMenuType.MainMenu(actions)
         }
@@ -584,10 +604,17 @@ class ChatFeedViewModel @Inject constructor(
                 interactor.unpinChat(chatId)
                 null
             }
-            ChatMenuAction.HIDE_CHAT, ChatMenuAction.UNHIDE_CHAT -> {
-                interactor.setChatHidden(chatId, hidden = action == ChatMenuAction.HIDE_CHAT)
+            ChatMenuAction.HIDE_CHAT -> if (interactor.hasHiddenChatsPin()) {
+                interactor.setChatHidden(chatId, hidden = true)
+                null
+            } else {
+                ChatMenuType.HideNeedsPin
+            }
+            ChatMenuAction.UNHIDE_CHAT -> {
+                interactor.setChatHidden(chatId, hidden = false)
                 null
             }
+            ChatMenuAction.SCHEDULED_MESSAGES -> scheduledMessagesMenu()
             else -> null
         }
         if (type != null) {
@@ -633,7 +660,9 @@ class ChatFeedViewModel @Inject constructor(
 
     override fun onPollSubmit(question: String, options: List<String>) = launchUnit {
         onCloseMenu()
-        interactor.createPoll(chatId, question, options).onFailure { Timber.w(it, "Poll not created") }
+        interactor.createPoll(chatId, question, options)
+            .logFailure("Poll not created")
+            .onFailure { showPresentationError(UnexpectedPresentationError(it)) }
     }
 
     override fun onSendLongPress() = launchUnit {
@@ -644,8 +673,9 @@ class ChatFeedViewModel @Inject constructor(
     }
 
     override fun onSendViewOnce() = launchUnit {
-        val text = takeSpecialSendText() ?: return@launchUnit
-        interactor.sendTextMessage(chatId = chatId, text = text, replyToMessageId = null, viewOnce = true)
+        val taken = takeSpecialSendInput() ?: return@launchUnit
+        interactor.sendTextMessage(chatId = chatId, text = taken.inputMessage, replyToMessageId = taken.relation.repliedMessageId(), viewOnce = true)
+            .onFailure { onSendFailed(taken, it) }
     }
 
     override fun onViewOnceOpen(messageId: ChatMessageId) = launchUnit {
@@ -662,17 +692,34 @@ class ChatFeedViewModel @Inject constructor(
     }
 
     override fun onScheduleSend(delayMillis: Long) = launchUnit {
-        val text = takeSpecialSendText() ?: return@launchUnit
-        interactor.scheduleTextMessage(chatId, text, System.currentTimeMillis() + delayMillis)
+        val taken = takeSpecialSendInput() ?: return@launchUnit
+        interactor.scheduleTextMessage(chatId, taken.inputMessage, System.currentTimeMillis() + delayMillis, taken.relation.repliedMessageId())
         showMessage(RCommon.string.schedule_send_confirmed)
     }
 
-    private suspend fun takeSpecialSendText(): String? {
+    override fun onCancelScheduled(id: String) {
+        interactor.cancelScheduledMessage(id)
+        val remaining = scheduledMessagesMenu()
+        if (remaining.messages.isEmpty()) onCloseMenu() else menuState.update { it.copy(type = remaining) }
+    }
+
+    private fun scheduledMessagesMenu() = ChatMenuType.ScheduledMessages(
+        interactor.scheduledMessagesOf(chatId).map { ScheduledMessageUiModel(it.id, it.text, it.sendAt) }.toImmutableList()
+    )
+
+    private suspend fun takeSpecialSendInput(): ChatSendMessageInputState? {
         onCloseMenu()
         if (chatInputStateType.first() !is ChatUserInputState.SendMessage) return null
-        val text = chatInputUiState.value.sendableMessageState()?.sendableMessageText() ?: return null
+        val state = chatInputUiState.value.sendableMessageState() ?: return null
+        val text = state.sendableMessageText() ?: return null
         messageInputState.clear()
-        return text
+        return state.copy(inputMessage = text)
+    }
+
+    /** Gives back what was typed, unless something else is being written already. */
+    private fun onSendFailed(typed: ChatSendMessageInputState, error: Throwable) {
+        messageInputState.update { current -> if (current == ChatSendMessageInputState()) typed else current }
+        showPresentationError(UnexpectedPresentationError(error))
     }
 
     override fun onPrivacyWarningClick() {
@@ -713,6 +760,8 @@ class ChatFeedViewModel @Inject constructor(
                 messagePopupSection.update { null }
             }
 
+            is MessageAction.Forward -> forwardMessage(action)
+
             is MessageAction.Edit -> {
                 startEditMessage(action.message.id, action.text)
                 messagePopupSection.update { null }
@@ -741,6 +790,19 @@ class ChatFeedViewModel @Inject constructor(
 
             is MessageAction.Delete -> askHowToDelete(action.message)
         }
+    }
+
+    private fun forwardMessage(action: MessageAction.Forward) = launchUnit {
+        messagePopupSection.update { null }
+
+        val forwarded = interactor.prepareForward(chatId, action.message.id, action.text) ?: return@launchUnit
+        router.openShareToChat(
+            ShareToChatPayload(
+                sessionId = forwarded.sessionId.value,
+                sources = listOfNotNull(forwarded.uri),
+                declaredMimeType = forwarded.mimeType,
+            )
+        )
     }
 
     private fun askHowToDelete(message: ChatMessageUiModel) = launchUnit {
@@ -926,12 +988,13 @@ class ChatFeedViewModel @Inject constructor(
             text = text,
             replyToMessageId = replyToMessageId,
             viewOnce = viewOnce,
+            fileName = attachmentResult.fileName,
         ).onFailure {
             showPresentationError(it.asAttachmentError().toPresentationError())
         }
     }
 
-    private suspend fun sendChatRequest(welcomeText: String) {
+    private suspend fun sendChatRequest(welcomeText: String, relation: InputMessageRelation) {
         val chatRequest = openChatRequest as? OpenChatRequest.StartChatWithContact
         if (chatRequest == null) {
             Timber.e("Expected open chat request to be StartChatWithContact, but got: $openChatRequest")
@@ -940,19 +1003,19 @@ class ChatFeedViewModel @Inject constructor(
 
         interactor.sendContactRequest(openChatRequest, welcomeText)
             .logFailure("Failed to send contact request")
-            .onFailure { showPresentationError(UnexpectedPresentationError(it)) }
+            .onFailure { onSendFailed(ChatSendMessageInputState(welcomeText, relation), it) }
     }
 
     private suspend fun sendMessageToActiveChat(messageText: String, relation: InputMessageRelation) {
-        when (relation) {
-            is InputMessageRelation.Edit -> {
-                if (messageText != relation.originalText) {
-                    interactor.sendEdit(
-                        chatId = chatId,
-                        messageId = relation.messageId,
-                        newText = messageText
-                    )
-                }
+        val result = when (relation) {
+            is InputMessageRelation.Edit -> if (messageText != relation.originalText) {
+                interactor.sendEdit(
+                    chatId = chatId,
+                    messageId = relation.messageId,
+                    newText = messageText
+                )
+            } else {
+                Result.success(Unit)
             }
 
             is InputMessageRelation.Reply -> {
@@ -971,6 +1034,7 @@ class ChatFeedViewModel @Inject constructor(
                 )
             }
         }
+        result.onFailure { onSendFailed(ChatSendMessageInputState(messageText, relation), it) }
     }
 
     private fun jumpToTargetMessageIfNeeded() {
@@ -1110,6 +1174,11 @@ private fun <T> Flow<T>.withLastContentKept(keepsLastContent: Flow<Boolean>, has
         if (keeps) lastWithContent else latest
     }
 }
+
+private fun InputMessageRelation.repliedMessageId(): ChatMessageId? = (this as? InputMessageRelation.Reply)?.preview?.messageId
+
+private fun MessagePopUpUiState.ActionMenu.withoutForward() =
+    copy(allowedMenuActions = allowedMenuActions.filterNot { it is AllowedMessageMenuAction.Forward }.toImmutableList())
 
 private data class GatedMessages(
     val visibleMessages: List<ChatMessage>,

@@ -146,6 +146,10 @@ internal fun ChatInputRow(
                     ChatFooterLeave(username = username)
                 }
 
+                is ChatInputUiState.GroupClosed -> {
+                    ChatFooterGroupClosed(reason = inputState.reason)
+                }
+
                 ChatInputUiState.ChatRequestCancelled -> {
                     ChatFooterRequestCancelled(username = username)
                 }
@@ -179,6 +183,7 @@ private fun footerBackgroundBrush(state: ChatInputUiState): Brush = when (state)
 
     is ChatInputUiState.Hidden,
     is ChatInputUiState.PeerLeft,
+    is ChatInputUiState.GroupClosed,
     is ChatInputUiState.UnblockUser -> SolidColor(Color.Transparent)
 }
 
@@ -297,7 +302,7 @@ private fun ReplyBanner(
         is ReplyPreview.Content.Video ->
             AnnotatedString(content.caption ?: stringResource(RCommon.string.chat_attachment_name_video))
         is ReplyPreview.Content.Voice -> AnnotatedString(stringResource(RCommon.string.voice_message))
-        is ReplyPreview.Content.File -> AnnotatedString(content.caption ?: content.fileName)
+        is ReplyPreview.Content.File -> AnnotatedString(content.caption ?: content.fileName.ifBlank { stringResource(RCommon.string.chat_attachment_name_file) })
         is ReplyPreview.Content.Payment -> content.paymentSubtitle(PolkadotTheme.typography.body.smallEmphasized)
     }
 

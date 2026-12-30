@@ -15,22 +15,27 @@ class SayLoPinAttempts(
     @Synchronized
     fun waitMillis(): Long = (blockedUntil - now()).coerceAtLeast(0)
 
-    /** Runs [check] unless a wait is on, and counts how it went. */
+    /**
+     * Runs [check] unless a wait is on, and counts how it went. Only the hidden-chats PIN, the one that opens everything,
+     * clears the count: the others halve it, or whoever knows one of them could guess that one without ever waiting.
+     */
     @Synchronized
-    fun attempt(check: () -> Boolean): Boolean {
-        if (waitMillis() > 0) return false
+    fun attempt(check: () -> SayLoPinKind?): SayLoPinKind? {
+        if (waitMillis() > 0) return null
         // Counted before the check, or closing the app halfway would make the try free.
-        val failures = loadFailures() + 1
+        val failuresBefore = loadFailures()
+        val failures = failuresBefore + 1
         saveFailures(failures)
 
-        if (check()) {
-            saveFailures(0)
+        val confirmed = check()
+        if (confirmed != null) {
+            saveFailures(if (confirmed == SayLoPinKind.HIDDEN) 0 else failuresBefore / 2)
             blockedUntil = now()
-            return true
+            return confirmed
         }
 
         blockedUntil = now() + waitAfter(failures)
-        return false
+        return null
     }
 
     private fun waitAfter(failures: Int): Long {

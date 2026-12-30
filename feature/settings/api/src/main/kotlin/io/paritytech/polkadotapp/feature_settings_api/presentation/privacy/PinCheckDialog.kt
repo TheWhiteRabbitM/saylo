@@ -1,4 +1,4 @@
-package io.paritytech.polkadotapp.feature_settings_impl.presentation.privacy
+package io.paritytech.polkadotapp.feature_settings_api.presentation.privacy
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -39,7 +39,7 @@ import io.paritytech.polkadotapp.common.R as RCommon
 
 /** Asks for a PIN that already exists. [checkPin] runs off the main thread: the check is slow on purpose. */
 @Composable
-internal fun PinCheckDialog(
+fun PinCheckDialog(
     title: String,
     description: String,
     checkPin: (String) -> Boolean,

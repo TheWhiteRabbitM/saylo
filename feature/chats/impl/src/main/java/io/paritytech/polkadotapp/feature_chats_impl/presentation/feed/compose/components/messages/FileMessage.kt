@@ -1,5 +1,16 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.messages
 
+import io.paritytech.polkadotapp.feature_chats_api.presentation.transfer.LocalMultimediaMessageController
+import io.paritytech.polkadotapp.feature_chats_api.presentation.transfer.FileTransferUiState
+import io.paritytech.polkadotapp.feature_chats_api.presentation.transfer.FileTransferDirection
+import io.paritytech.polkadotapp.feature_chats_api.presentation.model.MessageLayoutInfo
+import io.paritytech.polkadotapp.feature_chats_api.presentation.model.MessageAction
+import io.paritytech.polkadotapp.design.components.icon.vectors.Downloading
+import io.paritytech.polkadotapp.design.components.icon.vectors.Retry
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.runtime.getValue
 import io.paritytech.polkadotapp.design.theme.SayLoChatColors
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -16,7 +27,7 @@ import androidx.core.net.toUri
 import io.paritytech.polkadotapp.common.presentation.formatters.space.InformationSizeFormatter
 import io.paritytech.polkadotapp.common.presentation.formatters.space.LocalInformationSizeFormatter
 import io.paritytech.polkadotapp.common.utils.InformationSize.Companion.bytes
-import io.paritytech.polkadotapp.common.utils.openPdf
+import io.paritytech.polkadotapp.common.utils.openFile
 import io.paritytech.polkadotapp.design.components.icon.NovaIcon
 import io.paritytech.polkadotapp.design.components.icon.NovaIcons
 import io.paritytech.polkadotapp.design.components.icon.vectors.FileOutlined
@@ -32,6 +43,7 @@ import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.co
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.formatter.ChatMessageTimeFormatter
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.formatter.LocalChatMessageTimeFormatter
 import java.util.UUID
+import io.paritytech.polkadotapp.common.R as RCommon
 
 @Composable
 fun FileMessage(
@@ -40,6 +52,9 @@ fun FileMessage(
     showTimestamp: Boolean,
     grouping: ChatMessageGrouping,
     isHighlighted: Boolean,
+    canBeReplied: Boolean = false,
+    onMessageAction: (MessageAction) -> Unit = {},
+    onLongPress: (MessageLayoutInfo) -> Unit = {},
     customBubbleStyle: ChatMessageSurfaceStyle? = null,
 ) {
     ChatMessageContainer(
@@ -47,8 +62,11 @@ fun FileMessage(
         message = message,
         grouping = grouping,
         isHighlighted = isHighlighted,
-        canBeReplied = false,
-        onMessageAction = {},
+        canBeReplied = canBeReplied,
+        onMessageAction = onMessageAction,
+        onLongPress = onLongPress,
+        reactions = message.reactions,
+        replyPreview = message.replyPreview,
         surfaceStyle = customBubbleStyle ?: ChatMessageSurfaceStyle.default(message.direction),
     ) {
         val hasInlineTimestamp = message.text == null && showTimestamp
@@ -109,24 +127,43 @@ private fun FileMessageContent(
     message: ChatMessageUiModel.File
 ) {
     val sizeFormatter = LocalInformationSizeFormatter.current
-    val sizeLabel = sizeFormatter.format(message.size)
+    val controller = LocalMultimediaMessageController.current
+    val transferState by controller.observe(message.id).collectAsStateWithLifecycle(null)
+    val canRetry = transferState is FileTransferUiState.Failed || transferState is FileTransferUiState.Cancelled
 
     val context = LocalContext.current
+    val uri = message.uri
 
     Row(
         modifier = Modifier
-            .clickable(onClick = { context.openPdf(message.uri) })
+            .clickable(
+                enabled = canRetry || uri != null,
+                onClick = {
+                    if (canRetry) {
+                        controller.redownload(message.id)
+                    } else if (uri != null) {
+                        context.openFile(uri)
+                    }
+                }
+            )
             .then(modifier),
         horizontalArrangement = Arrangement.spacedBy(PolkadotTheme.spacings.extraMedium),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        FileIcon(direction = message.direction)
+        FileIcon(
+            direction = message.direction,
+            icon = when {
+                canRetry -> NovaIcons.Retry
+                uri == null -> NovaIcons.Downloading
+                else -> NovaIcons.FileOutlined
+            }
+        )
 
         Column(
             modifier = Modifier.weight(1f)
         ) {
             NovaText(
-                text = message.fileName,
+                text = message.fileName.ifBlank { stringResource(RCommon.string.chat_attachment_name_file) },
                 style = PolkadotTheme.typography.paragraph.large,
                 color = message.direction.defaultTextColor,
                 maxLines = 1,
@@ -134,7 +171,7 @@ private fun FileMessageContent(
             )
 
             NovaText(
-                text = sizeLabel,
+                text = transferState.label() ?: sizeFormatter.format(message.size),
                 style = PolkadotTheme.typography.body.smallEmphasized,
                 color = message.direction.subtitleTextColor
             )
@@ -143,7 +180,28 @@ private fun FileMessageContent(
 }
 
 @Composable
-private fun FileIcon(direction: ChatMessageUiModel.Direction) {
+private fun FileTransferUiState?.label(): String? = when (this) {
+    is FileTransferUiState.InProgress -> stringResource(
+        when (direction) {
+            FileTransferDirection.UPLOAD -> RCommon.string.chat_message_multimedia_uploading_progress
+            FileTransferDirection.DOWNLOAD -> RCommon.string.chat_message_multimedia_downloading_progress
+        },
+        progress.inPercents.toInt()
+    )
+
+    is FileTransferUiState.Failed -> stringResource(
+        when (direction) {
+            FileTransferDirection.UPLOAD -> RCommon.string.chat_message_multimedia_uploading_failed
+            FileTransferDirection.DOWNLOAD -> RCommon.string.chat_message_multimedia_downloading_failed
+        }
+    )
+
+    is FileTransferUiState.Cancelled,
+    null -> null
+}
+
+@Composable
+private fun FileIcon(direction: ChatMessageUiModel.Direction, icon: ImageVector) {
     val iconColor: Color
     val backgroundColor: Color
 
@@ -168,7 +226,7 @@ private fun FileIcon(direction: ChatMessageUiModel.Direction) {
             modifier = Modifier
                 .padding(PolkadotTheme.spacings.smallIncreased)
                 .size(20.dp),
-            imageVector = NovaIcons.FileOutlined,
+            imageVector = icon,
             tint = iconColor
         )
     }

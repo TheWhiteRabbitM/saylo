@@ -1,5 +1,7 @@
 package io.paritytech.polkadotapp.feature_device_sync_impl.domain
 
+import io.paritytech.polkadotapp.feature_chats_api.domain.interactors.ChatBackupContentUseCase
+import io.paritytech.polkadotapp.feature_device_sync_impl.domain.engine.ShownChatsCollector
 import io.paritytech.polkadotapp.chains.multiNetwork.ChainRegistry
 import io.paritytech.polkadotapp.chains.multiNetwork.KnownChains
 import io.paritytech.polkadotapp.common.data.storage.DatabaseWriteLock
@@ -46,6 +48,7 @@ class RealDeviceSyncCoordinator @Inject constructor(
     private val localSyncTrigger: LocalSyncTrigger,
     private val fileTransferFactory: SyncFileTransfer.Factory,
     private val databaseWriteLock: DatabaseWriteLock,
+    private val chatContent: ChatBackupContentUseCase,
     dispatchers: CoroutineDispatchers,
 ) : DeviceSyncCoordinator, CoroutineScope {
     override val coroutineContext = dispatchers.io + SupervisorJob()
@@ -75,7 +78,7 @@ class RealDeviceSyncCoordinator @Inject constructor(
                 peerChannelFactory = peerChannelFactory,
                 ownDevicesJournal = ownDevicesJournal,
                 updateIdProvider = syncUpdateIdProvider,
-                collectors = collectors,
+                collectors = collectors.map { ShownChatsCollector(it, ::isChatShown) },
                 applier = applier,
                 localSyncTrigger = localSyncTrigger,
                 fileTransferFactory = fileTransferFactory,
@@ -100,9 +103,11 @@ class RealDeviceSyncCoordinator @Inject constructor(
         return walletAccount.accountIdIn(chainRegistry.getChain(knownChains.people))
     }
 
-    private fun OwnDeviceSession.getIfSyncableOrNull() = takeIf { peer.name == SYNCABLE_HOST_NAME }
+    private fun OwnDeviceSession.getIfSyncableOrNull() = takeIf { peer.name in SYNCABLE_HOST_NAMES }
+
+    private fun isChatShown(contact: AccountId): Boolean = chatContent.isChatIncluded(contact, includeHidden = false)
 
     private companion object {
-        private const val SYNCABLE_HOST_NAME = "Polkadot Desktop"
+        private val SYNCABLE_HOST_NAMES = setOf("Polkadot Desktop", "SayLo for PC")
     }
 }

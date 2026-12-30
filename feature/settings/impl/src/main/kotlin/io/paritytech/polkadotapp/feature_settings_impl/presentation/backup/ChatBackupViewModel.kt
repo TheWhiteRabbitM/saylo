@@ -1,5 +1,7 @@
 package io.paritytech.polkadotapp.feature_settings_impl.presentation.backup
 
+import io.paritytech.polkadotapp.tools_authentication_api.domain.BiometricsService
+import io.paritytech.polkadotapp.common.domain.privacy.SayLoPinKind
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
@@ -27,8 +29,9 @@ import javax.inject.Inject
 sealed interface ChatBackupUiState {
     data object Idle : ChatBackupUiState
 
-    /** @property hiddenChatsLeftOut hidden chats only go in the file when SayLo was opened with their PIN. */
-    data class AskNewPassword(val hiddenChatsLeftOut: Boolean) : ChatBackupUiState
+    data object AskPin : ChatBackupUiState
+
+    data object AskNewPassword : ChatBackupUiState
 
     data object AskFilePassword : ChatBackupUiState
 
@@ -49,6 +52,7 @@ class ChatBackupViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val backup: ChatBackupUseCase,
     private val privacy: SayLoPrivacy,
+    private val biometricsService: BiometricsService,
 ) : BaseViewModel() {
     private class PendingSave(val password: String, val includeHiddenChats: Boolean)
 
@@ -68,9 +72,24 @@ class ChatBackupViewModel @Inject constructor(
         }
     }
 
+    /** The file holds the chats and the key they are written to, so an open SayLo is not enough to make one. */
     fun onSaveClick() {
-        val hiddenChatsLeftOut = privacy.mode.value == SayLoSessionMode.NORMAL && privacy.settings.value.hasHiddenPin
-        mutableState.value = ChatBackupUiState.AskNewPassword(hiddenChatsLeftOut)
+        if (privacy.hasOwnLock()) {
+            mutableState.value = ChatBackupUiState.AskPin
+        } else {
+            viewModelScope.launch {
+                biometricsService.performOneTimeAuthentication().onAuthenticated { mutableState.value = ChatBackupUiState.AskNewPassword }
+            }
+        }
+    }
+
+    fun checkPin(pin: String): Boolean {
+        val accepted = if (privacy.mode.value == SayLoSessionMode.DECOY) setOf(SayLoPinKind.PANIC) else setOf(SayLoPinKind.MAIN, SayLoPinKind.HIDDEN)
+        return privacy.confirmPin(pin, accepted) != null
+    }
+
+    fun onPinConfirmed() {
+        mutableState.value = ChatBackupUiState.AskNewPassword
     }
 
     /** @return true when the place for the file should now be chosen. */

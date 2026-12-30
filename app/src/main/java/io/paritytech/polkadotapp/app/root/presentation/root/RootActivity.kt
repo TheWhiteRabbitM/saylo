@@ -1,5 +1,9 @@
 package io.paritytech.polkadotapp.app.root.presentation.root
 
+import io.paritytech.polkadotapp.tools_authentication_api.domain.BiometricEnrollmentChangedException
+import androidx.core.view.isInvisible
+import androidx.core.view.children
+import androidx.core.view.WindowCompat
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.groups.compose.GroupJoinHost
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.drop.SecretDropHost
 import io.paritytech.polkadotapp.app.root.presentation.root.compose.SayLoLockOverlay
@@ -97,6 +101,8 @@ class RootActivity : AppCompatActivity(R.layout.activity_root) {
         supportFragmentManager.findFragmentById(R.id.rootNavHost) as NavHostFragment
     }
 
+    private var lockOverlay: View? = null
+
     private val navController: NavController by lazy(LazyThreadSafetyMode.NONE) {
         navHostFragment.navController
     }
@@ -106,6 +112,7 @@ class RootActivity : AppCompatActivity(R.layout.activity_root) {
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
         )
+        intent?.dropNavigationExtras()
 
         super.onCreate(savedInstanceState)
 
@@ -151,6 +158,7 @@ class RootActivity : AppCompatActivity(R.layout.activity_root) {
     private fun followLockMode() {
         sayLoPrivacy.mode.observeWhenCreated { mode ->
             AppCover.isCovered = mode == SayLoSessionMode.LOCKED
+            coverScreens(mode == SayLoSessionMode.LOCKED)
             if (mode == SayLoSessionMode.DECOY) showNothingOpenedBefore()
         }
     }
@@ -164,6 +172,15 @@ class RootActivity : AppCompatActivity(R.layout.activity_root) {
     override fun onStart() {
         super.onStart()
         sayLoPrivacy.onAppForegrounded()
+        coverScreens(sayLoPrivacy.mode.value == SayLoSessionMode.LOCKED)
+    }
+
+    // Not only drawn over: what is behind the lock must not reach the screen reader or a keyboard either.
+    private fun coverScreens(isLocked: Boolean) {
+        findViewById<ViewGroup>(android.R.id.content).children
+            .filter { it !== lockOverlay }
+            .forEach { it.isInvisible = isLocked }
+        if (isLocked) WindowCompat.getInsetsController(window, window.decorView).hide(WindowInsetsCompat.Type.ime())
     }
 
     override fun onStop() {
@@ -192,7 +209,7 @@ class RootActivity : AppCompatActivity(R.layout.activity_root) {
     }
 
     private fun setupLockOverlay() {
-        val composeView = ComposeView(this).apply {
+        lockOverlay = ComposeView(this).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
                 val mode by sayLoPrivacy.mode.collectAsStateWithLifecycle()
@@ -207,16 +224,18 @@ class RootActivity : AppCompatActivity(R.layout.activity_root) {
                             scope.launch {
                                 biometricsService.performBiometricOnlyAuthentication()
                                     .onSuccess { sayLoPrivacy.unlockWithBiometrics() }
+                                    .onFailure { if (it is BiometricEnrollmentChangedException) sayLoPrivacy.setBiometricUnlock(false) }
                             }
                         },
                     )
                 }
             }
         }
-        addContentView(composeView, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        addContentView(lockOverlay, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
     }
 
     override fun onNewIntent(intent: Intent) {
+        intent.dropNavigationExtras()
         super.onNewIntent(intent)
 
         processIntent(intent, isRestored = false)
@@ -374,6 +393,12 @@ class RootActivity : AppCompatActivity(R.layout.activity_root) {
             viewModel.handleDeepLink(it)
         }
     }
+}
+
+// The navigation library obeys these from any app, and would open screens that ask for a PIN or are only for debug builds.
+private fun Intent.dropNavigationExtras() {
+    runCatching { extras?.keySet().orEmpty().filter { it.startsWith("android-support-nav") }.forEach(::removeExtra) }
+        .onFailure { replaceExtras(null as Bundle?) }
 }
 
 @get:StyleRes

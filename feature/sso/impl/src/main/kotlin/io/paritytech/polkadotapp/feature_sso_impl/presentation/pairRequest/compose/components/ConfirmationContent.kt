@@ -58,7 +58,15 @@ private fun InfoBulletsCard() {
             style = PolkadotTheme.typography.body.medium
         )
         PolkadotBulletText(
+            text = stringResource(RCommon.string.pair_request_info_hidden),
+            style = PolkadotTheme.typography.body.medium
+        )
+        PolkadotBulletText(
             text = stringResource(RCommon.string.pair_request_info_remove),
+            style = PolkadotTheme.typography.body.medium
+        )
+        PolkadotBulletText(
+            text = stringResource(RCommon.string.pair_request_info_trust),
             style = PolkadotTheme.typography.body.medium
         )
     }

@@ -1,5 +1,8 @@
 package io.paritytech.polkadotapp.feature_chats_impl.domain.shareToChat
 
+import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.SayLoGroupsExtension
+import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.SayLoGroupStore
+import io.paritytech.polkadotapp.feature_chats_impl.domain.interactors.ChatFeedInteractor
 import android.net.Uri
 import io.paritytech.polkadotapp.common.data.memory.ComputationalScope
 import io.paritytech.polkadotapp.common.utils.flatMap
@@ -14,7 +17,6 @@ import io.paritytech.polkadotapp.feature_chats_impl.domain.models.Chat
 import io.paritytech.polkadotapp.feature_chats_impl.domain.models.ChatUserInputState
 import io.paritytech.polkadotapp.feature_chats_impl.domain.models.ShareSessionId
 import io.paritytech.polkadotapp.feature_chats_impl.domain.models.SharedMedia
-import io.paritytech.polkadotapp.feature_chats_impl.domain.usecase.SendAttachmentMessageUseCase
 import io.paritytech.polkadotapp.feature_chats_impl.domain.usecase.SubscribeActiveChatsUseCase
 import io.paritytech.polkadotapp.feature_chats_impl.domain.usecase.SubscribeUserInputStateUseCase
 import io.paritytech.polkadotapp.feature_chats_impl.domain.usecase.blockingInputState
@@ -36,13 +38,20 @@ interface ShareToChatInteractor {
 
     suspend fun send(chatId: ChatId, sessionId: ShareSessionId, media: SharedMedia.Ready): Result<Unit>
 
+    /** The words of the message being forwarded, null when files are shared from another app. */
+    fun forwardedText(sessionId: ShareSessionId): String?
+
+    suspend fun sendForwardedText(chatId: ChatId, sessionId: ShareSessionId): Result<Unit>
+
     suspend fun discard(sessionId: ShareSessionId)
 }
 
 class RealShareToChatInteractor @Inject constructor(
     private val subscribeActiveChats: SubscribeActiveChatsUseCase,
     private val subscribeUserInputState: SubscribeUserInputStateUseCase,
-    private val sendAttachmentMessage: SendAttachmentMessageUseCase,
+    private val chatFeedInteractor: ChatFeedInteractor,
+    private val groupStore: SayLoGroupStore,
+    private val forwardedMessages: ForwardedMessages,
     private val contactsRepository: ContactsRepository,
     private val sharedMediaStorage: SharedMediaStorage,
 ) : ShareToChatInteractor {
@@ -53,6 +62,9 @@ class RealShareToChatInteractor @Inject constructor(
         contactsRepository.subscribeContactsWithChatRequestsByContactId(),
     ) { chats, contactsById ->
         chats.filter { chat ->
+            val groupId = SayLoGroupsExtension.groupIdOf(chat.id)
+            if (groupId != null) return@filter groupStore.get(groupId)?.left == false
+
             val contact = chat.id.contactOrNull()?.let { contactsById[it.contactAccountId] }
             contact != null && contact.blockingInputState() == null
         }
@@ -65,28 +77,48 @@ class RealShareToChatInteractor @Inject constructor(
     }
 
     override fun stageMedia(sessionId: ShareSessionId, sources: List<Uri>, declaredMimeType: String?): Flow<List<SharedMedia>> {
+        val forwarded = forwardedMessages.get(sessionId)
+
         return sources.withIndex().asFlow()
             .runningFold(emptyList<SharedMedia>()) { staged, (position, source) ->
-                staged + sharedMediaStorage.stage(sessionId, position, source, declaredMimeType)
+                staged + sharedMediaStorage.stage(
+                    sessionId = sessionId,
+                    position = position,
+                    source = source,
+                    declaredMimeType = declaredMimeType,
+                    forwardedMimeType = forwarded?.mimeType?.takeIf { forwarded.uri == source },
+                )
             }
             .onStart { sharedMediaStorage.discardOtherSessions(sessionId) }
     }
 
     override suspend fun send(chatId: ChatId, sessionId: ShareSessionId, media: SharedMedia.Ready): Result<Unit> {
+        val forwarded = forwardedMessages.get(sessionId)
+
         return sharedMediaStorage.claim(sessionId, media)
             .flatMap { localUri ->
-                sendAttachmentMessage(
+                chatFeedInteractor.sendStoredAttachment(
                     chatId = chatId,
                     localUri = localUri,
                     mimeType = media.mimeType,
                     fileSize = media.size,
-                    text = null,
+                    text = forwarded?.text,
                     replyToMessageId = null,
-                ).map { }
+                    viewOnce = false,
+                    fileName = forwarded?.fileName,
+                )
             }
     }
 
+    override fun forwardedText(sessionId: ShareSessionId): String? = forwardedMessages.get(sessionId)?.text
+
+    override suspend fun sendForwardedText(chatId: ChatId, sessionId: ShareSessionId): Result<Unit> {
+        val text = forwardedText(sessionId) ?: return Result.failure(IllegalStateException("Nothing to forward"))
+        return chatFeedInteractor.sendTextMessage(chatId, text, replyToMessageId = null)
+    }
+
     override suspend fun discard(sessionId: ShareSessionId) {
+        forwardedMessages.remove(sessionId)
         sharedMediaStorage.discard(sessionId)
     }
 }

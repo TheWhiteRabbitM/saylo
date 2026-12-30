@@ -12,7 +12,6 @@ import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessageReact
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessageReaction
 import io.paritytech.polkadotapp.feature_chats_impl.data.repository.ChatMessageRepository
 import dagger.Lazy
-import io.paritytech.polkadotapp.feature_chats_impl.data.repository.AlwaysFailCustomContentDecoder
 import io.paritytech.polkadotapp.feature_chats_impl.domain.lifecycle.SayLoMessageDeletion
 import io.paritytech.polkadotapp.feature_chats_impl.domain.lifecycle.SayLoMessageLifecycle
 import io.paritytech.polkadotapp.feature_chats_impl.domain.lifecycle.isWaitingForDelivery
@@ -26,7 +25,9 @@ import io.paritytech.polkadotapp.feature_chats_api.domain.extension.RoomMetadata
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.Attachment
 import io.paritytech.polkadotapp.common.domain.model.hexToDataByteArray
 import io.paritytech.polkadotapp.common.utils.flatMap
+import io.paritytech.polkadotapp.common.utils.logFailure
 import io.paritytech.polkadotapp.common.utils.runCancellableCatching
+import io.paritytech.polkadotapp.feature_chats_api.domain.model.SAYLO_GROUP_MARKER
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.isUser
 import io.paritytech.polkadotapp.feature_account_api.data.repository.AccountRepository
 import io.paritytech.polkadotapp.feature_chats_api.domain.extension.CreateRoomRequest
@@ -40,6 +41,7 @@ import io.paritytech.polkadotapp.feature_chats_impl.domain.ChatEngine
 import io.paritytech.polkadotapp.feature_chats_impl.domain.ChatMessageSaveConflictStrategy
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 import java.security.SecureRandom
 import java.util.UUID
@@ -203,8 +205,8 @@ class SayLoGroupService @Inject internal constructor(
         shouldDelete: (ChatMessage) -> Boolean,
     ) {
         val authorId = author?.hex() ?: myId()
-        val copies = contactsRepository.getContacts()
-            .flatMap { chatMessageRepository.getMessages(ChatId.fromContact(it.accountId), AlwaysFailCustomContentDecoder()) }
+        val chats = contactsRepository.getContacts().map { ChatId.fromContact(it.accountId) }
+        val copies = chatMessageRepository.getTextMessagesContaining(chats, SAYLO_GROUP_MARKER)
             .filter { it.carriesTextOf(groupId, messageId, authorId, isOurs = author == null) }
             .filter(shouldDelete)
         messageLifecycle.deleteNow(copies)
@@ -241,23 +243,25 @@ class SayLoGroupService @Inject internal constructor(
         val draft = SayLoPoll(group.groupId, "", "", question.trim(), cleanOptions, emptyMap())
         val local = chatEngine.sendUserMessage(chatId = groupChatId, content = ChatMessage.Content.Text(polls.render(draft)))
         val poll = SayLoPoll(group.groupId, local.id, local.id, draft.question, cleanOptions, emptyMap())
-        polls.put(poll)
-
         val envelope = envelope(SayLoGroupEnvelope.Type.POLL, group, messageId = poll.pollId, text = poll.question).copy(options = cleanOptions)
-        mutex.withLock { broadcast(group, envelope, poll.question) }
+        mutex.withLock {
+            polls.put(poll)
+            broadcast(group, envelope, poll.question)
+        }
     }
 
     fun isPoll(localMessageId: String): Boolean = polls.byLocalMessage(localMessageId) != null
 
     suspend fun vote(groupChatId: ChatId, pollLocalMessageId: String, optionIndex: Int): Result<Unit> = runCancellableCatching {
-        val group = activeGroup(groupIdOf(groupChatId))
-        val poll = polls.byLocalMessage(pollLocalMessageId) ?: error("Unknown poll")
-        val updated = polls.withVote(poll, myId(), optionIndex) ?: error("No such option")
-        polls.put(updated)
-        rerender(groupChatId, updated)
+        mutex.withLock {
+            val group = activeGroup(groupIdOf(groupChatId))
+            val poll = polls.byLocalMessage(pollLocalMessageId) ?: error("Unknown poll")
+            val updated = polls.withVote(poll, myId(), optionIndex) ?: error("No such option")
+            polls.put(updated)
+            rerender(groupChatId, updated)
 
-        val envelope = envelope(SayLoGroupEnvelope.Type.VOTE, group, messageId = poll.pollId, text = optionIndex.toString())
-        mutex.withLock { broadcast(group, envelope, "") }
+            broadcast(group, envelope(SayLoGroupEnvelope.Type.VOTE, group, messageId = poll.pollId, text = optionIndex.toString()), "")
+        }
     }
 
     suspend fun sendReaction(groupChatId: ChatId, localMessageId: String, emoji: String, added: Boolean): Result<Unit> = runCancellableCatching {
@@ -305,7 +309,53 @@ class SayLoGroupService @Inject internal constructor(
         broadcast(current, envelope(SayLoGroupEnvelope.Type.LEAVE, current), "")
     }
 
-    suspend fun onEnvelopeReceived(sender: Contact, received: ChatMessage, envelope: SayLoGroupEnvelope) = mutex.withLock {
+    /** Doing it again after a failure is harmless. */
+    suspend fun onEnvelopeReceived(sender: Contact, received: ChatMessage, envelope: SayLoGroupEnvelope): Result<Unit> {
+        // Both can take a while, and every group would have to wait.
+        runCancellableCatching { learnNames(sender.accountId, envelope) }.logFailure("Names of group members not updated")
+        runCancellableCatching { deleteCopiesOfDeleted(sender.accountId, envelope) }.logFailure("Copies of a group message not deleted")
+
+        return mutex.withLock { receive(sender, received, envelope) }
+            .logFailure("SayLo group envelope from ${sender.accountId} not handled")
+    }
+
+    private suspend fun learnNames(sender: AccountId, envelope: SayLoGroupEnvelope) {
+        val group = store.get(envelope.groupId)
+        val author = envelope.relayed?.author ?: sender.hex()
+        val isNamed = envelope.relayed == null || (group != null && author in group.members)
+        // What they wrote before we knew that they joined is about to be shown.
+        val joining = group?.early.orEmpty().map { it.author }.filter { author == group?.owner && it !in group.members }
+
+        withTimeoutOrNull(NAMES_LIMIT) {
+            (listOf(author).filter { isNamed } + joining).distinct().forEach { names.nameOf(it.toAccountId()) }
+        }
+    }
+
+    /** Only for a message we have: whatever comes after its own deletion is not kept in the first place. */
+    private suspend fun deleteCopiesOfDeleted(sender: AccountId, envelope: SayLoGroupEnvelope) {
+        val relayed = envelope.relayed
+        val carried = if (relayed == null) envelope else SayLoGroupEnvelope.parsePayload(relayed.payload) ?: return
+        if (carried.type != SayLoGroupEnvelope.Type.DELETE || carried.groupId != envelope.groupId) return
+
+        val messageId = carried.messageId ?: return
+        val authorId = relayed?.author ?: sender.hex()
+        val group = store.get(envelope.groupId)?.takeIf { !it.left && sender.hex() in it.members && authorId in it.members } ?: return
+        if (copyOf(group.groupId, messageId, authorId) == null) return
+        if (relayed != null && !signer.isSignedBy(relayed.author, relayed.payload, relayed.signature)) return
+
+        deleteEnvelopes(group.groupId, messageId, authorId.toAccountId()) { true }
+    }
+
+    private fun isDeleted(chatId: ChatId, messageId: String, author: AccountId): Boolean = messageLifecycle.isTombstoned(
+        ChatMessage.new(messageId = messageId, chatId = chatId, content = ChatMessage.Content.Text(""), origin = ChatMessageOrigin.Contact(author))
+    )
+
+    /** Our copy of what [authorId] wrote, or null when we don't have it or somebody else wrote it. */
+    private suspend fun copyOf(groupId: String, messageId: String, authorId: String): ChatMessage? =
+        chatEngine.findMessage(SayLoGroupsExtension.chatIdFor(groupId), "$groupId:$messageId")
+            ?.takeIf { (it.origin as? ChatMessageOrigin.Contact)?.contactAccountId?.hex() == authorId }
+
+    private suspend fun receive(sender: Contact, received: ChatMessage, envelope: SayLoGroupEnvelope): Result<Unit> =
         runCancellableCatching {
             val senderId = sender.accountId.hex()
             val relayed = envelope.relayed
@@ -322,8 +372,7 @@ class SayLoGroupService @Inject internal constructor(
                 group?.let { learnFrom(it, senderId, envelope) }
                 handle(senderId, received, envelope, ourId = ourIdFor(sender))
             }
-        }.onFailure { Timber.w(it, "SayLo group envelope from ${sender.accountId} dropped") }
-    }
+        }
 
     /** They were not reached at the time: their phone had not joined yet, or their SayLo was too old. */
     private suspend fun remindOfDissolving(group: SayLoGroup, sender: AccountId, receivedType: SayLoGroupEnvelope.Type) {
@@ -365,7 +414,7 @@ class SayLoGroupService @Inject internal constructor(
         }
         if (!invites.addRequest(SayLoJoinRequest(group.groupId, senderId))) return
 
-        runCancellableCatching { notifier.get().notifyJoinRequest(group.groupId, senderId, names.nameOf(sender), group.name) }
+        runCancellableCatching { notifier.get().notifyJoinRequest(group.groupId, senderId, names.cachedNameOf(sender), group.name) }
             .onFailure { Timber.w(it, "Request to join not notified") }
     }
 
@@ -388,11 +437,13 @@ class SayLoGroupService @Inject internal constructor(
 
         val isBlocked = contactsRepository.getBlockedContacts().any { it.accountId.hex() == relayed.author }
         if (relayed.author == myId() || isBlocked) return
-        if (!store.receiveOnce(carried.uniqueId ?: return)) return
+        val uniqueId = carried.uniqueId ?: return
+        if (store.wasReceived(relayed.author, uniqueId)) return
         // Should we become contacts one day, we already know that their client understands groups.
         if (relayed.author in group.members) store.put(group.copy(ready = group.ready + relayed.author))
 
         handle(relayed.author, received, carried, ourId = myId())
+        store.markReceived(relayed.author, uniqueId)
     }
 
     private suspend fun passOn(group: SayLoGroup, relayed: SayLoGroupEnvelope.Relayed, carried: SayLoGroupEnvelope) {
@@ -421,7 +472,7 @@ class SayLoGroupService @Inject internal constructor(
         // We left it ourselves: coming back takes another yes.
         if (before.left && !before.removed && !before.dissolved) {
             val isNews = invites.receivedFrom(before.groupId) != null ||
-                (envelope.type == SayLoGroupEnvelope.Type.INVITE && authorId == before.owner && envelope.revision > before.revision)
+                (envelope.type == SayLoGroupEnvelope.Type.INVITE && authorId == before.owner && isNewer(envelope.revision, before.revision))
             if (isNews) receiveInvite(authorId, envelope, ourId)
             return
         }
@@ -429,7 +480,7 @@ class SayLoGroupService @Inject internal constructor(
         val known = adoptOwnerChange(before, authorId, envelope, ourId)
         if (known.left) return
         if (authorId !in known.members) {
-            if (envelope.type in EARLY_TYPES) keepForLater(known, authorId, envelope)
+            if (envelope.type in MESSAGE_TYPES || envelope.type in FOLLOW_UP_TYPES) keepForLater(known, authorId, envelope)
             return
         }
 
@@ -440,30 +491,35 @@ class SayLoGroupService @Inject internal constructor(
             SayLoGroupEnvelope.Type.MESSAGE -> {
                 val text = envelope.text ?: return
                 saveReceived(known, author, received, envelope) { authorName -> ChatMessage.Content.Text("$authorName\n$text") }
+                handleFollowUps(known.groupId, envelope.messageId, ourId)
             }
 
             SayLoGroupEnvelope.Type.MEDIA -> {
                 val media = envelope.media ?: return
-                val copy = saveReceived(known, author, received, envelope) { authorName ->
+                saveReceived(known, author, received, envelope) { authorName ->
                     ChatMessage.Content.RichText("$authorName\n${envelope.text.orEmpty()}", listOf(media))
-                } ?: return
-                download(copy, media)
+                }
+                envelope.messageId?.let { copyOf(known.groupId, it, authorId) }?.let { downloadOnce(it) }
+                handleFollowUps(known.groupId, envelope.messageId, ourId)
             }
 
             SayLoGroupEnvelope.Type.POLL -> {
                 val pollId = envelope.messageId ?: return
                 val question = envelope.text ?: return
-                if (envelope.options.size < 2 || polls.byPollId(known.groupId, pollId) != null) return
+                if (envelope.options.size < 2) return
 
-                val poll = SayLoPoll(known.groupId, pollId, "${known.groupId}:$pollId", question, envelope.options, emptyMap())
-                polls.put(poll)
+                val copyId = "${known.groupId}:$pollId"
+                val existing = polls.byPollId(known.groupId, pollId)
+                if (existing != null && (existing.localMessageId != copyId || chatEngine.findMessage(chatId, copyId) != null)) return
+                val poll = existing ?: SayLoPoll(known.groupId, pollId, copyId, question, envelope.options, emptyMap()).also(polls::put)
                 saveReceived(known, author, received, envelope) { authorName ->
                     ChatMessage.Content.Text("$authorName\n" + polls.render(poll))
                 }
+                handleFollowUps(known.groupId, pollId, ourId)
             }
 
             SayLoGroupEnvelope.Type.VOTE -> {
-                val poll = envelope.messageId?.let { polls.byPollId(known.groupId, it) } ?: return
+                val poll = envelope.messageId?.let { polls.byPollId(known.groupId, it) } ?: return keepForLater(known, authorId, envelope)
                 val updated = envelope.text?.toIntOrNull()?.let { polls.withVote(poll, authorId, it) } ?: return
                 polls.put(updated)
                 rerender(chatId, updated)
@@ -472,7 +528,8 @@ class SayLoGroupService @Inject internal constructor(
             SayLoGroupEnvelope.Type.REACT,
             SayLoGroupEnvelope.Type.UNREACT -> {
                 val emoji = envelope.text?.take(16) ?: return
-                val localId = envelope.messageId?.let { localIdFor(chatId, known.groupId, it) } ?: return
+                val messageId = envelope.messageId ?: return
+                val localId = localIdFor(chatId, known.groupId, messageId) ?: return keepForLater(known, authorId, envelope)
                 val reaction = ChatMessageReaction(
                     messageId = localId,
                     content = ChatMessageReactionContent(emoji),
@@ -489,25 +546,38 @@ class SayLoGroupService @Inject internal constructor(
             SayLoGroupEnvelope.Type.EDIT -> {
                 val text = envelope.text ?: return
                 val copyId = "${known.groupId}:${envelope.messageId ?: return}"
-                val copy = chatEngine.findMessage(chatId, copyId) ?: return
-                if ((copy.origin as? ChatMessageOrigin.Contact)?.contactAccountId?.hex() != authorId) return
+                val message = chatEngine.findMessage(chatId, copyId)
+                if (message == null) {
+                    if (!isDeleted(chatId, copyId, author)) keepForLater(known, authorId, envelope)
+                    return
+                }
+                if ((message.origin as? ChatMessageOrigin.Contact)?.contactAccountId?.hex() != authorId) return
+                // An edited text would hide the votes.
+                if (polls.byLocalMessage(copyId) != null) return
 
-                val newText = "${names.nameOf(author)}\n$text"
-                val content = when (val old = copy.content) {
+                val newText = "${names.cachedNameOf(author)}\n$text"
+                val content = when (val old = message.content) {
                     is ChatMessage.Content.RichText -> ChatMessage.Content.RichText(newText, old.attachments)
                     else -> ChatMessage.Content.Text(newText)
                 }
-                chatEngine.updateMessageContent(chatId, copyId, content)
+                chatEngine.saveRevision(
+                    messageId = copyId,
+                    content = content,
+                    chatId = chatId,
+                    timestamp = received?.timestamp ?: System.currentTimeMillis(),
+                )
             }
 
             SayLoGroupEnvelope.Type.DELETE -> {
                 val messageId = envelope.messageId ?: return
+                if (received == null && copyOf(known.groupId, messageId, authorId) != null) {
+                    deleteEnvelopes(known.groupId, messageId, author) { true }
+                }
                 messageDeletion.onDeletionReceived(
                     chatId = chatId,
                     messageId = "${known.groupId}:$messageId",
                     editor = ChatMessageOrigin.Contact(author),
                 )
-                deleteEnvelopes(known.groupId, messageId, author) { true }
             }
 
             SayLoGroupEnvelope.Type.LEAVE -> {
@@ -540,7 +610,8 @@ class SayLoGroupService @Inject internal constructor(
 
     /**
      * Somebody wants us in a group. Answering tells its members which of them we have a chat with, so nothing is sent
-     * until the user agrees. A JOIN can overtake the owner's INVITE when there are 3+ members, so both may introduce a group.
+     * until the user agrees. A JOIN can overtake the owner's INVITE when there are 3+ members, and members invite whoever
+     * has not answered yet: what they say is only remembered, and the user is asked when the owner invites us.
      */
     private suspend fun receiveInvite(senderId: String, envelope: SayLoGroupEnvelope, ourId: String) {
         val waiting = invites.receivedFrom(envelope.groupId)
@@ -549,28 +620,49 @@ class SayLoGroupService @Inject internal constructor(
             return
         }
 
+        val introduced = invites.introducedTo(envelope.groupId)
+        if (envelope.type == SayLoGroupEnvelope.Type.DISSOLVE) {
+            if (introduced != null && introduced.isSpokenForBy(senderId)) invites.removeIntroduced(envelope.groupId)
+            return
+        }
+
         val isIntroduction = envelope.type == SayLoGroupEnvelope.Type.INVITE || envelope.type == SayLoGroupEnvelope.Type.JOIN
         if (!isIntroduction || senderId !in envelope.members || !envelope.isForUs(ourId)) return
         if (contactsRepository.getBlockedContacts().any { it.accountId.hex() == senderId }) return
+
+        val isFromOwner = envelope.type == SayLoGroupEnvelope.Type.INVITE &&
+            senderId == (envelope.owner ?: SayLoGroup.ownerOfOldGroup(envelope.members))
+        if (!isFromOwner) {
+            val payload = envelope.toPayload()
+            val updated = introduced?.takeIf { it.inviter != senderId }?.let { it.copy(heard = it.heard + (senderId to payload)) }
+            invites.putIntroduced(updated ?: SayLoGroupInvite(envelope.groupId, senderId, payload, introduced?.heard.orEmpty()))
+            return
+        }
+        val heard = introduced?.let { it.heard + (it.inviter to it.payload) }.orEmpty() - senderId
 
         val isAnswer = envelope.type == SayLoGroupEnvelope.Type.INVITE &&
             envelope.owner == senderId &&
             invites.takeAsked(SayLoAskedGroup(senderId, envelope.name))
         if (isAnswer) {
-            enterGroup(senderId, envelope, heard = emptyMap())
+            enterGroup(senderId, envelope, heard)
+            invites.removeIntroduced(envelope.groupId)
             return
         }
 
-        val invite = SayLoGroupInvite(envelope.groupId, senderId, envelope.toPayload(), heard = emptyMap())
+        val invite = SayLoGroupInvite(envelope.groupId, senderId, envelope.toPayload(), heard)
         if (!invites.addReceived(invite)) return
+        invites.removeIntroduced(envelope.groupId)
         runCancellableCatching {
-            notifier.get().notifyGroupInvite(envelope.groupId, senderId.toAccountId(), names.nameOf(senderId.toAccountId()), envelope.name)
+            notifier.get().notifyGroupInvite(envelope.groupId, senderId.toAccountId(), names.cachedNameOf(senderId.toAccountId()), envelope.name)
         }.onFailure { Timber.w(it, "Group invite not notified") }
     }
 
+    private fun SayLoGroupInvite.isSpokenForBy(member: String): Boolean =
+        member == inviter || member == SayLoGroupEnvelope.parsePayload(payload)?.owner
+
     private suspend fun updateInvite(waiting: SayLoGroupInvite, senderId: String, envelope: SayLoGroupEnvelope, ourId: String) {
         val current = SayLoGroupEnvelope.parsePayload(waiting.payload) ?: return invites.removeReceived(waiting.groupId)
-        val speaksForGroup = senderId == waiting.inviter || senderId == current.owner
+        val speaksForGroup = waiting.isSpokenForBy(senderId)
 
         when (envelope.type) {
             SayLoGroupEnvelope.Type.DISSOLVE -> if (speaksForGroup) invites.removeReceived(waiting.groupId)
@@ -578,7 +670,7 @@ class SayLoGroupService @Inject internal constructor(
             SayLoGroupEnvelope.Type.INVITE,
             SayLoGroupEnvelope.Type.UPDATE,
             SayLoGroupEnvelope.Type.JOIN -> {
-                val isNewer = speaksForGroup && envelope.type != SayLoGroupEnvelope.Type.JOIN && envelope.revision > current.revision
+                val isNewer = speaksForGroup && envelope.type != SayLoGroupEnvelope.Type.JOIN && isNewer(envelope.revision, current.revision)
                 when {
                     isNewer && !envelope.isForUs(ourId) -> invites.removeReceived(waiting.groupId)
                     isNewer && senderId in envelope.members -> invites.updateReceived(waiting.copy(inviter = senderId, payload = envelope.toPayload()))
@@ -630,7 +722,7 @@ class SayLoGroupService @Inject internal constructor(
             members = envelope.members,
             ready = answers.keys,
             owner = envelope.owner ?: SayLoGroup.ownerOfOldGroup(envelope.members),
-            revision = envelope.revision,
+            revision = envelope.revision.takeIf(::isPlausible) ?: 0L,
         ).copy(reach = answers.mapNotNull { (member, answer) -> answer?.reach?.let { member to it } }.toMap())
     }
 
@@ -645,7 +737,7 @@ class SayLoGroupService @Inject internal constructor(
         if (group.dissolved) return group
         val isInvitedBack = group.left && envelope.type == SayLoGroupEnvelope.Type.INVITE
         if (group.left && !isInvitedBack) return group
-        if (authorId != group.owner || envelope.revision <= group.revision) return group
+        if (authorId != group.owner || !isNewer(envelope.revision, group.revision)) return group
 
         val changed = group.changedByOwner(envelope.name, envelope.members, envelope.owner ?: group.owner, envelope.revision)
             .copy(description = envelope.description ?: group.description)
@@ -663,7 +755,23 @@ class SayLoGroupService @Inject internal constructor(
     }
 
     private fun keepForLater(group: SayLoGroup, authorId: String, envelope: SayLoGroupEnvelope) {
-        store.put(group.copy(early = (group.early + EarlyGroupMessage(authorId, envelope.toPayload())).takeLast(MAX_EARLY)))
+        // The new text of a vanishing message would outlive it if the message never came.
+        if (envelope.type == SayLoGroupEnvelope.Type.EDIT && isTransient(envelope.text)) return
+        store.put(group.withEarly(EarlyGroupMessage(authorId, envelope.toPayload())))
+    }
+
+    /** Edits, reactions and votes that overtook the message they are about. */
+    private suspend fun handleFollowUps(groupId: String, messageId: String?, ourId: String) {
+        val group = store.get(groupId) ?: return
+        val due = group.early.filter { early ->
+            early.author in group.members &&
+                SayLoGroupEnvelope.parsePayload(early.payload)?.let { it.type in FOLLOW_UP_TYPES && it.messageId == messageId } == true
+        }
+        if (due.isEmpty()) return
+        store.put(group.copy(early = group.early - due.toSet()))
+        // The message itself may have been deleted before it got here.
+        if (messageId == null || localIdFor(SayLoGroupsExtension.chatIdFor(groupId), groupId, messageId) == null) return
+        due.forEach { early -> SayLoGroupEnvelope.parsePayload(early.payload)?.let { handle(early.author, null, it, ourId) } }
     }
 
     private suspend fun handleEarly(group: SayLoGroup, ourId: String) {
@@ -679,12 +787,12 @@ class SayLoGroupService @Inject internal constructor(
         received: ChatMessage?,
         envelope: SayLoGroupEnvelope,
         content: (authorName: String) -> ChatMessage.Content,
-    ): ChatMessage? {
-        val messageId = envelope.messageId ?: return null
+    ) {
+        val messageId = envelope.messageId ?: return
         ensureRoom(group)
 
         val chatId = SayLoGroupsExtension.chatIdFor(group.groupId)
-        val authorName = names.nameOf(author)
+        val authorName = names.cachedNameOf(author)
         val copy = ChatMessage.new(
             messageId = "${group.groupId}:$messageId",
             chatId = chatId,
@@ -693,15 +801,22 @@ class SayLoGroupService @Inject internal constructor(
             status = ChatMessage.Status.NEW,
             replyToMessageId = envelope.replyTo?.let { localIdFor(chatId, group.groupId, it) },
         )
-        if (!chatEngine.saveMessage(copy, onConflict = ChatMessageSaveConflictStrategy.IGNORE)) return null
+        if (!chatEngine.saveMessage(copy, onConflict = ChatMessageSaveConflictStrategy.IGNORE)) {
+            // Its author took it back before it got here.
+            if (received != null && messageLifecycle.isTombstoned(copy)) messageLifecycle.expireIn(received.id, RECEIVED_CARRIER_LIFETIME)
+            return
+        }
 
         envelope.text?.let(SayLoMessageMeta::extract)?.let { messageLifecycle.track(copy, it, incoming = true) }
         runCancellableCatching { notifier.get().notifyGroupMessage(chatId, group.name, copy, sentAt = received?.timestamp ?: copy.timestamp) }
             .onFailure { Timber.w(it, "Group message not notified") }
-        return copy
     }
 
-    private suspend fun download(message: ChatMessage, media: Attachment.Hosted) {
+    private suspend fun downloadOnce(message: ChatMessage) {
+        val attachment = (message.content as? ChatMessage.Content.RichText)?.attachments?.firstOrNull()
+        val media = (attachment as? Attachment.Hosted)?.takeIf { it.uri == null } ?: return
+        if (fileDownloadRepository.isQueued(message.id)) return
+
         fileDownloadRepository.addDownloadToQueue(
             FileDownload.new(
                 messageId = message.id,
@@ -893,7 +1008,15 @@ class SayLoGroupService @Inject internal constructor(
     private fun activeGroup(groupId: String): SayLoGroup = store.get(groupId)?.takeIf { !it.left } ?: error("Unknown group $groupId")
 
     // A clock value rather than a counter: a group restored from a backup has lost count.
-    private fun nextRevision(current: Long): Long = maxOf(System.currentTimeMillis() / 1000, current + 1)
+    private fun nextRevision(current: Long): Long = maxOf(now(), (current.takeIf(::isPlausible) ?: 0L) + 1)
+
+    /** One from far in the future would keep every later owner from changing the group. */
+    private fun isPlausible(revision: Long): Boolean = revision <= now() + MAX_CLOCK_DIFFERENCE.inWholeSeconds
+
+    private fun isNewer(revision: Long, known: Long): Boolean =
+        isPlausible(revision) && revision > (known.takeIf(::isPlausible) ?: 0L)
+
+    private fun now(): Long = System.currentTimeMillis() / 1000
 
     private fun inviteLine(group: SayLoGroup) = context.getString(RCommon.string.saylo_group_invite_line, group.name)
 
@@ -915,11 +1038,12 @@ internal fun AccountId.hex(): String = toString().lowercase()
 internal fun String.toAccountId(): AccountId = hexToDataByteArray()
 
 private const val MAX_PENDING = 100
-private const val MAX_EARLY = 50
 private const val MAX_DESCRIPTION = 500
 
 private val RECEIVED_CARRIER_LIFETIME = 1.minutes
 private val VIEW_ONCE_CARRIER_LIFETIME = 1.days
+private val MAX_CLOCK_DIFFERENCE = 1.days
+private val NAMES_LIMIT = 10.seconds
 
 private val TEXT_CARRIERS = setOf(
     SayLoGroupEnvelope.Type.MESSAGE,
@@ -928,7 +1052,16 @@ private val TEXT_CARRIERS = setOf(
     SayLoGroupEnvelope.Type.POLL,
 )
 
-private val EARLY_TYPES = setOf(SayLoGroupEnvelope.Type.MESSAGE, SayLoGroupEnvelope.Type.MEDIA, SayLoGroupEnvelope.Type.POLL)
+private val MESSAGE_TYPES = setOf(SayLoGroupEnvelope.Type.MESSAGE, SayLoGroupEnvelope.Type.MEDIA, SayLoGroupEnvelope.Type.POLL)
+
+/** About a message that has to be here first. */
+private val FOLLOW_UP_TYPES = setOf(
+    SayLoGroupEnvelope.Type.EDIT,
+    SayLoGroupEnvelope.Type.DELETE,
+    SayLoGroupEnvelope.Type.REACT,
+    SayLoGroupEnvelope.Type.UNREACT,
+    SayLoGroupEnvelope.Type.VOTE,
+)
 
 private val RELAYED_TYPES = SayLoGroupEnvelope.Type.entries.toSet() -
     setOf(SayLoGroupEnvelope.Type.ASK, SayLoGroupEnvelope.Type.RELAY, SayLoGroupEnvelope.Type.INVITE, SayLoGroupEnvelope.Type.JOIN)

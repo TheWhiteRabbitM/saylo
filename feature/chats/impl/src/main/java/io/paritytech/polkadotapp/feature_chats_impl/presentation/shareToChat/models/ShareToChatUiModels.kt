@@ -38,6 +38,7 @@ data class ShareRecipientUiModel(
 data class ShareConfirmationUiState(
     val recipient: ShareRecipientUiModel,
     val media: ImmutableList<SharedMediaUiModel>,
+    val text: String?,
     val notices: ImmutableList<ShareNoticeUiModel>,
     val sendAction: ShareSendActionUiModel,
 )
@@ -48,6 +49,7 @@ data class SharedMediaUiModel(
     val previewUri: Uri?,
     val isVideo: Boolean,
     val status: SharedMediaStatus,
+    val isDocument: Boolean = false,
 )
 
 enum class SharedMediaStatus {

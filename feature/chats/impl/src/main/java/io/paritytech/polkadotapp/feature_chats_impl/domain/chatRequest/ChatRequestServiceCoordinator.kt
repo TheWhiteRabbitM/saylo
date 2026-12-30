@@ -1,5 +1,7 @@
 package io.paritytech.polkadotapp.feature_chats_impl.domain.chatRequest
 
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.Mutex
 import io.paritytech.polkadotapp.common.utils.CoroutineDispatchers
 import io.paritytech.polkadotapp.common.utils.logFailure
 import io.paritytech.polkadotapp.feature_account_api.data.repository.AccountRepository
@@ -20,9 +22,14 @@ class RealChatRequestServiceCoordinator @Inject constructor(
     private val incomingRequestService: IncomingChatRequestService,
     private val coroutineDispatchers: CoroutineDispatchers,
 ) : ChatRequestServiceCoordinator {
-    override suspend fun runChatRequestServices() = withContext(coroutineDispatchers.io) {
-        runWalletAccountServices()
-        runCandidateAccountServices()
+    // The open app and the background connection both ask for these. The second one waits and takes over when the first stops.
+    private val running = Mutex()
+
+    override suspend fun runChatRequestServices() = running.withLock {
+        withContext(coroutineDispatchers.io) {
+            runWalletAccountServices()
+            runCandidateAccountServices()
+        }
     }
 
     private suspend fun CoroutineScope.runWalletAccountServices() {

@@ -8,6 +8,7 @@ import io.paritytech.polkadotapp.feature_chats_impl.data.hop.anyChatId
 import io.paritytech.polkadotapp.feature_chats_impl.data.notifications.ChatNotificationPayloadEncoder
 import io.paritytech.polkadotapp.feature_chats_impl.data.repository.ChatMessageRepository
 import io.paritytech.polkadotapp.feature_chats_impl.domain.ChatEngine
+import io.paritytech.polkadotapp.feature_chats_impl.domain.ChatMessagePlacement
 import io.paritytech.polkadotapp.feature_chats_impl.domain.seen.SeenMessageProvider
 import io.paritytech.polkadotapp.feature_chats_impl.domain.usecase.SyncContactUsernameUseCase
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.CommunicationSession
@@ -16,6 +17,8 @@ import io.paritytech.polkadotapp.test_shared.any
 import io.paritytech.polkadotapp.test_shared.capture
 import io.paritytech.polkadotapp.test_shared.eq
 import io.paritytech.polkadotapp.test_shared.whenever
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -24,14 +27,17 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.mockito.ArgumentCaptor
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.verify
 import kotlin.reflect.KClass
+import kotlin.time.Duration.Companion.seconds
 
 class RealContactChatSessionTest {
     private val contactAccountId = ByteArray(32) { 1 }.intoAccountId()
@@ -40,6 +46,7 @@ class RealContactChatSessionTest {
     private val chatMessageRepository = mock(ChatMessageRepository::class.java)
     private val chatEngine = mock(ChatEngine::class.java)
     private val syncContactUsernameUseCase = mock(SyncContactUsernameUseCase::class.java)
+    private val incomingChatMessageProcessor = mock(IncomingChatMessageProcessor::class.java)
     private val communicationSession = mock(CommunicationSession::class.java)
     private val sessionEvents = MutableSharedFlow<CommunicationSessionEvent>(replay = 1)
 
@@ -82,6 +89,36 @@ class RealContactChatSessionTest {
         )
     }
 
+    @Test
+    fun `a request counts as handled once its messages were processed`() = runBlocking<Unit> {
+        startSession()
+
+        assertTrue(receiveMessages().isSuccess)
+
+        verify(incomingChatMessageProcessor).processRaw(eq(contactAccountId), any(), eq(ChatMessagePlacement.Latest))
+    }
+
+    @Test
+    fun `a request whose messages could not be processed is reported, and the next one still arrives`() = runBlocking<Unit> {
+        whenever(incomingChatMessageProcessor.processRaw(eq(contactAccountId), any(), eq(ChatMessagePlacement.Latest)))
+            .thenThrow(IllegalStateException("disk full"))
+            .thenThrow(CancellationException("a timeout inside a handler"))
+            .thenReturn(Unit)
+        startSession()
+
+        assertTrue(receiveMessages().isFailure)
+        assertTrue(receiveMessages().isFailure)
+        assertTrue(receiveMessages().isSuccess)
+    }
+
+    private suspend fun receiveMessages(): Result<Unit> {
+        val handled = CompletableDeferred<Result<Unit>>()
+        sessionEvents.emit(
+            CommunicationSessionEvent.NewMessagesReceived("request", listOf(byteArrayOf(1)), onHandled = { handled.complete(it) })
+        )
+        return withTimeout(5.seconds) { handled.await() }
+    }
+
     private fun startSession() {
         val contact = mock(Contact::class.java)
         whenever(contact.accountId).thenReturn(contactAccountId)
@@ -95,7 +132,7 @@ class RealContactChatSessionTest {
             callbacks = mock(ChatSessionCallbacks::class.java),
             chatEngine = chatEngine,
             syncContactUsernameUseCase = syncContactUsernameUseCase,
-            incomingChatMessageProcessor = mock(IncomingChatMessageProcessor::class.java),
+            incomingChatMessageProcessor = incomingChatMessageProcessor,
             notificationPayloadEncoder = mock(ChatNotificationPayloadEncoder::class.java),
             seenMessageProvider = mock(SeenMessageProvider::class.java),
             transientMessageProcessor = mock(TransientMessageProcessor::class.java),

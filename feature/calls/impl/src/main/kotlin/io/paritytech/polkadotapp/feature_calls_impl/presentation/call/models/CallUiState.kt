@@ -17,6 +17,7 @@ sealed interface CallUiState {
 
     data class InProgress(
         val duration: Duration,
+        val isReconnecting: Boolean,
         val cameraOn: Boolean,
         val micMuted: Boolean,
         val audioDevices: ImmutableList<AudioDeviceUiModel>,
@@ -29,6 +30,8 @@ sealed interface CallUiState {
     sealed interface Terminal : CallUiState
 
     data object Ended : Terminal
+
+    data object NoAnswer : Terminal
 
     data object Failed : Terminal
 }

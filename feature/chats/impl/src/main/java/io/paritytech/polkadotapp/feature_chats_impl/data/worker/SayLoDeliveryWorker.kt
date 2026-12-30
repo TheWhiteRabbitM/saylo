@@ -62,8 +62,10 @@ class SayLoDeliveryWorker @AssistedInject constructor(
 
     private suspend fun writeDueMessages(): Boolean = scheduledMessages.due(System.currentTimeMillis()).map { message ->
         runCancellableCatching {
-            chatFeedInteractor.sendTextMessage(scheduledMessages.chatIdOf(message), message.text, replyToMessageId = null)
-            scheduledMessages.remove(message)
+            if (scheduledMessages.isPending(message)) {
+                chatFeedInteractor.sendTextMessage(scheduledMessages.chatIdOf(message), message.text, message.replyTo).getOrThrow()
+                scheduledMessages.remove(message)
+            }
         }.onFailure { Timber.w(it, "sayloDelivery: scheduled message not written") }.isSuccess
     }.all { it }
 

@@ -1,5 +1,7 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.groups
 
+import io.paritytech.polkadotapp.common.presentation.ui.errors.UnexpectedPresentationError
+import io.paritytech.polkadotapp.common.utils.logFailure
 import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.hex
 import androidx.compose.runtime.Immutable
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -136,5 +138,7 @@ class GroupsViewModel @Inject constructor(
 
     fun onLeaveGroup(group: GroupItemUiModel) = launchUnit {
         interactor.leaveGroup(group.groupId)
+            .logFailure("Group not left")
+            .onFailure { showPresentationError(UnexpectedPresentationError(it)) }
     }
 }

@@ -26,6 +26,8 @@ class RealBiometricsService @Inject constructor(
 
     override suspend fun performBiometricOnlyAuthentication(): Result<Unit> = promptOnce(authMethod::authenticateWithBiometricOnly)
 
+    override fun trustEnrolledBiometrics() = authMethod.trustEnrolledBiometrics()
+
     private suspend fun promptOnce(authenticate: suspend () -> Result<Unit>): Result<Unit> {
         if (!authMutex.tryLock()) {
             return Result.failure(AuthenticationCancelledException("Another authentication is in progress"))

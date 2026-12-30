@@ -58,6 +58,7 @@ class CallNotificationManager(private val context: Context, private val privacy:
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setStyle(callStyle)
+            .setContentIntent(fullScreenPendingIntent)
             .setFullScreenIntent(fullScreenPendingIntent, true)
             .build()
 

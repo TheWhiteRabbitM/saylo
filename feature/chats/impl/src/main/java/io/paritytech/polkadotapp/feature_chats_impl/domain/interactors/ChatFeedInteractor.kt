@@ -1,5 +1,13 @@
 package io.paritytech.polkadotapp.feature_chats_impl.domain.interactors
 
+import io.paritytech.polkadotapp.feature_chats_impl.utils.isAudio
+import io.paritytech.polkadotapp.feature_chats_api.domain.model.Attachment
+import io.paritytech.polkadotapp.feature_chats_impl.domain.shareToChat.ForwardedMessages
+import io.paritytech.polkadotapp.feature_chats_impl.domain.shareToChat.ForwardedMessage
+import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoFileName
+import io.paritytech.polkadotapp.feature_chats_impl.domain.models.GroupClosedReason
+import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.SayLoGroupStore
+import io.paritytech.polkadotapp.feature_chats_impl.domain.scheduled.ScheduledMessage
 import io.paritytech.polkadotapp.feature_chats_impl.domain.pinned.SayLoPinnedChats
 import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.hex
 import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoPeerStore
@@ -114,6 +122,8 @@ class ChatFeedInteractor @Inject internal constructor(
     private val callNotice: SayLoCallNotice,
     private val realChatSigners: RealContactChatSigners,
     private val scheduledMessages: SayLoScheduledMessages,
+    private val groupStore: SayLoGroupStore,
+    private val forwardedMessages: ForwardedMessages,
     private val accountRepository: AccountRepository,
     private val chatMessageRepository: ChatMessageRepository,
     private val chatDraftRepository: ChatDraftRepository,
@@ -226,20 +236,33 @@ class ChatFeedInteractor @Inject internal constructor(
         text: String,
         replyToMessageId: ChatMessageId?,
         viewOnce: Boolean = false,
-    ) {
-        if (SayLoGroupsExtension.groupIdOf(chatId) != null) {
-            val vote = text.trim().toIntOrNull()
-            if (replyToMessageId != null && vote != null && groupService.isPoll(replyToMessageId)) {
-                groupService.vote(chatId, replyToMessageId, vote - 1).getOrElse { Timber.w(it, "Vote not sent") }
-                return
-            }
-            val meta = messageLifecycle.outgoingMeta(chatId, viewOnce)
-            groupService.sendText(chatId, SayLoMessageMeta.append(text, meta), replyToMessageId)
-                .onSuccess { sent -> messageLifecycle.track(sent, meta, incoming = false) }
-                .onFailure { Timber.w(it, "Group message not sent") }
-            return
-        }
+    ): Result<Unit> = if (isGroup(chatId)) {
+        sendGroupTextMessage(chatId, text, replyToMessageId, viewOnce)
+    } else {
+        runCancellableCatching { sendContactTextMessage(chatId, text, replyToMessageId, viewOnce) }
+    }.logFailure("Message not sent")
 
+    private suspend fun sendGroupTextMessage(
+        chatId: ChatId,
+        text: String,
+        replyToMessageId: ChatMessageId?,
+        viewOnce: Boolean,
+    ): Result<Unit> {
+        val vote = text.trim().toIntOrNull()
+        if (replyToMessageId != null && vote != null && groupService.isPoll(replyToMessageId)) {
+            return groupService.vote(chatId, replyToMessageId, vote - 1)
+        }
+        val meta = messageLifecycle.outgoingMeta(chatId, viewOnce)
+        return groupService.sendText(chatId, SayLoMessageMeta.append(text, meta), replyToMessageId)
+            .map { sent -> messageLifecycle.track(sent, meta, incoming = false) }
+    }
+
+    private suspend fun sendContactTextMessage(
+        chatId: ChatId,
+        text: String,
+        replyToMessageId: ChatMessageId?,
+        viewOnce: Boolean,
+    ) {
         identitySigningConsent.reopenIfDeclined(chatId)
 
         val contactId = (chatId.chatVariant() as? ChatVariant.Contact)?.contactAccountId
@@ -283,7 +306,8 @@ class ChatFeedInteractor @Inject internal constructor(
     fun isChatHidden(chatId: ChatId): Boolean =
         privacy.mode.value == SayLoSessionMode.REVEALED && chatId.privacyKey() in privacy.hiddenChats.value
 
-    fun canHideChats(): Boolean = privacy.settings.value.hasHiddenPin && privacy.mode.value == SayLoSessionMode.NORMAL
+    /** Hidden chats come back only with their own PIN, so there must be one first. */
+    fun hasHiddenChatsPin(): Boolean = privacy.currentShownSettings().hasHiddenPin
 
     /** Suspends until the chat must not be on screen (hidden, or panic mode), e.g. when opened from a notification. */
     suspend fun awaitChatForbidden(chatId: ChatId) {
@@ -316,7 +340,45 @@ class ChatFeedInteractor @Inject internal constructor(
     suspend fun createPoll(chatId: ChatId, question: String, options: List<String>): Result<Unit> =
         groupService.createPoll(chatId, question, options)
 
-    fun scheduleTextMessage(chatId: ChatId, text: String, sendAt: Long) = scheduledMessages.schedule(chatId, text, sendAt)
+    fun scheduleTextMessage(chatId: ChatId, text: String, sendAt: Long, replyToMessageId: ChatMessageId?) =
+        scheduledMessages.schedule(chatId, text, sendAt, replyToMessageId)
+
+    fun scheduledMessagesOf(chatId: ChatId): List<ScheduledMessage> = scheduledMessages.of(chatId)
+
+    /** Opens the way to another chat for a message of this one; null when there is nothing left of it to send. */
+    suspend fun prepareForward(chatId: ChatId, messageId: ChatMessageId, text: String?): ForwardedMessage? {
+        val content = chatEngine.findMessage(chatId, messageId)?.content
+        val attachment = (content as? ChatMessage.Content.RichText)?.attachments?.firstOrNull()
+        val uri = attachment?.uri
+
+        return when {
+            attachment != null && uri == null -> null
+            attachment == null && text.isNullOrBlank() -> null
+            else -> ForwardedMessage(
+                text = text?.takeIf { it.isNotBlank() },
+                uri = uri,
+                mimeType = attachment?.meta?.mimeType,
+                fileName = SayLoFileName.ofMessage((content as? ChatMessage.Content.RichText)?.text)
+                    ?: (attachment?.meta as? Attachment.Meta.General)?.takeUnless { it.isAudio() }?.fileName,
+            )
+        }?.also(forwardedMessages::put)
+    }
+
+    fun cancelScheduledMessage(id: String) = scheduledMessages.cancel(id)
+
+    /** Null while the group is open, and in chats that are not groups. */
+    fun observeGroupClosed(chatId: ChatId): Flow<GroupClosedReason?> {
+        val groupId = SayLoGroupsExtension.groupIdOf(chatId) ?: return flowOfValue(null)
+        return groupStore.observe().map { groups ->
+            val group = groups[groupId]
+            when {
+                group == null -> null
+                group.dissolved -> GroupClosedReason.DISSOLVED
+                group.removed -> GroupClosedReason.REMOVED
+                else -> null
+            }
+        }.distinctUntilChanged()
+    }
 
     suspend fun sendAttachmentMessage(
         chatId: ChatId,
@@ -326,6 +388,7 @@ class ChatFeedInteractor @Inject internal constructor(
         text: String?,
         replyToMessageId: ChatMessageId?,
         viewOnce: Boolean,
+        fileName: String? = null,
     ): Result<Unit> = runCancellableCatching {
         if (fileSize > MAX_ATTACHMENT_SIZE) {
             throw FileTooLargeException(fileSize, MAX_ATTACHMENT_SIZE)
@@ -333,10 +396,31 @@ class ChatFeedInteractor @Inject internal constructor(
 
         // we have to make a copy since this uri will become unavailable once user closes the app
         // this process is quick, so we can do that right when we received original uri
-        attachmentFileStorage.copyToLocalStorage(contentUri, mimeType)
-    }.flatMap { localUri ->
-        val meta = messageLifecycle.outgoingMeta(chatId, viewOnce)
-        sendAttachmentMessageUseCase(
+        val localUri = attachmentFileStorage.copyToLocalStorage(contentUri, mimeType)
+
+        // Whoever provided the file may not have told its size.
+        val realSize = if (fileSize > InformationSize.ZERO) fileSize else attachmentFileStorage.sizeOf(localUri)
+        if (realSize > MAX_ATTACHMENT_SIZE) throw FileTooLargeException(realSize, MAX_ATTACHMENT_SIZE)
+
+        localUri to realSize
+    }.flatMap { (localUri, realSize) ->
+        sendStoredAttachment(chatId, localUri, mimeType, realSize, text, replyToMessageId, viewOnce, fileName)
+    }
+
+    /** [localUri] must already be in the app's own storage. */
+    suspend fun sendStoredAttachment(
+        chatId: ChatId,
+        localUri: Uri,
+        mimeType: String,
+        fileSize: InformationSize,
+        text: String?,
+        replyToMessageId: ChatMessageId?,
+        viewOnce: Boolean,
+        fileName: String?,
+    ): Result<Unit> {
+        val nameMeta = fileName?.let(SayLoFileName::forSending)?.let { mapOf(SayLoMessageMeta.FILE_NAME to it) }.orEmpty()
+        val meta = messageLifecycle.outgoingMeta(chatId, viewOnce) + nameMeta
+        return sendAttachmentMessageUseCase(
             chatId = chatId,
             localUri = localUri,
             mimeType = mimeType,
@@ -435,6 +519,7 @@ class ChatFeedInteractor @Inject internal constructor(
             }
             releaseChatSigner(contactChat.contactAccountId)
             pinnedChats.unpin(chatId)
+            scheduledMessages.cancelAll(chatId)
         }
     }
 
@@ -450,6 +535,7 @@ class ChatFeedInteractor @Inject internal constructor(
             .flatMap { notifyPeerLeftChat(chatId) }
             .flatMap {
                 chatId.onContact { contactChat -> releaseChatSigner(contactChat.contactAccountId) }
+                scheduledMessages.cancelAll(chatId)
                 runCancellableCatching { deleteLocalChat(chatId) }
             }
     }
@@ -497,12 +583,10 @@ class ChatFeedInteractor @Inject internal constructor(
         return chatEngine.subscribeRevisions(chatId)
     }
 
-    suspend fun sendEdit(chatId: ChatId, messageId: ChatMessageId, newText: String) {
-        chatEngine.editMessage(chatId, messageId, newText)
-        if (SayLoGroupsExtension.groupIdOf(chatId) != null) {
-            groupService.sendEdit(chatId, messageId, newText).getOrElse { Timber.w(it, "Group edit not sent") }
-        }
-    }
+    suspend fun sendEdit(chatId: ChatId, messageId: ChatMessageId, newText: String): Result<Unit> =
+        runCancellableCatching { chatEngine.editMessage(chatId, messageId, newText) }
+            .flatMap { if (isGroup(chatId)) groupService.sendEdit(chatId, messageId, newText) else Result.success(Unit) }
+            .logFailure("Edit not sent")
 
     suspend fun deleteForMe(chatId: ChatId, messageId: ChatMessageId): Result<Unit> = withContext(coroutineDispatchers.io) {
         if (isGroup(chatId)) groupService.deleteForMe(chatId, messageId) else messageDeletion.deleteForMe(chatId, messageId)

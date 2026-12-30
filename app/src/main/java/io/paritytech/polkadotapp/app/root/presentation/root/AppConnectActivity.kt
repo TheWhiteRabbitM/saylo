@@ -28,6 +28,7 @@ import io.paritytech.polkadotapp.feature_app_connect_impl.presentation.AppConnec
 import io.paritytech.polkadotapp.feature_app_connect_impl.presentation.AppConnectOutcome
 import io.paritytech.polkadotapp.feature_app_connect_impl.presentation.AppConnectScreen
 import io.paritytech.polkadotapp.feature_app_connect_impl.presentation.AppConnectViewModel
+import io.paritytech.polkadotapp.tools_authentication_api.domain.BiometricEnrollmentChangedException
 import io.paritytech.polkadotapp.tools_authentication_api.domain.BiometricsService
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -93,7 +94,9 @@ class AppConnectActivity : AppCompatActivity() {
                     onPinEntered = sayLoPrivacy::unlockWithPin,
                     onBiometricClick = {
                         scope.launch {
-                            biometricsService.performBiometricOnlyAuthentication().onSuccess { sayLoPrivacy.unlockWithBiometrics() }
+                            biometricsService.performBiometricOnlyAuthentication()
+                                .onSuccess { sayLoPrivacy.unlockWithBiometrics() }
+                                .onFailure { if (it is BiometricEnrollmentChangedException) sayLoPrivacy.setBiometricUnlock(false) }
                         }
                     },
                     onBack = ::refuse,

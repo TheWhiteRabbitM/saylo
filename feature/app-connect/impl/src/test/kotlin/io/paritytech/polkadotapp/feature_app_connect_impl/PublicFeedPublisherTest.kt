@@ -13,6 +13,7 @@ import io.paritytech.polkadotapp.feature_account_api.domain.model.MetaAccount
 import io.paritytech.polkadotapp.feature_app_connect_impl.domain.FeedResult
 import io.paritytech.polkadotapp.feature_app_connect_impl.domain.PublicFeedPublisher
 import io.paritytech.polkadotapp.feature_app_connect_impl.domain.allFeedsTopic
+import io.paritytech.polkadotapp.feature_app_connect_impl.domain.feedPackage
 import io.paritytech.polkadotapp.feature_app_connect_impl.domain.publicFeedTopic
 import io.paritytech.polkadotapp.feature_statement_store_api.data.Statement
 import io.paritytech.polkadotapp.feature_statement_store_api.data.StatementStoreService
@@ -60,6 +61,21 @@ class PublicFeedPublisherTest {
 
         assertEquals(2, node.statements.size)
         assertFalse(publicFeedTopic(XLO, ACCOUNT).contentEquals(publicFeedTopic("another.app", ACCOUNT)))
+    }
+
+    @Test
+    fun `a debug build adds to the feed of the public one`() = runTest {
+        publisher.publish(XLO, FIRST, basedOn = null)
+
+        assertEquals(FeedResult.CONFLICT, publisher.publish("$XLO.debug", SECOND, basedOn = null))
+        assertEquals(FeedResult.DONE, publisher.publish("$XLO.debug", SECOND, basedOn = FIRST.blake2b256()))
+        assertArrayEquals(publicFeedTopic(XLO, ACCOUNT), node.statements.single().body.topic1)
+        assertArrayEquals(allFeedsTopic(XLO), node.statements.single().body.topic2)
+    }
+
+    @Test
+    fun `the public SayLo keeps the feeds of debug builds apart`() {
+        assertEquals("$XLO.debug", feedPackage("$XLO.debug", isDebugSayLo = false))
     }
 
     @Test

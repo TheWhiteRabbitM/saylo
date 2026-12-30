@@ -5,6 +5,7 @@ import io.paritytech.polkadotapp.common.utils.InformationSize
 import io.paritytech.polkadotapp.feature_account_api.domain.model.MetaAccount
 import io.paritytech.polkadotapp.feature_account_api.domain.model.SharedSecretDerivationDomain
 import io.paritytech.polkadotapp.feature_statement_store_api.data.encryption.CommunicationEncryption
+import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.IncomingRequestAcknowledgement
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.IncomingRequestResponsePolicy
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.PendingMessageReplacementPolicy
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.SessionAccount
@@ -50,6 +51,7 @@ interface CommunicationSessionCreator {
         responsePolicy: IncomingRequestResponsePolicy = IncomingRequestResponsePolicy.Always,
         replacementPolicy: PendingMessageReplacementPolicy = PendingMessageReplacementPolicy.AlwaysKeep,
         statementLifetime: StatementLifetime = StatementLifetime.Permanent,
+        acknowledgement: IncomingRequestAcknowledgement = IncomingRequestAcknowledgement.ON_RECEIPT,
     ): CommunicationSession
 
     fun createSharedSecretSession(
@@ -76,5 +78,6 @@ interface CommunicationSessionCreator {
         compactor: MessageCompactor? = null,
         responsePolicy: IncomingRequestResponsePolicy = IncomingRequestResponsePolicy.Always,
         replacementPolicy: PendingMessageReplacementPolicy = PendingMessageReplacementPolicy.AlwaysKeep,
+        acknowledgement: IncomingRequestAcknowledgement = IncomingRequestAcknowledgement.ON_RECEIPT,
     ): CommunicationSession
 }

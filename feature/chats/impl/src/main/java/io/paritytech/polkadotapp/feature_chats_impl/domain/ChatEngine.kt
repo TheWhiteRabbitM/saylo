@@ -1,6 +1,8 @@
 package io.paritytech.polkadotapp.feature_chats_impl.domain
 
 import io.paritytech.polkadotapp.feature_chats_impl.domain.lifecycle.isTakenByAnother
+import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.hasAuthorLine
+import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.withoutAuthorLine
 import io.paritytech.polkadotapp.feature_chats_impl.domain.security.SayLoSecurityCheck
 import io.paritytech.polkadotapp.feature_chats_impl.domain.lifecycle.SayLoMessageLifecycle
 import io.paritytech.polkadotapp.common.data.memory.ComputationalScope
@@ -143,8 +145,7 @@ class ChatEngine @Inject constructor(
                         .map(::getContactChatDisplay)
                 }
 
-            is ChatVariant.Extension -> flowOf {
-                val roomMetadata = chatRoomRepository.getRoomMetadata(chatId)
+            is ChatVariant.Extension -> chatRoomRepository.subscribeRoomMetadata(chatId).map { roomMetadata ->
                 getDefaultChatExtensionDisplay(chatId)
                     .map { chatDisplayGenerator.applyRoomMetadata(roomMetadata, it) }
             }
@@ -706,14 +707,15 @@ class ChatEngine @Inject constructor(
 
         val currentMessage = chatMessageRepository.getMessageById(chatId, messageId, decoder)
 
+        val hasAuthorLine = currentMessage?.hasAuthorLine() == true
         val currentRevision = currentMessage?.let { message ->
-            message.getText()?.let { MessageEditHistoryItem(it, message.timestamp) }
+            message.content.getHistoryText(hasAuthorLine)?.let { MessageEditHistoryItem(it, message.timestamp) }
         } ?: return emptyList()
 
         val previousRevisions = messageRevisionRepository
             .getRevisionsForMessage(messageId, decoder)
             .mapNotNull {
-                val text = it.getText() ?: return@mapNotNull null
+                val text = it.content.getHistoryText(hasAuthorLine) ?: return@mapNotNull null
                 MessageEditHistoryItem(text, it.timestamp)
             }
 
@@ -724,9 +726,12 @@ class ChatEngine @Inject constructor(
         return chatMessageRepository.getMessageById(chatId, messageId, getCustomContentDecoder(chatId))
     }
 
-    private fun ChatMessage.getText() = (content as? ChatMessage.Content.Text)?.text ?: (content as? ChatMessage.Content.RichText)?.text
-
-    private fun MessageRevision.getText() = (content as? ChatMessage.Content.Text)?.text ?: (content as? ChatMessage.Content.RichText)?.text
+    private fun ChatMessage.Content.getHistoryText(hasAuthorLine: Boolean): String? =
+        when (val content = if (hasAuthorLine) withoutAuthorLine() else this) {
+            is ChatMessage.Content.Text -> content.text
+            is ChatMessage.Content.RichText -> content.text
+            else -> null
+        }
 
     private suspend fun getCustomContentDecoder(chatId: ChatId): CustomContentDecoder {
         return MatchRendererCustomContentDecoder(getCustomRenderersForChat(chatId))

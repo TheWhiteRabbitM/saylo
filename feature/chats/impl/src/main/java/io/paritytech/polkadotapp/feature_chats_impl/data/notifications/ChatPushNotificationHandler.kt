@@ -229,6 +229,15 @@ internal class ChatPushNotificationHandler @Inject constructor(
         }
     }
 
+    suspend fun notifyChatRequest(contact: Contact, sentAt: Long) {
+        if (System.currentTimeMillis() - sentAt >= SESSION_NOTIFICATION_MAX_AGE_MS) return
+
+        val displayName = contact.username ?: fallbackUsernameGenerator.generateFromAccountId(contact.accountId)
+        publishIncomingMessageNotification(ChatId.fromContact(contact.accountId), displayName) {
+            appContext.getString(RCommon.string.chat_notification_request_received)
+        }
+    }
+
     private fun ChatMessage.missedCallText(): String {
         val isVideo = (content as? ChatMessage.Content.DataChannelOffer)?.purpose == ChatMessage.Content.DataChannelOffer.Purpose.VIDEO_CALL
         return appContext.getString(if (isVideo) RCommon.string.chat_message_call_missed_video else RCommon.string.chat_message_call_missed_voice)
@@ -417,7 +426,8 @@ internal class ChatPushNotificationHandler @Inject constructor(
     }
 }
 
-private const val SESSION_NOTIFICATION_MAX_AGE_MS = 12L * 60 * 60 * 1000
+// A phone left off for days still tells what arrived; anything older is history restored or replayed from the network.
+private const val SESSION_NOTIFICATION_MAX_AGE_MS = 7L * 24 * 60 * 60 * 1000
 
 internal fun ChatMessage.Content.isDisplayableAsPush(): Boolean = when (this) {
     is ChatMessage.Content.Text,

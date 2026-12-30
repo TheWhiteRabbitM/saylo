@@ -19,6 +19,7 @@ dependencies {
     implementation(project(":common"))
     implementation(project(":design"))
 
+    testImplementation(project(":test-shared"))
     testImplementation(project(":tools:media-connection:impl"))
     testImplementation(libs.junit)
 }

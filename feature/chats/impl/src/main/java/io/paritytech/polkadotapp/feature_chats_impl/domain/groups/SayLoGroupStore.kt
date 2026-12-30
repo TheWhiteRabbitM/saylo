@@ -29,14 +29,19 @@ class SayLoGroupStore @Inject constructor(
         prefs.edit().putString(KEY, encode(state.value.values)).apply()
     }
 
-    /** False when a message that travelled through other members was already handled. */
+    /** Whether a message that travelled through other members was already handled. */
     @Synchronized
-    fun receiveOnce(uniqueId: String): Boolean {
-        if (!receivedIds.add(uniqueId)) return false
+    fun wasReceived(author: String, uniqueId: String): Boolean = receivedKey(author, uniqueId) in receivedIds
+
+    @Synchronized
+    fun markReceived(author: String, uniqueId: String) {
+        if (!receivedIds.add(receivedKey(author, uniqueId))) return
         while (receivedIds.size > MAX_RECEIVED) receivedIds.remove(receivedIds.first())
         prefs.edit().putString(KEY_RECEIVED, receivedIds.joinToString(",")).apply()
-        return true
     }
+
+    // The author chooses the id, so it only counts for them, and must not look like several.
+    private fun receivedKey(author: String, uniqueId: String) = "$author:${uniqueId.replace(',', '_')}"
 
     private fun load(): Map<String, SayLoGroup> = runCatching {
         val array = JSONArray(prefs.getString(KEY, "[]"))

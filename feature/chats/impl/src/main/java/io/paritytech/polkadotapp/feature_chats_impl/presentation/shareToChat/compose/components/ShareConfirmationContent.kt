@@ -48,12 +48,26 @@ internal fun ShareConfirmationContent(
     ) {
         ShareRecipientHeader(recipient = state.recipient)
 
-        VerticalSpacer { large }
+        if (state.media.isNotEmpty()) {
+            VerticalSpacer { large }
 
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(PolkadotTheme.spacings.small)) {
-            items(items = state.media, key = { it.key }) { media ->
-                SharedMediaThumbnail(media = media)
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(PolkadotTheme.spacings.small)) {
+                items(items = state.media, key = { it.key }) { media ->
+                    SharedMediaThumbnail(media = media)
+                }
             }
+        }
+
+        if (state.text != null) {
+            VerticalSpacer { large }
+
+            NovaText(
+                text = state.text,
+                style = PolkadotTheme.typography.body.large,
+                color = PolkadotTheme.colors.fg.primary,
+                maxLines = 4,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
 
         state.notices.forEach { notice ->
@@ -151,6 +165,7 @@ private fun ShareConfirmationContentPreview() {
                     SharedMediaUiModel(key = "1", previewUri = Uri.EMPTY, isVideo = true, status = SharedMediaStatus.FAILED),
                     SharedMediaUiModel(key = "2", previewUri = Uri.EMPTY, isVideo = false, status = SharedMediaStatus.REJECTED),
                 ),
+                text = null,
                 notices = persistentListOf(
                     ShareNoticeUiModel.TooLarge(count = 1, maxMegabytes = 128),
                     ShareNoticeUiModel.SendFailed(count = 1),

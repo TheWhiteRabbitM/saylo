@@ -6,6 +6,7 @@ import io.paritytech.polkadotapp.common.domain.model.toDataByteArray
 import io.paritytech.polkadotapp.common.utils.InformationSize.Companion.bytes
 import io.paritytech.polkadotapp.common.utils.diffed
 import io.paritytech.polkadotapp.common.utils.logFailure
+import io.paritytech.polkadotapp.common.utils.runCancellableCatching
 import io.paritytech.polkadotapp.feature_chats_api.domain.ChatPushId
 import io.paritytech.polkadotapp.feature_chats_api.domain.ContactChatSession
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.*
@@ -30,6 +31,8 @@ import io.paritytech.polkadotapp.tools_push_notifications_api.NotifyType
 import io.paritytech.polkadotapp.tools_push_notifications_api.PushRule
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
@@ -162,8 +165,9 @@ class RealContactChatSession(
                     }
 
                     is CommunicationSessionEvent.NewMessagesReceived -> {
-                        notifyIfDeviceRoute(roledSession.role)
-                        handleNewMessagesReceived(event.messages)
+                        runCancellableCatching { notifyIfDeviceRoute(roledSession.role) }
+                            .logFailure("Failed to note a contact on its device route")
+                        handleNewMessagesReceived(event)
                     }
 
                     is CommunicationSessionEvent.ResponseReceived -> {
@@ -202,10 +206,15 @@ class RealContactChatSession(
         callbacks.onContactSeenOnDeviceRoute(contact.accountId)
     }
 
-    private suspend fun handleNewMessagesReceived(messages: List<EncodedMessage>) {
-        Timber.d("handleNewMessagesReceived: ${messages.size} messages from ${contact.username}")
+    private suspend fun handleNewMessagesReceived(event: CommunicationSessionEvent.NewMessagesReceived) {
+        Timber.d("handleNewMessagesReceived: ${event.messages.size} messages from ${contact.username}")
 
-        incomingChatMessageProcessor.processRaw(contact.accountId, messages, ChatMessagePlacement.Latest)
+        val handled = runCatching {
+            incomingChatMessageProcessor.processRaw(contact.accountId, event.messages, ChatMessagePlacement.Latest)
+        }
+        // A timeout inside a handler is a cancellation too, and must not end this subscription.
+        currentCoroutineContext().ensureActive()
+        event.onHandled(handled)
     }
 
     private suspend fun tryReparseUnsupportedMessages() {

@@ -67,8 +67,13 @@ private fun callStatusText(state: CallUiState): String = when (state) {
         CallUiState.Outgoing.Status.Ringing -> stringResource(RCommon.string.call_ringing)
     }
     is CallUiState.Connecting -> stringResource(RCommon.string.call_connecting)
-    is CallUiState.InProgress -> formatDuration(state.duration)
+    is CallUiState.InProgress -> if (state.isReconnecting) {
+        stringResource(RCommon.string.call_reconnecting)
+    } else {
+        formatDuration(state.duration)
+    }
     is CallUiState.Ended -> stringResource(RCommon.string.call_ended)
+    is CallUiState.NoAnswer -> stringResource(RCommon.string.call_no_answer)
     is CallUiState.Failed -> stringResource(RCommon.string.call_failed)
 }
 

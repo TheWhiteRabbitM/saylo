@@ -25,6 +25,8 @@ class ChatFeedInteractorTest {
         pinnedChats = mockk(relaxed = true),
         securityCheck = mockk(relaxed = true),
         scheduledMessages = mockk(relaxed = true),
+        groupStore = mockk(relaxed = true),
+        forwardedMessages = mockk(relaxed = true),
         accountRepository = mockk(relaxed = true),
         chatMessageRepository = mockk(),
         chatDraftRepository = mockk(),

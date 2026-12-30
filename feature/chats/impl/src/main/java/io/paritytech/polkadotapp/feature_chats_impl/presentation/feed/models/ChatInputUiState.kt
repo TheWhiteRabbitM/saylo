@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.models
 
+import io.paritytech.polkadotapp.feature_chats_impl.domain.models.GroupClosedReason
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessageId
 import io.paritytech.polkadotapp.feature_chats_api.presentation.model.ReplyPreview
 import io.paritytech.polkadotapp.feature_chats_impl.domain.models.ChatDraft
@@ -20,6 +21,8 @@ sealed class ChatInputUiState {
     object WaitChatRequestApproval : ChatInputUiState()
 
     object PeerLeft : ChatInputUiState()
+
+    data class GroupClosed(val reason: GroupClosedReason) : ChatInputUiState()
 
     object ChatRequestCancelled : ChatInputUiState()
 

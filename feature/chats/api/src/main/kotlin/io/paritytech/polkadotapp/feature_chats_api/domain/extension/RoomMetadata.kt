@@ -1,6 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_api.domain.extension
 
-class RoomMetadata(
+data class RoomMetadata(
     val name: String?,
     val icon: String?,
 )
