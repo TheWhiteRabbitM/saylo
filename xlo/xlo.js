@@ -128,3 +128,7 @@ go(run);
 // ---- the menu shows where you are
 (()=>{const as=[...document.querySelectorAll('.bar .in span a')],m=new Map(as.map(a=>[document.querySelector(a.getAttribute('href')),a]));const o=new IntersectionObserver(x=>x.forEach(i=>{const a=m.get(i.target);if(i.isIntersecting){as.forEach(b=>b.removeAttribute('aria-current'));a.setAttribute('aria-current','true')}else a.removeAttribute('aria-current')}),{rootMargin:'-45% 0px -54% 0px'});m.forEach((_,s)=>s&&o.observe(s))})();
 }
+// ---- the menu on small screens
+(()=>{const bar=document.querySelector('.bar'),b=document.getElementById('menu'),open=v=>{bar.classList.toggle('open',v);b.setAttribute('aria-expanded',v)};
+ b.addEventListener('click',()=>open(b.getAttribute('aria-expanded')!=='true'));document.getElementById('links').addEventListener('click',e=>e.target.closest('a')&&open(false));
+ addEventListener('keydown',e=>{if(e.key==='Escape'&&bar.classList.contains('open')){open(false);b.focus()}});document.addEventListener('click',e=>bar.contains(e.target)||open(false))})();
