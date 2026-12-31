@@ -1,11 +1,11 @@
 {
- "code": 109,
- "name": "0.1.0-beta.10",
+ "code": 110,
+ "name": "0.1.0-beta.11",
  "notes": {
-  "en": "Security fixes, so please update. Also new: a profile photo, and signing in to other apps with SayLo.",
-  "it": "Correzioni di sicurezza: aggiorna appena puoi. Ci sono anche la foto del profilo e l'accesso ad altre app con SayLo.",
-  "es": "Correcciones de seguridad: actualiza cuanto antes. También hay foto de perfil y acceso a otras apps con SayLo.",
-  "de": "Sicherheitskorrekturen, bitte aktualisieren. Neu sind auch das Profilfoto und die Anmeldung bei anderen Apps mit SayLo.",
-  "fr": "Corrections de sécurité : mettez à jour dès que possible. Il y a aussi la photo de profil et la connexion à d'autres apps avec SayLo."
+  "en": "SayLo for PC, voice messages written out as text, and more security fixes. Please update.",
+  "it": "SayLo per PC, vocali trascritti in testo e altre correzioni di sicurezza. Aggiorna appena puoi.",
+  "es": "SayLo para PC, mensajes de voz pasados a texto y más correcciones de seguridad. Actualiza cuanto antes.",
+  "de": "SayLo für den PC, Sprachnachrichten als Text und weitere Sicherheitskorrekturen. Bitte aktualisieren.",
+  "fr": "SayLo pour PC, messages vocaux transcrits en texte et autres corrections de sécurité. Mettez à jour dès que possible."
  }
 }
