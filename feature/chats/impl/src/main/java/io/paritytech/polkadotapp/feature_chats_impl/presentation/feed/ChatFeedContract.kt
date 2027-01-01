@@ -19,6 +19,7 @@ import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.models.Cha
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.models.ChatMessagesState
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.models.ChatToolbarAction
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.voice.VoiceRecordingState
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.voice.VoiceTranscript
 import io.paritytech.polkadotapp.feature_chats_impl.domain.lifecycle.MessageMark
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
@@ -82,6 +83,11 @@ interface ChatFeedContract {
     fun onVoiceDiscardConfirm()
     fun onVoiceSend()
 
+    /** The recording being turned into text; null until the user asks for it. */
+    val voiceDictation: StateFlow<VoiceTranscript?>
+    fun onVoiceWrite()
+    fun onVoiceDownloadAndWrite()
+
     fun onSendViewOnce()
     fun onViewOnceOpen(messageId: ChatMessageId)
     fun onChatHidden()
@@ -121,6 +127,8 @@ interface ChatFeedContract {
     val messageMarks: StateFlow<ImmutableMap<ChatMessageId, MessageMark>>
     fun onDeleteMessageForMe()
     fun onDeleteMessageForEveryone()
+    fun onTelegramResendConfirm()
+    val isTelegramChat: Boolean
 
     fun onAcceptChatRequest()
     fun onDeclineChatRequest()

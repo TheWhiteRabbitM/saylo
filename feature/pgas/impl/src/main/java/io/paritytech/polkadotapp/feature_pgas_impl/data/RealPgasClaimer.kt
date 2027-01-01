@@ -55,7 +55,7 @@ class RealPgasClaimer @Inject constructor(
 ) : PgasClaimer {
     context(diagnostics: StalenessReportCollector)
     override suspend fun claim(destinationAccountId: AccountId, strategy: OnExistingAllocationStrategy): Result<Unit> = diagnostics.markRegion(RCommon.string.pgas_stall_claiming) {
-        Timber.i("starting claim for destination=$destinationAccountId, strategy=$strategy")
+        Timber.i("starting claim, strategy=$strategy")
 
         resolveClaimContext(destinationAccountId).flatMap { ctx ->
             if (strategy == OnExistingAllocationStrategy.IGNORE && ctx.previousBalance.isPositive()) {

@@ -5,25 +5,40 @@ import android.net.Uri
 import androidx.core.content.IntentCompat
 import io.paritytech.polkadotapp.common.utils.logFailure
 import io.paritytech.polkadotapp.feature_chats_impl.domain.models.ShareSessionId
+import io.paritytech.polkadotapp.feature_chats_impl.domain.shareToChat.ForwardedMessage
+import io.paritytech.polkadotapp.feature_chats_impl.domain.shareToChat.ForwardedMessages
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.shareToChat.ShareToChatPayload
 import javax.inject.Inject
 
 class MediaShareReader @Inject constructor(
     private val ownContentAuthorities: OwnContentAuthorities,
+    private val forwardedMessages: ForwardedMessages,
 ) {
     fun canRead(intent: Intent): Boolean {
         return intent.action == Intent.ACTION_SEND || intent.action == Intent.ACTION_SEND_MULTIPLE
     }
 
     fun read(intent: Intent): ShareToChatPayload {
+        val sessionId = ShareSessionId.new()
+        val streams = runCatching { intent.sharedStreams() }
+            .logFailure("MediaShareReader.read")
+            .getOrElse { emptyList() }
+
+        keepText(intent, sessionId)
+
         return ShareToChatPayload(
-            sessionId = ShareSessionId.new().value,
-            sources = runCatching { intent.sharedStreams() }
-                .logFailure("MediaShareReader.read")
-                .getOrElse { emptyList() }
-                .filter(ownContentAuthorities::isThirdPartyContent),
+            sessionId = sessionId.value,
+            sources = streams.filter(ownContentAuthorities::isThirdPartyContent),
             declaredMimeType = intent.type,
         )
+    }
+
+    private fun keepText(intent: Intent, sessionId: ShareSessionId) {
+        val text = runCatching { sharedTextOrNull(intent.getCharSequenceExtra(Intent.EXTRA_TEXT)) }
+            .logFailure("MediaShareReader.keepText")
+            .getOrNull()
+
+        if (text != null) forwardedMessages.put(ForwardedMessage(text, uri = null, mimeType = null, fileName = null, sessionId = sessionId))
     }
 
     private fun Intent.sharedStreams(): List<Uri> {

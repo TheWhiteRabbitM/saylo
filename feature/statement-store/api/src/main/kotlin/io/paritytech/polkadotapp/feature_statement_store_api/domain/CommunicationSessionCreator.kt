@@ -52,6 +52,7 @@ interface CommunicationSessionCreator {
         replacementPolicy: PendingMessageReplacementPolicy = PendingMessageReplacementPolicy.AlwaysKeep,
         statementLifetime: StatementLifetime = StatementLifetime.Permanent,
         acknowledgement: IncomingRequestAcknowledgement = IncomingRequestAcknowledgement.ON_RECEIPT,
+        outgoingChannels: OutgoingChannels? = null,
     ): CommunicationSession
 
     fun createSharedSecretSession(

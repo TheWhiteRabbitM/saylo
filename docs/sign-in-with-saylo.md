@@ -2,7 +2,7 @@
 
 An app on the same phone can ask SayLo who the user is. SayLo asks the user, and answers only if they allow it.
 
-The app gets the username and the account id. Both are public on the People chain. It gets no key, and it can't read chats or move money. It can post only if it also asks for the `public_feed` permission below. The answer isn't a proof for a server: a modified app could send any account id. Don't use it to unlock anything on a backend.
+The app gets the username and the account id. Both are public on the People chain. It gets no key, and it can't read chats or move money. It can post only if it also asks for the `public_feed` permission below, and get free network fees only with `network_fees`. The answer isn't a proof for a server: a modified app could send any account id. Don't use it to unlock anything on a backend.
 
 This is not the device pairing in `feature/sso`, which hands over the private chat key.
 
@@ -90,6 +90,7 @@ When `published` is false, `error` is one of:
 | `invalid` | wrong size or wrong extras |
 | `conflict` | read the feed again and redo the change |
 | `no_space` | the account has no room left. Nothing was sent |
+| `no_allowance` | the network does not let the account publish yet. Nothing was sent. Older versions of SayLo answer `no_space` |
 | `too_often` | less than 10 seconds since this app's last attempt that reached the network, a `conflict` included. `locked`, `not_allowed` and `invalid` don't count |
 | `offline` | no usable answer from the network. The feed may have been stored: read it before trying again |
 
@@ -109,7 +110,7 @@ The errors are the ones above, without `conflict` and `too_often`. Images don't 
 
 A failed answer can also have a `detail`: up to 200 characters in English that say where it stopped (`keys`, `check`, `claim` or `store`, with the part of the claim if there is one) and why, for example `claim/proof: timed out`. It is there to look into a problem. Don't build logic on it, the text can change.
 
-The chain keeps an image for about two weeks and it can't be deleted earlier. A person has 100 claims every two weeks, each image takes one, and SayLo's chat photos use the same claims. `no_space` means that no more than half are left, which SayLo keeps for the chats.
+The chain keeps an image for about four weeks and it can't be deleted earlier. SayLo pays for the second half right after storing it. If that fails the image is stored all the same, for about two weeks, and sending the same bytes again tries once more. A person has 100 claims every two weeks, each image takes one, and SayLo's chat photos use the same claims. `no_space` means that no more than half are left, which SayLo keeps for the chats.
 
 ### Reading a feed
 
@@ -137,10 +138,48 @@ The People chain gives an account little room, and SayLo's own messages need it.
 
 Disconnecting stops publishing at once. It doesn't take down what is already on the network.
 
+## Free network fees
+
+A registered person can claim PGAS, a token that pays fees on Asset Hub and costs nothing. An app whose users aren't registered can ask SayLo to claim some for an account of its own. Ask for the `network_fees` permission when signing in, alone or together with the other:
+
+```kotlin
+intent.putExtra("permissions", arrayOf("network_fees"))
+```
+
+Call it before sending a transaction, off the main thread. It can take up to 2 minutes:
+
+```kotlin
+val extras = Bundle().apply { putByteArray("account", accountId) } // 32 bytes, an account on Asset Hub
+val answer = contentResolver.call(Uri.parse("content://app.saylo.android.connect"), "network_fees", null, extras)
+val ready = answer?.getBoolean("ready") == true
+```
+
+`ready` means that the account has PGAS for its next fees. SayLo looks at the balance first and claims only when less than a fifth of a claim is left, so calling every time is fine. A claim is 0.06 PGAS. Sending USDC costs about 0.0009.
+
+When `ready` is false, `error` is one of:
+
+| Error | |
+|---|---|
+| `not_allowed` | not connected, or without `network_fees` |
+| `locked` | SayLo is locked. Send the sign-in request again, as for a feed |
+| `invalid` | the account isn't 32 bytes |
+| `daily_limit` | this app has used its 5 claims of the day, or the person has used all of theirs. It starts again at midnight UTC |
+| `not_ready` | the person isn't registered yet, or the registration is still being processed |
+| `offline` | no usable answer from the network. The claim may have gone through: call again, SayLo checks the balance before claiming |
+
+None of these has to stop a payment: the account can still pay the fee with its own money.
+
+An older SayLo leaves `network_fees` out of the granted permissions and answers the call with null.
+
+PGAS pays the fees only of transactions in the new format, version 1 or 2 of the transaction extensions. It doesn't pay deposits, and it isn't money: don't show it as a balance.
+
+The chain shows that a registered person claimed for the account. It doesn't show which person. The app knows both the username and the account, so it must not put them together anywhere else.
+
 ## In SayLo
 
 - `feature/app-connect`: the rules, the list of connected apps and the question.
 - `AppConnectActivity` in `app`: the entry point. It takes the caller from `getCallingPackage()`, never from the intent.
 - A connected app is a package name plus its signing certificate. If either changes, it has to ask again.
 - `PublicFeedPublisher` picks the topic, the channel and the priority, signs and sends. The app only gives the bytes.
+- `NetworkFeesSponsor` checks the balance and claims. `DailyFeeClaims` keeps the limit of each app.
 - Under the panic PIN SayLo answers `no_account`, as an empty install would.

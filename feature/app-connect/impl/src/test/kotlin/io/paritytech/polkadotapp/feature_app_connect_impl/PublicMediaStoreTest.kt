@@ -36,6 +36,7 @@ class PublicMediaStoreTest {
     private val paths = mutableListOf<String>()
     private var allocation: Result<Unit> = Result.success(Unit)
     private var usedTransactions: Long? = null
+    private var renewedBytes = 0L
     private var hangs = false
 
     private val derivation = mockk<AccountDerivationUseCase> {
@@ -55,10 +56,16 @@ class PublicMediaStoreTest {
     private val repository = mockk<TransactionStorageRepository> {
         coEvery { canAccountPromote(any(), any()) } answers { Result.success(usedTransactions != null) }
         coEvery { getAuthorization(any(), any(), any()) } answers {
-            Result.success(mockk<TransactionStorageAuthorization> { every { extent.transactions } returns BigInteger.valueOf(usedTransactions ?: 0) })
+            Result.success(mockk<TransactionStorageAuthorization> {
+                every { extent.transactions } returns BigInteger.valueOf(usedTransactions ?: 0)
+                every { extent.extra.bytesPermanent } returns BigInteger.valueOf(renewedBytes)
+            })
         }
     }
-    private val service = mockk<TransactionStorageService> { coEvery { store(any(), any()) } returns Result.success("0x") }
+    private val service = mockk<TransactionStorageService> {
+        coEvery { store(any(), any()) } returns Result.success("0x")
+        coEvery { renew(any(), any()) } returns Result.success(Unit)
+    }
     private val origins = object : SignedOrigins {
         override suspend fun wallet(): TransactionOrigin = error("Must not be signed by the main account")
 
@@ -84,6 +91,38 @@ class PublicMediaStoreTest {
 
         assertEquals(FeedResult.DONE, store.store(XLO, IMAGE).result)
         coVerify(exactly = 0) { service.store(any(), any()) }
+    }
+
+    @Test
+    fun `an image is renewed once, also by a retry that finds it there`() = runTest {
+        store.store(XLO, IMAGE)
+        coVerify(exactly = 1) { service.renew(IMAGE, any()) }
+
+        usedTransactions = 1
+        store.store(XLO, IMAGE)
+        coVerify(exactly = 2) { service.renew(IMAGE, any()) }
+
+        usedTransactions = 2
+        renewedBytes = IMAGE.size.toLong()
+        store.store(XLO, IMAGE)
+        coVerify(exactly = 2) { service.renew(any(), any()) }
+    }
+
+    @Test
+    fun `an image that is not renewed is stored all the same`() = runTest {
+        coEvery { service.renew(any(), any()) } returns Result.failure(IllegalStateException())
+        assertEquals(MediaResult(FeedResult.DONE, null), store.store(XLO, IMAGE))
+
+        coEvery { service.renew(any(), any()) } coAnswers { awaitCancellation() }
+        assertEquals(MediaResult(FeedResult.DONE, null), store.store(XLO, IMAGE))
+    }
+
+    @Test
+    fun `an image too large to be renewed is only stored`() = runTest {
+        val large = ByteArray(100 * 1024 + 1)
+
+        assertEquals(FeedResult.DONE, store.store(XLO, large).result)
+        coVerify(exactly = 0) { service.renew(any(), any()) }
     }
 
     @Test

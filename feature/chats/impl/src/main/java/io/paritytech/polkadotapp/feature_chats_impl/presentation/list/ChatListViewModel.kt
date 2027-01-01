@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.list
 
+import io.paritytech.polkadotapp.feature_chats_impl.domain.telegram.isTelegramChat
 import io.paritytech.polkadotapp.feature_chats_impl.domain.pinned.pinnedFirst
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.privacyKey
 import io.paritytech.polkadotapp.common.utils.combineToPair
@@ -144,6 +145,7 @@ class ChatListViewModel @Inject constructor(
             isMuted = false,
             hasReaction = hasUnseenReaction,
             usesSayLo = (id.chatVariant() as? ChatVariant.Contact)?.contactAccountId?.hex() in sayLoPeers,
+            isTelegram = id.isTelegramChat(),
             isPinned = id.privacyKey() in pinned,
         )
     }

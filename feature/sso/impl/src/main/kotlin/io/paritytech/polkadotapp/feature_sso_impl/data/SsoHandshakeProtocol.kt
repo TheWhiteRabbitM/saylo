@@ -43,11 +43,6 @@ interface SsoHandshakeProtocol {
         hostSharedSecretPublicKey: X25519PublicKey,
     ): ByteArray
 
-    fun statementChannel(
-        hostStatementStorePublicKey: EncodedPublicKey,
-        hostSharedSecretPublicKey: X25519PublicKey,
-    ): ByteArray
-
     fun statementExpiry(): ULong
 }
 
@@ -74,7 +69,6 @@ class RealSsoHandshakeProtocol @Inject constructor() : SsoHandshakeProtocol {
         private const val HANDSHAKE_PARAM = "handshake"
 
         private val TOPIC_PREIMAGE_SUFFIX = "topic".encodeToByteArray()
-        private val CHANNEL_PREIMAGE_SUFFIX = "channel".encodeToByteArray()
     }
 
     override fun isPairingDeeplink(deeplink: Uri): Boolean {
@@ -121,14 +115,6 @@ class RealSsoHandshakeProtocol @Inject constructor() : SsoHandshakeProtocol {
         hostSharedSecretPublicKey: X25519PublicKey
     ): ByteArray {
         val toHash = hostSharedSecretPublicKey.bytes.value + TOPIC_PREIMAGE_SUFFIX
-        return toHash.blake2b256(hostStatementStorePublicKey.value)
-    }
-
-    override fun statementChannel(
-        hostStatementStorePublicKey: EncodedPublicKey,
-        hostSharedSecretPublicKey: X25519PublicKey
-    ): ByteArray {
-        val toHash = hostSharedSecretPublicKey.bytes.value + CHANNEL_PREIMAGE_SUFFIX
         return toHash.blake2b256(hostStatementStorePublicKey.value)
     }
 

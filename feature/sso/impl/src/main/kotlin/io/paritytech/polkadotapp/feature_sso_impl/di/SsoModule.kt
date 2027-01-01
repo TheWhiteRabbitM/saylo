@@ -24,13 +24,18 @@ import io.paritytech.polkadotapp.feature_sso_impl.data.SsoHandshakeRepository
 import io.paritytech.polkadotapp.feature_sso_impl.deeplink.PairDeepLinkHandler
 import io.paritytech.polkadotapp.feature_sso_impl.domain.RealGetActiveSsoSessionsUseCase
 import io.paritytech.polkadotapp.feature_sso_impl.domain.RealSsoHandshakeUseCase
+import io.paritytech.polkadotapp.feature_sso_impl.domain.devices.DevicePlaces
 import io.paritytech.polkadotapp.feature_sso_impl.domain.devices.RealRegisterDeviceUseCase
 import io.paritytech.polkadotapp.feature_sso_impl.domain.devices.RealSyncDeviceUseCase
 import io.paritytech.polkadotapp.feature_sso_impl.domain.devices.RealUnregisterDeviceUseCase
+import io.paritytech.polkadotapp.feature_statement_store_api.domain.DeviceStatementChannels
 
 @Module
 @InstallIn(SingletonComponent::class)
 internal interface SsoModule {
+    @Binds
+    fun bindDeviceStatementChannels(impl: DevicePlaces): DeviceStatementChannels
+
     @Binds
     fun bindSsoHandshakeRepository(impl: RealSsoHandshakeRepository): SsoHandshakeRepository
 

@@ -1,1 +1,3 @@
 database/schemas/**/*.json binary
+bindings/light-client/src/main/assets/light-client/* -text
+app/src/debug/assets/pages/* -text

@@ -129,6 +129,8 @@ dependencies {
     implementation(project(":chains"))
     implementation(project(":database"))
 
+    debugImplementation(project(":bindings:light-client"))
+
     // Region features
     implementation(project(":feature:backup:impl"))
     implementation(project(":feature:xcm:impl"))

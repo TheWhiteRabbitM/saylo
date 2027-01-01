@@ -59,6 +59,7 @@ class RealStatementStoreSlotRenewerTest {
         statementStoreOrigins = origins,
         extrinsicService = extrinsicService,
         currentTimeContext = CurrentTimeContext { fixedNow },
+        pace = mock(StatementStoreSlotRenewalPace::class.java),
     )
 
     private val context = AllocateContext(chain, listOf(collection, liteCollection), period)
@@ -251,6 +252,55 @@ class RealStatementStoreSlotRenewerTest {
         verifyMarkedRenewed(id = 10)
         verifyDeletedById(id = 20)
         verifyDeletedById(id = 30)
+    }
+
+    @Test
+    fun `renewer - one account - only its row is renewed`() = runTest {
+        withStaleRows(
+            listOf(
+                row(id = 10, accountId = accountA, since = 100, priority = SlotPriority.Critical),
+                row(id = 20, accountId = accountB, since = 200, priority = SlotPriority.Critical),
+            )
+        )
+        withFreeSeqs(listOf(0u, 1u))
+        withBatchResults(listOf(success()))
+
+        assertSuccess(renewer.renewFor(context, accountA))
+
+        verifyMarkedRenewed(id = 10)
+        verify(allocationRepository, times(1)).markRenewed(anyLong(), anyUInt(), any(), anyUInt(), any())
+    }
+
+    @Test
+    fun `renewer - one at a time - rows that do not fit are deleted only at the end`() = runTest {
+        val kept = row(id = 10, accountId = accountA, since = 200, priority = SlotPriority.Critical)
+        val dropped = row(id = 20, accountId = accountB, since = 100, priority = SlotPriority.Critical)
+        withStaleRows(listOf(kept, dropped))
+        withFreeSeqs(listOf(0u))
+        withBatchResults(listOf(success()))
+
+        assertEquals(Result.success(RenewalTurn.Sent), renewer.renewNext(context, except = emptySet()))
+        verifyMarkedRenewed(id = 10)
+        verify(allocationRepository, never()).deleteById(anyLong())
+
+        withStaleRows(listOf(dropped))
+        withFreeSeqs(emptyList())
+        assertEquals(Result.success(RenewalTurn.Done), renewer.renewNext(context, except = emptySet()))
+        verifyDeletedById(id = 20)
+    }
+
+    @Test
+    fun `renewer - one at a time - nothing is deleted when a row could not be sent`() = runTest {
+        withStaleRows(
+            listOf(
+                row(id = 10, accountId = accountA, since = 200, priority = SlotPriority.Critical),
+                row(id = 20, accountId = accountB, since = 100, priority = SlotPriority.Critical),
+            )
+        )
+        withFreeSeqs(listOf(0u))
+
+        assertEquals(Result.success(RenewalTurn.Done), renewer.renewNext(context, except = setOf(10)))
+        verify(allocationRepository, never()).deleteById(anyLong())
     }
 
     // -- multi-collection tests --

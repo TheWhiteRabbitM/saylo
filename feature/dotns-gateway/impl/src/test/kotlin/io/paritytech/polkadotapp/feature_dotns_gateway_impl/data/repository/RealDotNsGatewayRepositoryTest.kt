@@ -11,6 +11,7 @@ import io.paritytech.polkadotapp.common.domain.model.DataByteArray
 import io.paritytech.polkadotapp.common.domain.model.toDataByteArray
 import io.paritytech.polkadotapp.feature_dotns_api.domain.DotNsTld
 import io.paritytech.polkadotapp.feature_dotns_api.domain.DotNsTldProvider
+import io.paritytech.polkadotapp.feature_dotns_gateway_api.domain.model.DotNsAccountNames
 import io.paritytech.polkadotapp.feature_dotns_gateway_api.domain.model.DotNsBaseNameAvailability
 import io.paritytech.polkadotapp.feature_dotns_gateway_impl.data.config.DotNsGatewayConfig
 import io.paritytech.polkadotapp.feature_dotns_gateway_impl.data.config.DotNsGatewayConfigProvider
@@ -23,6 +24,7 @@ import io.paritytech.polkadotapp.test_shared.eq
 import io.paritytech.polkadotapp.test_shared.whenever
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.mockito.ArgumentMatchers.isNull
 import org.mockito.Mockito.mock
@@ -44,6 +46,7 @@ class RealDotNsGatewayRepositoryTest {
     private val extrinsicService: ExtrinsicService = mock()
     private val dotNsGatewayOrigins: DotNsGatewayOrigins = mock()
     private val chainRegistry: ChainRegistry = mock()
+    private val consumerNames: ConsumerNamesDataSource = mock()
 
     private val repository = RealDotNsGatewayRepository(
         localStorageSource = localStorageSource,
@@ -54,7 +57,8 @@ class RealDotNsGatewayRepositoryTest {
         extrinsicService = extrinsicService,
         dotNsGatewayOrigins = dotNsGatewayOrigins,
         chainRegistry = chainRegistry,
-        knownChains = knownChains
+        knownChains = knownChains,
+        consumerNames = consumerNames
     )
 
     @Test
@@ -90,6 +94,56 @@ class RealDotNsGatewayRepositoryTest {
         stubReservation(reserved = true, holder = ByteArray(20) { 9 })
 
         assertEquals(DotNsBaseNameAvailability.TakenByOther, repository.getBaseNameAvailability(NAME, OUR_ACCOUNT_ID).getOrThrow())
+    }
+
+    @Test
+    fun `a person known only to the People chain is found`() = runBlocking<Unit> {
+        stubAssetHubNames(null)
+        whenever(consumerNames.getNames(listOf(OUR_ACCOUNT_ID))).thenReturn(Result.success(mapOf(OUR_ACCOUNT_ID to names("bob.07"))))
+
+        assertEquals("bob.07", repository.getAccountName(OUR_ACCOUNT_ID).getOrThrow()?.liteLabel)
+    }
+
+    @Test
+    fun `an unreadable People chain is a failure and not an unknown person`() = runBlocking<Unit> {
+        stubAssetHubNames(null)
+        whenever(consumerNames.getNames(listOf(OUR_ACCOUNT_ID))).thenReturn(Result.failure(IllegalStateException()))
+
+        assertTrue(repository.getAccountName(OUR_ACCOUNT_ID).isFailure)
+    }
+
+    @Test
+    fun `several people are merged and Asset Hub wins`() = runBlocking<Unit> {
+        stubAssetHubNames(mapOf(OUR_ACCOUNT_ID to names("alice.42")))
+        whenever(consumerNames.getNames(listOf(OTHER_ACCOUNT_ID))).thenReturn(Result.success(mapOf(OTHER_ACCOUNT_ID to names("bob.07"))))
+
+        val found = repository.getAccountNames(listOf(OUR_ACCOUNT_ID, OTHER_ACCOUNT_ID)).getOrThrow()
+
+        assertEquals(mapOf(OUR_ACCOUNT_ID to "alice.42", OTHER_ACCOUNT_ID to "bob.07"), found.mapValues { it.value.liteLabel })
+    }
+
+    @Test
+    fun `the directory leaves out a name that Asset Hub gives to someone else`() = runBlocking<Unit> {
+        stubAssetHubNames(mapOf(OUR_ACCOUNT_ID to names("alice.42")))
+        whenever(consumerNames.getAllNames()).thenReturn(
+            Result.success(mapOf(OTHER_ACCOUNT_ID to names("alice.42"), THIRD_ACCOUNT_ID to names("bob.07")))
+        )
+
+        assertEquals(setOf(OUR_ACCOUNT_ID, THIRD_ACCOUNT_ID), repository.getAllAccountNames().getOrThrow().keys)
+    }
+
+    @Test
+    fun `the directory still works when the People chain does not answer`() = runBlocking<Unit> {
+        stubAssetHubNames(mapOf(OUR_ACCOUNT_ID to names("alice.42")))
+        whenever(consumerNames.getAllNames()).thenReturn(Result.failure(IllegalStateException()))
+
+        assertEquals(setOf(OUR_ACCOUNT_ID), repository.getAllAccountNames().getOrThrow().keys)
+    }
+
+    private fun names(lite: String) = DotNsAccountNames(liteLabel = lite, fullLabel = null, liteChatKey = null)
+
+    private fun stubAssetHubNames(result: Any?) = runBlocking {
+        whenever(remoteStorageSource.query<Any?>(eq(CHAIN_ID), isNull(), any())).thenReturn(result)
     }
 
     private fun stubConfig() = runBlocking {
@@ -128,6 +182,8 @@ class RealDotNsGatewayRepositoryTest {
         const val CHAIN_ID = "asset-hub-chain-id"
         const val NAME = "byteboro"
         val OUR_ACCOUNT_ID: AccountId = ByteArray(32) { 1 }.toDataByteArray()
+        val OTHER_ACCOUNT_ID: AccountId = ByteArray(32) { 2 }.toDataByteArray()
+        val THIRD_ACCOUNT_ID: AccountId = ByteArray(32) { 3 }.toDataByteArray()
         val CONTROLLER: DataByteArray = ByteArray(20) { 4 }.toDataByteArray()
         val RESOLVER: DataByteArray = ByteArray(20) { 5 }.toDataByteArray()
     }

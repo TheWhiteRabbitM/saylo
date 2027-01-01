@@ -67,6 +67,7 @@ internal fun PolkadotChatListItem(
                 title = chat.display.username,
                 timestamp = timestampText,
                 usesSayLo = chat.usesSayLo,
+                isTelegram = chat.isTelegram,
                 isMuted = chat.isMuted,
                 isPinned = chat.isPinned,
                 hasUnread = chat.badge is ChatListUiState.Badge.Unread,
@@ -254,6 +255,7 @@ private fun previewChat(
         isMuted = isMuted,
         hasReaction = hasReaction,
         usesSayLo = false,
+        isTelegram = false,
         isPinned = isPinned,
     )
 }

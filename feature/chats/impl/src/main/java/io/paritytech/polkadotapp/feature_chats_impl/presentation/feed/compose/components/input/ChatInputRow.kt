@@ -150,6 +150,10 @@ internal fun ChatInputRow(
                     ChatFooterGroupClosed(reason = inputState.reason)
                 }
 
+                is ChatInputUiState.TelegramPaused -> {
+                    ChatFooterTelegramPaused(reason = inputState.reason, name = username, telegramUsername = inputState.username)
+                }
+
                 ChatInputUiState.ChatRequestCancelled -> {
                     ChatFooterRequestCancelled(username = username)
                 }
@@ -179,6 +183,7 @@ private fun footerBackgroundBrush(state: ChatInputUiState): Brush = when (state)
     is ChatInputUiState.AcceptChatRequest,
     is ChatInputUiState.WaitChatRequestApproval,
     is ChatInputUiState.ChatRequestCancelled,
+    is ChatInputUiState.TelegramPaused,
     is ChatInputUiState.IdentitySigningConsent -> SolidColor(PolkadotTheme.colors.bg.surface.container)
 
     is ChatInputUiState.Hidden,

@@ -1,6 +1,6 @@
 # Terms of use
 
-*For SayLo 0.1.0-beta.11. Last changed on 31 December 2026.*
+*For SayLo 0.1.0-beta.12. Last changed on 1 January 2027.*
 
 SayLo is free and open source software (FOSS) under the [GNU General Public License v3.0](./LICENSE). You may use, study, share and change it under that licence, which always comes first if something here seems to disagree with it.
 

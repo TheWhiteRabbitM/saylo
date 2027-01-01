@@ -36,9 +36,9 @@ interface ShareToChatInteractor {
 
     fun stageMedia(sessionId: ShareSessionId, sources: List<Uri>, declaredMimeType: String?): Flow<List<SharedMedia>>
 
-    suspend fun send(chatId: ChatId, sessionId: ShareSessionId, media: SharedMedia.Ready): Result<Unit>
+    suspend fun send(chatId: ChatId, sessionId: ShareSessionId, media: SharedMedia.Ready, withText: Boolean): Result<Unit>
 
-    /** The words of the message being forwarded, null when files are shared from another app. */
+    /** The words of the message being forwarded, or those that another app shared. */
     fun forwardedText(sessionId: ShareSessionId): String?
 
     suspend fun sendForwardedText(chatId: ChatId, sessionId: ShareSessionId): Result<Unit>
@@ -92,7 +92,7 @@ class RealShareToChatInteractor @Inject constructor(
             .onStart { sharedMediaStorage.discardOtherSessions(sessionId) }
     }
 
-    override suspend fun send(chatId: ChatId, sessionId: ShareSessionId, media: SharedMedia.Ready): Result<Unit> {
+    override suspend fun send(chatId: ChatId, sessionId: ShareSessionId, media: SharedMedia.Ready, withText: Boolean): Result<Unit> {
         val forwarded = forwardedMessages.get(sessionId)
 
         return sharedMediaStorage.claim(sessionId, media)
@@ -102,7 +102,7 @@ class RealShareToChatInteractor @Inject constructor(
                     localUri = localUri,
                     mimeType = media.mimeType,
                     fileSize = media.size,
-                    text = forwarded?.text,
+                    text = forwarded?.text?.takeIf { withText },
                     replyToMessageId = null,
                     viewOnce = false,
                     fileName = forwarded?.fileName,

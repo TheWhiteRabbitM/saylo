@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,6 +23,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import io.paritytech.polkadotapp.common.presentation.formatters.space.LocalInformationSizeFormatter
 import io.paritytech.polkadotapp.design.components.icon.NovaIcons
 import io.paritytech.polkadotapp.design.components.icon.vectors.MicOutlined
 import io.paritytech.polkadotapp.design.components.icon.vectors.Send
@@ -31,6 +33,7 @@ import io.paritytech.polkadotapp.design.components.text.NovaText
 import io.paritytech.polkadotapp.design.theme.PolkadotTheme
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.voice.VoiceBars
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.voice.VoiceRecordingState
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.voice.VoiceTranscript
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.voice.asVoiceTime
 import io.paritytech.polkadotapp.common.R as RCommon
 
@@ -40,9 +43,12 @@ private val ICON_SIZE = 18.dp
 @Immutable
 internal class VoiceInput(
     val recording: VoiceRecordingState?,
+    val dictation: VoiceTranscript?,
     val onStart: () -> Unit,
     val onDiscard: () -> Unit,
     val onSend: () -> Unit,
+    val onWrite: () -> Unit,
+    val onDownloadAndWrite: () -> Unit,
 )
 
 internal val LocalVoiceInput = staticCompositionLocalOf<VoiceInput?> { null }
@@ -60,52 +66,108 @@ internal fun VoiceStartButton(onClick: () -> Unit) {
 
 @Composable
 internal fun VoiceRecordingBar(recording: VoiceRecordingState, voice: VoiceInput) {
-    PolkadotSurface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(PolkadotTheme.spacings.small),
-        color = PolkadotTheme.colors.bg.surface.container,
-        shape = PolkadotTheme.shapes.full,
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(PolkadotTheme.spacings.small),
-            verticalAlignment = Alignment.CenterVertically,
+    Column(modifier = Modifier.fillMaxWidth()) {
+        voice.dictation?.let { DictationNote(it, voice.onDownloadAndWrite) }
+
+        PolkadotSurface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(PolkadotTheme.spacings.small),
+            color = PolkadotTheme.colors.bg.surface.container,
+            shape = PolkadotTheme.shapes.full,
         ) {
-            RoundButton(
-                icon = NovaIcons.Trash,
-                label = RCommon.string.voice_discard,
-                background = Color.Transparent,
-                tint = PolkadotTheme.colors.fg.error,
-                onClick = voice.onDiscard,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(PolkadotTheme.spacings.small),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RoundButton(
+                    icon = NovaIcons.Trash,
+                    label = RCommon.string.voice_discard,
+                    background = Color.Transparent,
+                    tint = PolkadotTheme.colors.fg.error,
+                    onClick = voice.onDiscard,
+                )
 
-            NovaText(
-                text = recording.elapsed.asVoiceTime(),
-                style = PolkadotTheme.typography.paragraph.large,
-                color = if (recording.isCapturing) PolkadotTheme.colors.fg.primary else PolkadotTheme.colors.fg.secondary,
-            )
+                NovaText(
+                    text = recording.elapsed.asVoiceTime(),
+                    style = PolkadotTheme.typography.paragraph.large,
+                    color = if (recording.isCapturing) PolkadotTheme.colors.fg.primary else PolkadotTheme.colors.fg.secondary,
+                )
 
-            VoiceBars(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(28.dp),
-                bars = recording.levels,
-                slots = LIVE_BARS,
-                progress = { 1f },
-                color = PolkadotTheme.colors.fg.primary,
-                restColor = PolkadotTheme.colors.fg.tertiary,
-            )
+                VoiceBars(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(28.dp),
+                    bars = recording.levels,
+                    slots = LIVE_BARS,
+                    progress = { 1f },
+                    color = PolkadotTheme.colors.fg.primary,
+                    restColor = PolkadotTheme.colors.fg.tertiary,
+                )
 
-            RoundButton(
-                icon = NovaIcons.Send,
-                label = RCommon.string.common_send,
-                background = PolkadotTheme.colors.bg.action.primary,
-                tint = PolkadotTheme.colors.fg.staticWhite,
-                onClick = voice.onSend,
-            )
+                if (voice.dictation.canStart()) TextButton(RCommon.string.voice_transcribe, voice.onWrite)
+
+                RoundButton(
+                    icon = NovaIcons.Send,
+                    label = RCommon.string.common_send,
+                    background = PolkadotTheme.colors.bg.action.primary,
+                    tint = PolkadotTheme.colors.fg.staticWhite,
+                    onClick = voice.onSend,
+                )
+            }
         }
     }
+}
+
+private fun VoiceTranscript?.canStart() = this == null || this is VoiceTranscript.NothingSaid || this is VoiceTranscript.Failed
+
+@Composable
+private fun DictationNote(dictation: VoiceTranscript, onDownload: () -> Unit) {
+    val text = when (dictation) {
+        is VoiceTranscript.NeedsDownload -> stringResource(
+            RCommon.string.voice_transcribe_download_text,
+            LocalInformationSizeFormatter.current.format(dictation.size)
+        )
+
+        is VoiceTranscript.Downloading -> stringResource(RCommon.string.chat_message_multimedia_downloading_progress, dictation.percent)
+        VoiceTranscript.Writing -> stringResource(RCommon.string.voice_transcribe_writing)
+        VoiceTranscript.NothingSaid -> stringResource(RCommon.string.voice_transcribe_nothing)
+        VoiceTranscript.Failed -> stringResource(RCommon.string.voice_transcribe_failed)
+
+        // Words that fit in a message have already left the recording for the text field.
+        is VoiceTranscript.Written -> stringResource(RCommon.string.voice_dictation_too_long)
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = PolkadotTheme.spacings.mediumIncreased, vertical = PolkadotTheme.spacings.extraSmall),
+        horizontalArrangement = Arrangement.spacedBy(PolkadotTheme.spacings.small),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        NovaText(
+            modifier = Modifier.weight(1f),
+            text = text,
+            style = PolkadotTheme.typography.body.small,
+            color = PolkadotTheme.colors.fg.secondary,
+        )
+
+        if (dictation is VoiceTranscript.NeedsDownload) TextButton(RCommon.string.voice_transcribe_download, onDownload)
+    }
+}
+
+@Composable
+private fun TextButton(@StringRes label: Int, onClick: () -> Unit) {
+    NovaText(
+        modifier = Modifier
+            .clip(PolkadotTheme.shapes.full)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(PolkadotTheme.spacings.small),
+        text = stringResource(label),
+        style = PolkadotTheme.typography.body.smallEmphasized,
+        color = PolkadotTheme.colors.fg.primary,
+    )
 }
 
 @Composable

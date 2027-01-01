@@ -149,6 +149,9 @@ interface ChatMessageRepository {
 
     suspend fun hasConversationMessages(chatId: ChatId): Boolean
 
+    /** When the oldest of our messages that the contact has not confirmed was written. */
+    suspend fun getOldestUndeliveredTimestamp(chatId: ChatId): Timestamp?
+
     suspend fun hasChatAcceptedMessage(chatId: ChatId, requestId: ChatRequestId): Boolean
 
     suspend fun getMessageStatuses(messageIds: List<ChatMessageId>): Map<ChatMessageId, ChatMessage.Status>
@@ -313,6 +316,10 @@ class RealChatMessageRepository @Inject constructor(
                     ),
                 )
             }
+    }
+
+    override suspend fun getOldestUndeliveredTimestamp(chatId: ChatId): Timestamp? {
+        return chatMessageDao.getOldestUndeliveredTimestamp(chatId.toLocal())
     }
 
     override fun subscribeMessages(

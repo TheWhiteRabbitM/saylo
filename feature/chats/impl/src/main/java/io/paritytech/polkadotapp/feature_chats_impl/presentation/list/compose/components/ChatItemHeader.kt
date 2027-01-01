@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.list.compose.components
 
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.telegram.TelegramLabel
 import io.paritytech.polkadotapp.common.R as RCommon
 import androidx.compose.ui.res.stringResource
 import io.paritytech.polkadotapp.design.components.icon.vectors.Pin
@@ -26,6 +27,7 @@ internal fun ChatItemHeader(
     title: String,
     timestamp: String,
     usesSayLo: Boolean,
+    isTelegram: Boolean,
     isMuted: Boolean,
     isPinned: Boolean,
     hasUnread: Boolean,
@@ -49,6 +51,7 @@ internal fun ChatItemHeader(
             )
 
             if (usesSayLo) SayLoContactBadge()
+            if (isTelegram) TelegramLabel()
 
             if (isMuted) {
                 NovaIcon(

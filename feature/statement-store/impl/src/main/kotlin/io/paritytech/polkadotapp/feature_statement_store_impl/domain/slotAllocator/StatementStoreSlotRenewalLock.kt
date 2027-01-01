@@ -6,10 +6,9 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Process-wide mutual exclusion between the in-process allocator path and the periodic
- * [StatementStoreSlotRenewalWorker]. Both inject this singleton and call [withLock] —
- * the first to grab the mutex runs; the other suspends. Cooperative coordination via
- * shared state, no external observer needed.
+ * Process-wide mutual exclusion between the allocator and [StatementStoreSlotBackgroundRenewal], which takes it
+ * for one renewal at a time. Both inject this singleton and call [withLock] — the first to grab the mutex runs;
+ * the other suspends.
  */
 @Singleton
 class StatementStoreSlotRenewalLock @Inject constructor() {

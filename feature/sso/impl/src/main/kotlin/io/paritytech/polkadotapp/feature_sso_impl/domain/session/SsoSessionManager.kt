@@ -15,6 +15,7 @@ import io.paritytech.polkadotapp.feature_sso_impl.domain.session.model.SsoSessio
 import io.paritytech.polkadotapp.feature_sso_impl.domain.session.model.SsoSessionRequest
 import io.paritytech.polkadotapp.feature_statement_store_api.data.encryption.CommunicationEncryption
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.CommunicationSessionCreator
+import io.paritytech.polkadotapp.feature_statement_store_api.domain.DeviceStatementChannels
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.SessionAccount
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.StatementStoreActivityReporting
 import kotlinx.coroutines.CoroutineScope
@@ -43,6 +44,7 @@ class SsoSessionManager @Inject constructor(
     private val accountRepository: AccountRepository,
     private val encryptionFactory: CommunicationEncryption.Factory,
     private val dotNsTldProvider: DotNsTldProvider,
+    private val deviceChannels: DeviceStatementChannels,
     dispatchers: CoroutineDispatchers
 ) : CoroutineScope {
     companion object {
@@ -153,7 +155,8 @@ class SsoSessionManager @Inject constructor(
             localAccount = localSessionAccount,
             remoteAccount = remoteAccount,
             encryption = encryption,
-            maxStatementSize = MAX_STATEMENT_SIZE
+            maxStatementSize = MAX_STATEMENT_SIZE,
+            outgoingChannels = deviceChannels.channelsFor(sessionData.id.value, DeviceStatementChannels.Session.SIGN_IN),
         )
 
         val ssoCommunicationSession = SsoCommunicationSession(

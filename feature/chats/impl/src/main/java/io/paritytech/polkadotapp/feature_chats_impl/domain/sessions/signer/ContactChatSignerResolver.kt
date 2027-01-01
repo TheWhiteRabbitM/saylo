@@ -44,6 +44,12 @@ class ContactChatSignerResolver @Inject constructor(
             .logFailure("Failed to resolve chat signer for contact ${contact.username}")
     }
 
+    /** For a chat that nobody is using right now, see [StatementStoreSlotAllocator.awaitRenewal]. */
+    suspend fun awaitRenewal(contact: Contact): Result<Unit> {
+        return accountDerivation.deriveKeypair(contact.accountId)
+            .flatMap { chatKeypair -> slotAllocator.awaitRenewal(chatKeypair.publicKey.toDataByteArray()) }
+    }
+
     private suspend fun usernameSigner(contact: Contact, period: UInt): Result<ContactChatSigner> = runCancellableCatching {
         val keypair = accountSecretsStorage.getMetaAccountSr25519Keypair(contact.ourMetaAccountId)
         ContactChatSigner(keypair, ChatSignerKind.USERNAME, period)

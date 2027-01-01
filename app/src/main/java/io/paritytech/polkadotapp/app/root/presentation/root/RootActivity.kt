@@ -1,5 +1,8 @@
 package io.paritytech.polkadotapp.app.root.presentation.root
 
+import io.paritytech.polkadotapp.common.utils.isEnabled
+import io.paritytech.polkadotapp.common.utils.FeatureOption
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.telegram.TelegramNewPersonHost
 import io.paritytech.polkadotapp.tools_authentication_api.domain.BiometricEnrollmentChangedException
 import androidx.core.view.isInvisible
 import androidx.core.view.children
@@ -151,6 +154,7 @@ class RootActivity : AppCompatActivity(R.layout.activity_root) {
         setupChainHealthBar()
         setupSecretDropHost()
         setupGroupJoinHost()
+        if (FeatureOption.TELEGRAM_CHATS.isEnabled) setupTelegramNewPersonHost()
         setupLockOverlay()
         followLockMode()
     }
@@ -203,6 +207,16 @@ class RootActivity : AppCompatActivity(R.layout.activity_root) {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
                 PolkadotTheme { GroupJoinHost() }
+            }
+        }
+        addContentView(composeView, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+    }
+
+    private fun setupTelegramNewPersonHost() {
+        val composeView = ComposeView(this).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                PolkadotTheme { TelegramNewPersonHost() }
             }
         }
         addContentView(composeView, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))

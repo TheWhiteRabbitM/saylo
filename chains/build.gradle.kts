@@ -19,6 +19,8 @@ dependencies {
 
     api(libs.google.gson)
 
+    implementation(libs.neovisionaries.websocket)
+
     implementation(libs.bouncycastle.jdk18)
 
     implementation(libs.bundles.squareup.okhttp3)

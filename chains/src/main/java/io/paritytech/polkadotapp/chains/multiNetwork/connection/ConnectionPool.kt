@@ -9,6 +9,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -21,6 +23,8 @@ class ConnectionPool @Inject constructor(
 ) {
     private val scope = CoroutineScope(Dispatchers.Default)
     private val pool = ConcurrentHashMap<String, ChainConnection>()
+    private val serverConnections = ConcurrentHashMap<String, ChainConnection>()
+    private val serverConnectionsLock = Mutex()
     private val lifecycleRefs = ConcurrentHashMap<ChainId, EnabledChainConnectionReference>()
 
     init {
@@ -28,7 +32,7 @@ class ConnectionPool @Inject constructor(
             when (state) {
                 AppLifecycleState.FOREGROUND -> {
                     acquireAllLifecycleRefs()
-                    pool.values.forEach { it.reconnectNow() }
+                    (pool.values + serverConnections.values).forEach { it.reconnectNow() }
                 }
 
                 AppLifecycleState.BACKGROUND -> releaseAllLifecycleRefs()
@@ -39,6 +43,16 @@ class ConnectionPool @Inject constructor(
     fun getConnection(chainId: String): ChainConnection = pool.getValue(chainId)
 
     fun getConnectionOrNull(chainId: String): ChainConnection? = pool[chainId]
+
+    /** For a chain with a direct connection, which cannot tell what a node makes of something that was sent. */
+    suspend fun getServerConnection(chain: Chain): ChainConnection {
+        val connection = getConnection(chain.id)
+        if (!connection.isDirect) return connection
+
+        return serverConnectionsLock.withLock {
+            serverConnections[chain.id] ?: chainConnectionFactory.createThroughServer(chain).also { serverConnections[chain.id] = it }
+        }
+    }
 
     suspend fun setupConnection(chain: Chain): ChainConnection {
         val connection =
@@ -54,6 +68,7 @@ class ConnectionPool @Inject constructor(
 
     fun removeConnection(chainId: String) {
         pool.remove(chainId)?.apply { finish() }
+        serverConnections.remove(chainId)?.apply { finish() }
         releaseLifecycleRef(chainId)
     }
 

@@ -19,6 +19,7 @@ data class ChainMetricContext(
     val pendingRequests: Flow<Set<Any>>,
     val connection: Flow<ChainConnectionPresentation>,
     val ticks: Flow<Unit>,
+    val isDirect: Boolean = false,
 )
 
 /**

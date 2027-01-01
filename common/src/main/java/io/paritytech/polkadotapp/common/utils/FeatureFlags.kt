@@ -8,6 +8,7 @@ object FeatureFlags {
     fun isEnabled(feature: FeatureOption): Boolean {
         return when (feature) {
             FeatureOption.SHORT_WORKER_BACKOFF,
+            FeatureOption.TELEGRAM_CHATS,
             FeatureOption.DEBUG_MENU -> BuildConfig.DEBUG
 
             FeatureOption.ARBITRARY_PRODUCTS,
@@ -46,6 +47,9 @@ enum class FeatureOption {
     // in nightly builds, which testers use as the real thing.
     COINAGE_DEBUG_TOOLS,
     ALL_CHAT_EXTENSIONS,
+
+    // The user's Telegram chats inside SayLo. Unfinished: it receives only while the app is open.
+    TELEGRAM_CHATS,
     LINKED_DEVICES,
     PRODUCT_SETTINGS,
     PERSONHOOD,

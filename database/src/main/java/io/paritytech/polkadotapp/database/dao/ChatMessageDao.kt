@@ -171,6 +171,11 @@ abstract class ChatMessageDao {
     @Query("SELECT EXISTS(SELECT 1 FROM chat_messages WHERE status = 'NEW' AND origintype = 'USER' AND timestamp > :since)")
     abstract fun subscribeHasUnsentMessages(since: Long): Flow<Boolean>
 
+    @Query(
+        "SELECT MIN(timestamp) FROM chat_messages WHERE chatId = :chatId AND origintype = 'USER' AND status IN ('PROCESSING', 'NEW', 'IS_SENT')"
+    )
+    abstract suspend fun getOldestUndeliveredTimestamp(chatId: ByteArray): Long?
+
     @Query("SELECT * FROM chat_messages WHERE id = :messageId")
     abstract suspend fun getMessage(messageId: String): ChatMessageLocal?
 

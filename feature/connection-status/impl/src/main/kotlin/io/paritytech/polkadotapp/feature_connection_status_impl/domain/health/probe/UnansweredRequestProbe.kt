@@ -17,7 +17,11 @@ class UnansweredRequestProbe @Inject constructor(
 ) : ChainHealthProbe {
     override fun observe(context: ChainMetricContext): Flow<ChainMetricReading> {
         val tracker = PendingRequestTracker()
-        val limit = context.expectedBlockTime * ChainHealthThresholds.UNANSWERED_REQUEST_BLOCK_TIMES
+        val limit = if (context.isDirect) {
+            ChainHealthThresholds.UNANSWERED_DIRECT_REQUEST
+        } else {
+            context.expectedBlockTime * ChainHealthThresholds.UNANSWERED_REQUEST_BLOCK_TIMES
+        }
 
         return combine(context.pendingRequests, context.ticks) { pending, _ ->
             ChainMetricReading.UnansweredRequest(

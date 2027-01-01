@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.models
 
+import io.paritytech.polkadotapp.feature_chats_impl.domain.telegram.TelegramPauseReason
 import io.paritytech.polkadotapp.feature_chats_impl.domain.models.GroupClosedReason
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessageId
 import io.paritytech.polkadotapp.feature_chats_api.presentation.model.ReplyPreview
@@ -23,6 +24,8 @@ sealed class ChatInputUiState {
     object PeerLeft : ChatInputUiState()
 
     data class GroupClosed(val reason: GroupClosedReason) : ChatInputUiState()
+
+    data class TelegramPaused(val reason: TelegramPauseReason, val username: String?) : ChatInputUiState()
 
     object ChatRequestCancelled : ChatInputUiState()
 

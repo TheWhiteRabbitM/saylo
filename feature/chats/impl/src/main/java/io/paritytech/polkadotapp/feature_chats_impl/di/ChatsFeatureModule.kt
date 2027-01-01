@@ -2,6 +2,7 @@ package io.paritytech.polkadotapp.feature_chats_impl.di
 
 import io.paritytech.polkadotapp.feature_chats_api.domain.profile.SayLoPhotoRepository
 import io.paritytech.polkadotapp.feature_chats_api.domain.profile.SayLoProfileRepository
+import io.paritytech.polkadotapp.feature_chats_impl.domain.identitySigning.ChatIdentityStatements
 import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoNicknameStore
 import io.paritytech.polkadotapp.feature_chats_impl.domain.profile.SayLoPhotoStore
 import dagger.Binds
@@ -33,10 +34,15 @@ import io.paritytech.polkadotapp.feature_chats_impl.domain.usecase.WaitForChatEx
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.search.scan.ContactAddressScanContentParser
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.search.scan.SecurityCodeScanContentParser
 import io.paritytech.polkadotapp.feature_scan_api.domain.ScanContentParser
+import io.paritytech.polkadotapp.feature_statement_store_api.domain.NeededIdentityStatements
 
 @Module
 @InstallIn(SingletonComponent::class)
 interface ChatsFeatureModule {
+    @Binds
+    @IntoSet
+    fun bindChatIdentityStatements(impl: ChatIdentityStatements): NeededIdentityStatements
+
     @Binds
     fun bindChatListInteractor(impl: RealChatListInteractor): ChatListInteractor
 

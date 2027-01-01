@@ -10,6 +10,7 @@ import io.paritytech.polkadotapp.common.domain.model.AccountId
 import io.paritytech.polkadotapp.common.domain.model.toDataByteArray
 import io.paritytech.polkadotapp.common.utils.CoroutineDispatchers
 import io.paritytech.polkadotapp.common.utils.exponentialRetryDelay
+import io.paritytech.polkadotapp.common.utils.flatMap
 import io.paritytech.polkadotapp.common.utils.retryUntilSuccess
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.Contact
 import io.paritytech.polkadotapp.feature_chats_impl.data.repository.ContactsRepository
@@ -22,7 +23,11 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import timber.log.Timber
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
@@ -53,6 +58,7 @@ class RealContactChatSigners @Inject constructor(
     private val retryDelay = exponentialRetryDelay(initialDelay = 2.seconds, maxDelay = 5.minutes)
     private val resolutions = ConcurrentHashMap<AccountId, Deferred<ContactChatSigner>>()
     private val stuck = MutableStateFlow<Set<AccountId>>(emptySet())
+    private val neededNow = MutableStateFlow<Set<AccountId>>(emptySet())
 
     // SayLo: a signer that keeps failing for a reason other than the consent prompt otherwise leaves messages pending
     // without any sign in the chat.
@@ -61,7 +67,12 @@ class RealContactChatSigners @Inject constructor(
     override suspend fun keypairFor(contact: Contact): Sr25519Keypair {
         awaitActiveChat(contact.accountId)
 
-        return currentSigner(contact).keypair
+        neededNow.update { it + contact.accountId }
+        return try {
+            currentSigner(contact).keypair
+        } finally {
+            neededNow.update { it - contact.accountId }
+        }
     }
 
     override fun warmUp(contact: Contact) {
@@ -106,6 +117,14 @@ class RealContactChatSigners @Inject constructor(
         }
     }
 
+    // A chat with something to send goes first. The others only warm up, and wait to be renewed apart from each other.
+    private suspend fun awaitTurn(contact: Contact): Result<Unit> {
+        if (contact.accountId in neededNow.value) return Result.success(Unit)
+
+        val isNeeded = neededNow.filter { contact.accountId in it }.map { Result.success(Unit) }
+        return merge(isNeeded, flow { emit(resolver.awaitRenewal(contact)) }).first()
+    }
+
     private suspend fun resolveUntilSuccess(contact: Contact): ContactChatSigner {
         var failures = 0
         val signer = try {
@@ -118,7 +137,7 @@ class RealContactChatSigners @Inject constructor(
                 }
                 identitySigningGate.awaitRetry(contact.accountId, error, retryIn)
             },
-            ) { resolver.resolve(contact) }
+            ) { awaitTurn(contact).flatMap { resolver.resolve(contact) } }
         } finally {
             stuck.update { it - contact.accountId }
         }

@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_sso_impl.domain
 
+import io.paritytech.polkadotapp.common.R as RCommon
 import io.paritytech.polkadotapp.common.domain.model.EncodedPublicKey
 import io.paritytech.polkadotapp.common.utils.CoroutineDispatchers
 import io.paritytech.polkadotapp.common.utils.flatMap
@@ -18,6 +19,7 @@ import io.paritytech.polkadotapp.feature_sso_impl.data.HandshakeSuccessPayload
 import io.paritytech.polkadotapp.feature_sso_impl.data.SsoHandshakeProtocol
 import io.paritytech.polkadotapp.feature_sso_impl.data.SsoHandshakeRepository
 import io.paritytech.polkadotapp.feature_sso_impl.data.encryption.SsoDerivationDomains
+import io.paritytech.polkadotapp.feature_sso_impl.domain.devices.DevicePlaces
 import io.paritytech.polkadotapp.feature_sso_impl.domain.model.HandshakeAnswer
 import io.paritytech.polkadotapp.feature_statement_store_api.data.Statement
 import io.paritytech.polkadotapp.feature_statement_store_api.data.StatementData
@@ -25,7 +27,6 @@ import io.paritytech.polkadotapp.feature_statement_store_api.data.encryption.Com
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.OurDeviceKeypairProvider
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
-import io.paritytech.polkadotapp.common.R as RCommon
 
 class RealSsoHandshakeUseCase @Inject constructor(
     private val communicationEncryption: CommunicationEncryption.Factory,
@@ -37,6 +38,7 @@ class RealSsoHandshakeUseCase @Inject constructor(
     private val deriveEntropyUseCase: DeriveEntropyUseCase,
     private val ourDeviceKeypairProvider: OurDeviceKeypairProvider,
     private val coroutineDispatchers: CoroutineDispatchers,
+    private val devicePlaces: DevicePlaces,
 ) : SsoHandshakeUseCase {
     context(diagnostics: StalenessReportCollector)
     override suspend fun respondToOffer(
@@ -95,7 +97,7 @@ class RealSsoHandshakeUseCase @Inject constructor(
         return prepareAnswerBody(offer, statementData)
     }
 
-    private fun prepareAnswerBody(
+    private suspend fun prepareAnswerBody(
         offer: HandshakeOffer,
         statementData: StatementData,
     ): Statement.Body {
@@ -103,7 +105,7 @@ class RealSsoHandshakeUseCase @Inject constructor(
         return Statement.Body(
             data = statementData,
             topic1 = handshakeProtocol.statementTopic(statementStorePublicKey, offer.device.encryptionPublicKey),
-            channel = handshakeProtocol.statementChannel(statementStorePublicKey, offer.device.encryptionPublicKey),
+            channel = devicePlaces.answerChannel(),
             expiry = handshakeProtocol.statementExpiry()
         )
     }

@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.paritytech.polkadotapp.app.root.presentation.debug.DebugMenuContract
 import io.paritytech.polkadotapp.app.root.presentation.debug.DebugMenuState
+import io.paritytech.polkadotapp.chains.multiNetwork.connection.DirectChainStatus
 import io.paritytech.polkadotapp.design.components.button.default.PolkadotTextButton
 import io.paritytech.polkadotapp.design.components.compound.NovaSwitch
 import io.paritytech.polkadotapp.design.components.icon.NovaIcons
@@ -48,6 +49,7 @@ fun DebugMenuScreen(contract: DebugMenuContract) {
         onBackClick = contract::onBackClick,
         onShareLogsClick = contract::onShareLogsClick,
         onBulletinTestClick = contract::onBulletinTestClick,
+        onPublishPagesClick = contract::onPublishPagesClick,
         onCopyWalletAccountClick = contract::onCopyWalletAccountClick,
         onCopyWalletMnemonicClick = contract::onCopyWalletMnemonicClick,
         onProductBotsClick = contract::onProductBotsClick,
@@ -57,6 +59,7 @@ fun DebugMenuScreen(contract: DebugMenuContract) {
         onClearDotNsCacheClick = contract::onClearDotNsCacheClick,
         onClearJWTTokenClick = contract::onClearJWTTokenClick,
         onCoinageDebugWidgetsToggled = contract::onCoinageDebugWidgetsToggled,
+        onDirectConnectionToggled = contract::onDirectConnectionToggled,
     )
 }
 
@@ -69,6 +72,7 @@ private fun DebugMenuScreenInternal(
     onCopyWalletMnemonicClick: () -> Unit,
     onShareLogsClick: () -> Unit,
     onBulletinTestClick: () -> Unit,
+    onPublishPagesClick: () -> Unit,
     onProductBotsClick: () -> Unit,
     onOpenSpaBrowserClick: () -> Unit,
     onSpaBrowserUrlEntered: (String) -> Unit,
@@ -76,6 +80,7 @@ private fun DebugMenuScreenInternal(
     onClearDotNsCacheClick: () -> Unit,
     onClearJWTTokenClick: () -> Unit,
     onCoinageDebugWidgetsToggled: (Boolean) -> Unit,
+    onDirectConnectionToggled: (Boolean) -> Unit,
 ) {
     PolkadotSurface {
         Column(
@@ -100,6 +105,18 @@ private fun DebugMenuScreenInternal(
                 checked = state.coinageDebugWidgetsEnabled,
                 onCheckedChange = onCoinageDebugWidgetsToggled
             )
+
+            state.directConnectionEnabled?.let { enabled ->
+                VerticalSpacer { mediumIncreased }
+
+                DebugMenuToggleItem(
+                    title = stringResource(RCommon.string.debug_menu_direct_connection),
+                    checked = enabled,
+                    onCheckedChange = onDirectConnectionToggled
+                )
+
+                state.directChains.forEach { chain -> DirectChainItem(chain) }
+            }
 
             VerticalSpacer { extraLargeIncreased }
 
@@ -132,6 +149,16 @@ private fun DebugMenuScreenInternal(
                 enabled = !state.isTestingBulletin,
                 onClick = onBulletinTestClick
             )
+
+            if (state.hasPages) {
+                VerticalSpacer { mediumIncreased }
+
+                DebugMenuItem(
+                    title = stringResource(RCommon.string.debug_menu_publish_pages),
+                    enabled = !state.isPublishingPages,
+                    onClick = onPublishPagesClick
+                )
+            }
 
             VerticalSpacer { mediumIncreased }
 
@@ -274,6 +301,30 @@ private fun DebugMenuToggleItem(
     }
 }
 
+@Composable
+private fun DirectChainItem(chain: DirectChainStatus) {
+    NovaText(
+        modifier = Modifier.padding(horizontal = PolkadotTheme.spacings.large),
+        text = stringResource(
+            RCommon.string.debug_menu_direct_chain,
+            chain.chainName,
+            stringResource(chain.phase.labelRes()),
+            chain.peers,
+            chain.messagePeers
+        ),
+        style = PolkadotTheme.typography.body.small,
+        color = PolkadotTheme.colors.fg.secondary
+    )
+}
+
+private fun DirectChainStatus.Phase.labelRes(): Int = when (this) {
+    DirectChainStatus.Phase.STOPPED -> RCommon.string.debug_menu_direct_chain_stopped
+    DirectChainStatus.Phase.CONNECTING -> RCommon.string.debug_menu_direct_chain_connecting
+    DirectChainStatus.Phase.SYNCING -> RCommon.string.debug_menu_direct_chain_syncing
+    DirectChainStatus.Phase.READY -> RCommon.string.debug_menu_direct_chain_ready
+    DirectChainStatus.Phase.STALLED -> RCommon.string.debug_menu_direct_chain_stalled
+}
+
 @Preview
 @Composable
 private fun DebugMenuScreenPreview() {
@@ -285,6 +336,7 @@ private fun DebugMenuScreenPreview() {
             onCopyWalletMnemonicClick = {},
             onShareLogsClick = {},
             onBulletinTestClick = {},
+            onPublishPagesClick = {},
             onProductBotsClick = {},
             onOpenSpaBrowserClick = {},
             onSpaBrowserUrlEntered = {},
@@ -292,6 +344,7 @@ private fun DebugMenuScreenPreview() {
             onClearDotNsCacheClick = {},
             onClearJWTTokenClick = {},
             onCoinageDebugWidgetsToggled = {},
+            onDirectConnectionToggled = {},
         )
     }
 }

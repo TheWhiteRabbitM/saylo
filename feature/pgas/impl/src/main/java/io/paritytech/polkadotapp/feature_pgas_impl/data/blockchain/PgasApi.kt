@@ -32,5 +32,9 @@ val PgasApi.pgasClaimAmount: BigInteger
     get() = module.numberConstant("PgasClaimAmount")
 
 context(withRuntime: WithRuntime)
+val PgasApi.pgasAssetId: BigInteger
+    get() = module.numberConstant("PgasAssetId")
+
+context(withRuntime: WithRuntime)
 val PgasApi.claimedGasAliases: QueryableStorageEntry2<BigEndianU32Scale, BandersnatchAlias, Unit>
     get() = storage2("ClaimedGasAliases")

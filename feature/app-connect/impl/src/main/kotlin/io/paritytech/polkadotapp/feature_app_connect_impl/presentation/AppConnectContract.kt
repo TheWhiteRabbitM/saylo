@@ -32,4 +32,9 @@ object AppConnectContract {
     const val MEDIA_HASH = "hash"
     const val MEDIA_ERROR = "error"
     const val MEDIA_DETAIL = "detail"
+
+    const val METHOD_NETWORK_FEES = "network_fees"
+    const val FEES_ACCOUNT = "account"
+    const val FEES_READY = "ready"
+    const val FEES_ERROR = "error"
 }

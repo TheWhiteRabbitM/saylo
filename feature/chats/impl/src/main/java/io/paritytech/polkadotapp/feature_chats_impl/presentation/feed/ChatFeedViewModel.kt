@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed
 
+import io.paritytech.polkadotapp.feature_chats_impl.domain.telegram.isTelegramChat
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.shareToChat.ShareToChatPayload
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.models.ScheduledMessageUiModel
 import io.paritytech.polkadotapp.feature_chats_api.presentation.model.MessagePopUpUiState
@@ -17,11 +18,14 @@ import io.paritytech.polkadotapp.common.R as RCommon
 import io.paritytech.polkadotapp.common.data.storage.file.FileProvider
 import io.paritytech.polkadotapp.common.utils.InformationSize.Companion.bytes
 import io.paritytech.polkadotapp.feature_chats_impl.data.voice.VOICE_MIME_TYPE
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.voice.DictationController
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.voice.VoiceRecordingController
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.voice.VoiceTranscript
 import kotlinx.coroutines.flow.firstOrNull
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatVariant
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.models.ChatMenuAction
 import android.Manifest
+import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.paritytech.polkadotapp.common.domain.model.Timestamp
@@ -108,6 +112,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
@@ -140,6 +145,7 @@ class ChatFeedViewModel @Inject constructor(
     private val attachmentExecutor: AttachmentExecutor,
     private val dispatchers: CoroutineDispatchers,
     private val voiceRecordingController: VoiceRecordingController,
+    private val dictationController: DictationController,
     private val fileProvider: FileProvider,
     draftControllerFactory: ChatDraftController.Factory,
     callStateTracker: CallStateTracker
@@ -148,6 +154,8 @@ class ChatFeedViewModel @Inject constructor(
 
     private val openChatRequest: OpenChatRequest = payload.toOpenChatRequest()
     private val chatId = openChatRequest.computeChatId()
+
+    override val isTelegramChat = chatId.isTelegramChat()
 
     private val messagePopupSection = MutableStateFlow<MessagePopUpSelection?>(null)
     private val _highlightEvents = OneShotEventChannel<HighlightedMessage>()
@@ -262,6 +270,8 @@ class ChatFeedViewModel @Inject constructor(
     }.combine(interactor.observeMessageMarks().onStart { emit(emptyMap()) }) { popup, marks ->
         // What is meant to disappear must not live on in another chat.
         if (popup is MessagePopUpUiState.ActionMenu && popup.message.id in marks) popup.withoutForward() else popup
+    }.combine(chatInputStateType) { popup, inputState ->
+        if (isTelegramChat && popup is MessagePopUpUiState.ActionMenu) popup.forTelegram(inputState) else popup
     }.stateIn(this, SharingStarted.Eagerly, null)
 
     private val messageInputState = MutableStateFlow(ChatSendMessageInputState())
@@ -269,14 +279,24 @@ class ChatFeedViewModel @Inject constructor(
 
     private val draftController = draftControllerFactory.create(this, openChatRequest, messageInputState)
 
+    override val voiceDictation = dictationController.state.stateIn(this, SharingStarted.Eagerly, null)
+
     override val chatInputUiState = combine(
         messageInputState,
         chatInputStateType,
         chatRequestAnswerProgress,
-        interactor.observeGroupClosed(chatId).onStart { emit(null) },
-    ) { messageInput, chatInputStateType, answerProgress, groupClosed ->
+        combineToPair(
+            interactor.observeGroupClosed(chatId).onStart { emit(null) },
+            interactor.observeTelegramPause(chatId),
+        ),
+    ) { messageInput, chatInputStateType, answerProgress, (groupClosed, telegramPause) ->
         val state = chatInputStateType.toChatInputUiState(messageInput, answerProgress)
-        if (state is ChatInputUiState.Hidden && groupClosed != null) ChatInputUiState.GroupClosed(groupClosed) else state
+        when {
+            state !is ChatInputUiState.Hidden -> state
+            groupClosed != null -> ChatInputUiState.GroupClosed(groupClosed)
+            telegramPause != null -> ChatInputUiState.TelegramPaused(telegramPause.reason, telegramPause.username)
+            else -> state
+        }
     }.stateIn(this, SharingStarted.Eagerly, ChatInputUiState.Hidden)
 
     private val firstNewMessageInfo = messages
@@ -352,6 +372,7 @@ class ChatFeedViewModel @Inject constructor(
         handleMarkMessagesAsReadTrigger()
         markNonDisplayableMessagesAsRead()
         draftController.start()
+        putDictationInInput()
         jumpToTargetMessageIfNeeded()
         closeScreenWhenChatRemoved()
     }
@@ -360,7 +381,7 @@ class ChatFeedViewModel @Inject constructor(
         interactor.onChatClosed(chatId)
         interactor.setChatInactive()
         draftController.flush()
-        voiceRecordingController.discard()
+        dropRecording()
         super.onCleared()
     }
 
@@ -377,7 +398,7 @@ class ChatFeedViewModel @Inject constructor(
     }
 
     override fun onVoiceDiscardConfirm() {
-        voiceRecordingController.discard()
+        dropRecording()
         onCloseMenu()
         router.back()
     }
@@ -666,6 +687,7 @@ class ChatFeedViewModel @Inject constructor(
     }
 
     override fun onSendLongPress() = launchUnit {
+        if (isTelegramChat) return@launchUnit
         if (chatInputStateType.first() !is ChatUserInputState.SendMessage) return@launchUnit
         val relation = chatInputUiState.value.sendableMessageState()?.relation ?: return@launchUnit
         if (relation is InputMessageRelation.Edit) return@launchUnit
@@ -789,6 +811,8 @@ class ChatFeedViewModel @Inject constructor(
             is MessageAction.ReclaimPayment -> reclaimPayment(action.message.id)
 
             is MessageAction.Delete -> askHowToDelete(action.message)
+
+            is MessageAction.Resend -> askToResend(action.message.id)
         }
     }
 
@@ -805,12 +829,41 @@ class ChatFeedViewModel @Inject constructor(
         )
     }
 
+    private fun askToResend(messageId: ChatMessageId) {
+        messagePopupSection.update { null }
+
+        if (interactor.mayHaveReachedTelegram(messageId)) {
+            menuState.update { it.copy(isVisible = true, type = ChatMenuType.TelegramResend(messageId)) }
+        } else {
+            resendToTelegram(messageId)
+        }
+    }
+
+    override fun onTelegramResendConfirm() {
+        val menu = menuState.value
+        val messageId = (menu.type as? ChatMenuType.TelegramResend)?.messageId ?: return
+        if (!menu.isVisible) return
+        onCloseMenu()
+
+        resendToTelegram(messageId)
+    }
+
+    private fun resendToTelegram(messageId: ChatMessageId) = launchUnit {
+        interactor.resendToTelegram(chatId, messageId)
+            .onFailure { showPresentationError(UnexpectedPresentationError(it)) }
+    }
+
+    private fun MessagePopUpUiState.ActionMenu.forTelegram(inputState: ChatUserInputState) = copy(
+        canLeaveReactions = false,
+        allowedMenuActions = menuActionsProvider.getTelegramMessageActions(message, allowedMenuActions, inputState).toImmutableList(),
+    )
+
     private fun askHowToDelete(message: ChatMessageUiModel) = launchUnit {
         messagePopupSection.update { null }
 
         val isGroup = interactor.isGroup(chatId)
         val canReachOthers = chatInputStateType.first().canSendMessage()
-        val canDeleteForEveryone = message.isOutgoing() && canReachOthers && message.status != ChatMessageUiModel.Status.FAILED
+        val canDeleteForEveryone = !isTelegramChat && message.isOutgoing() && canReachOthers && message.status != ChatMessageUiModel.Status.FAILED
 
         // Removing it only here before it arrives would stop the delivery without telling anyone.
         val isWaitingForDelivery = !isGroup &&
@@ -946,17 +999,46 @@ class ChatFeedViewModel @Inject constructor(
             .onFailure { showPresentationError(UnexpectedPresentationError(it)) }
     }
 
-    override fun onVoiceDiscard() = voiceRecordingController.discard()
+    override fun onVoiceDiscard() = dropRecording()
+
+    override fun onVoiceWrite() = dictate(dictationController::write)
+
+    override fun onVoiceDownloadAndWrite() = dictate(dictationController::downloadAndWrite)
+
+    private fun dictate(write: (Uri) -> Unit) {
+        if (isSendingVoice) return
+        val recording = voiceRecordingController.finish()
+        if (recording == null) dropRecording() else write(fileProvider.uriOf(recording))
+    }
+
+    private fun putDictationInInput() = launchUnit {
+        voiceDictation.filterIsInstance<VoiceTranscript.Written>().collect { dictation ->
+            val typed = messageInputState.value.inputMessage
+            val message = if (typed.isBlank()) dictation.text else "$typed ${dictation.text}"
+
+            // Words that don't fit stay with their recording, which can still be sent.
+            if (message.length <= MAX_CHAT_MESSAGE_LENGTH) {
+                messageInputState.updateInput(message)
+                dropRecording()
+            }
+        }
+    }
+
+    private fun dropRecording() {
+        dictationController.forget()
+        voiceRecordingController.discard()
+    }
 
     override fun onVoiceSend() = launchUnit {
         if (isSendingVoice) return@launchUnit
         val recording = voiceRecordingController.finish()
         if (recording == null) {
-            voiceRecordingController.discard()
+            dropRecording()
             return@launchUnit
         }
 
         isSendingVoice = true
+        dictationController.forget()
         interactor.sendAttachmentMessage(
             chatId = chatId,
             contentUri = fileProvider.uriOf(recording),
@@ -967,7 +1049,7 @@ class ChatFeedViewModel @Inject constructor(
             viewOnce = false,
         )
             .onSuccess {
-                voiceRecordingController.discard()
+                dropRecording()
                 onClearReply()
             }
             .onFailure { showPresentationError(it.asAttachmentError().toPresentationError()) }

@@ -21,6 +21,7 @@ import io.paritytech.polkadotapp.feature_statement_store_api.data.StatementSubmi
 import io.paritytech.polkadotapp.feature_statement_store_api.data.StatementsPage
 import io.paritytech.polkadotapp.feature_statement_store_api.data.TopicFilter
 import io.paritytech.polkadotapp.feature_statement_store_api.data.models.StatementStoreMessageProof
+import io.paritytech.polkadotapp.feature_statement_store_api.domain.NeededIdentityStatements
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.StatementStoreMessageProver
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.StatementExpiry
 import kotlinx.coroutines.flow.Flow
@@ -41,7 +42,12 @@ class PublicFeedPublisherTest {
     }
     private val provers = mockk<StatementStoreMessageProver.Factory> { every { createKeyPairProver(account) } returns prover }
     private val chains = KnownChains(people = "people", assetHub = "hub", bulletIn = "bulletin", hydration = null)
-    private val publisher = PublicFeedPublisher(accounts, provers, node, RealChainConnectionRefCounter(), chains)
+    private val needed = object : NeededIdentityStatements {
+        var result: Result<ULong?> = Result.success(null)
+
+        override suspend fun lowestExpiry() = result
+    }
+    private val publisher = PublicFeedPublisher(accounts, provers, node, RealChainConnectionRefCounter(), chains, setOf(needed))
 
     @Test
     fun `each publish replaces the feed before it`() = runTest {
@@ -105,6 +111,47 @@ class PublicFeedPublisherTest {
     }
 
     @Test
+    fun `a full account gives the feed the place of its oldest settled statement`() = runTest {
+        val settled = List(3) { message(size = 100, age = MONTH - it.toULong() * DAY) }
+        val recent = List(MAX_COUNT - 3) { message(size = 100, age = it.toULong()) }
+        node.statements += settled + recent
+
+        assertEquals(FeedResult.DONE, publisher.publish(XLO, FIRST, basedOn = null))
+        assertEquals(FeedResult.DONE, publisher.publish(XLO, SECOND, basedOn = FIRST.blake2b256()))
+
+        assertEquals((settled.drop(1) + recent).toSet(), node.statements.filter { it.body.topic1 == null }.toSet())
+        assertArrayEquals(SECOND, node.statements.single { it.body.topic1 != null }.body.data)
+    }
+
+    @Test
+    fun `an old statement that is still needed keeps its place`() = runTest {
+        val waiting = message(size = 100, age = MONTH)
+        val messages = List(MAX_COUNT - 1) { message(size = 100, age = it.toULong()) } + waiting
+        node.statements += messages
+        needed.result = Result.success(waiting.body.expiry)
+
+        assertEquals(FeedResult.NO_SPACE, publisher.publish(XLO, FIRST, basedOn = null))
+        assertEquals(messages, node.statements)
+    }
+
+    @Test
+    fun `nothing gives way when the needed statements are unknown`() = runTest {
+        val messages = List(MAX_COUNT) { message(size = 100, age = MONTH - it.toULong()) }
+        node.statements += messages
+        needed.result = Result.failure(IllegalStateException("No network"))
+
+        assertEquals(FeedResult.NO_SPACE, publisher.publish(XLO, FIRST, basedOn = null))
+        assertEquals(messages, node.statements)
+    }
+
+    @Test
+    fun `an account that may not write yet is not a full one`() = runTest {
+        node.hasAllowance = false
+
+        assertEquals(FeedResult.NO_ALLOWANCE, publisher.publish(XLO, FIRST, basedOn = null))
+    }
+
+    @Test
     fun `messages that leave too few bytes are kept too`() = runTest {
         val messages = List(5) { message(size = 10_000, age = it.toULong()) }
         node.statements += messages
@@ -164,8 +211,11 @@ class PublicFeedPublisherTest {
         val statements = mutableListOf<Statement>()
         val foreign = mutableListOf<Statement>()
         var readable = true
+        var hasAllowance = true
 
         override suspend fun submitStatementOnce(statement: Statement): Result<Unit> {
+            if (!hasAllowance) return Result.failure(StatementSubmitError.NoAllowance())
+
             val replaced = statements.find { it.body.channel != null && it.body.channel.contentEquals(statement.body.channel) }
             if (replaced != null && statement.body.expiry <= replaced.body.expiry) {
                 return Result.failure(StatementSubmitError.ChannelPriorityTooLow())
@@ -198,6 +248,8 @@ class PublicFeedPublisherTest {
     private companion object {
         const val XLO = "app.xlo.android"
         const val MAX_COUNT = 15
+        const val DAY = 86_400uL
+        val MONTH = 30uL * DAY
         const val MAX_SIZE = 51_200
         val ACCOUNT = ByteArray(32) { 7 }.intoAccountId()
         val VALID = ByteArray(64) { 1 }

@@ -1,9 +1,6 @@
 package io.paritytech.polkadotapp.feature_app_connect_impl.domain
 
 import io.paritytech.polkadotapp.common.domain.model.CurrentTimeContext
-import io.paritytech.polkadotapp.common.domain.privacy.SayLoPrivacy
-import io.paritytech.polkadotapp.common.domain.privacy.SayLoSessionMode
-import io.paritytech.polkadotapp.feature_account_api.data.repository.AccountRepository
 import io.paritytech.polkadotapp.feature_app_connect_api.domain.AppPermission
 import io.paritytech.polkadotapp.feature_chats_api.domain.profile.SayLoPhotoRepository
 import kotlinx.coroutines.sync.Mutex
@@ -28,8 +25,7 @@ class PublishFeedInteractor @Inject constructor(
     private val appConnect: AppConnectInteractor,
     private val publisher: PublicFeedPublisher,
     private val mediaStore: PublicMediaStore,
-    private val accountRepository: AccountRepository,
-    private val privacy: SayLoPrivacy,
+    private val gate: AppRequestGate,
     private val currentTimeContext: CurrentTimeContext,
     private val photos: SayLoPhotoRepository,
 ) {
@@ -54,7 +50,7 @@ class PublishFeedInteractor @Inject constructor(
     private suspend fun publish(callingPackage: String?, feed: ByteArray?, basedOn: ByteArray?): FeedResult =
         withTimeoutOrNull(FEED_TIMEOUT) {
             publishLock.withLock {
-                val refusal = refusal(callingPackage, isValid = feed.fits(MAX_FEED_BYTES) && (basedOn == null || basedOn.size == HASH_BYTES))
+                val refusal = gate.refusal(callingPackage, AppPermission.PUBLIC_FEED, isValid = feed.fits(MAX_FEED_BYTES) && (basedOn == null || basedOn.size == HASH_BYTES))
                 when {
                     refusal != null -> refusal
                     isTooSoon(callingPackage) -> FeedResult.TOO_OFTEN
@@ -67,7 +63,7 @@ class PublishFeedInteractor @Inject constructor(
     suspend fun storeMedia(callingPackage: String?, media: ByteArray?): MediaResult =
         withTimeoutOrNull(MEDIA_TIMEOUT) {
             mediaLock.withLock {
-                refusal(callingPackage, isValid = media.fits(MAX_MEDIA_BYTES))?.toMediaResult()
+                gate.refusal(callingPackage, AppPermission.PUBLIC_FEED, isValid = media.fits(MAX_MEDIA_BYTES))?.toMediaResult()
                     ?: mediaStore.store(requireNotNull(callingPackage), requireNotNull(media))
             }
         } ?: networkProblem()
@@ -78,16 +74,6 @@ class PublishFeedInteractor @Inject constructor(
     private fun networkProblem() = MediaResult(FeedResult.OFFLINE, MediaStep.CHECK.timedOut(claimStep = null))
 
     private fun ByteArray?.fits(maxBytes: Int) = this != null && size in 1..maxBytes
-
-    private suspend fun refusal(callingPackage: String?, isValid: Boolean): FeedResult? = when {
-        AppPermission.PUBLIC_FEED !in appConnect.permissions(callingPackage).orEmpty() -> FeedResult.NOT_ALLOWED
-        !isValid -> FeedResult.INVALID
-        // The panic PIN must not show that there is an account, so it looks like a network problem.
-        privacy.mode.value == SayLoSessionMode.DECOY -> FeedResult.OFFLINE
-        !privacy.isOpenForOtherApps() -> FeedResult.LOCKED
-        !accountRepository.areAccountsInitialized() -> FeedResult.NOT_ALLOWED
-        else -> null
-    }
 
     private suspend fun send(callingPackage: String, feed: ByteArray, basedOn: ByteArray?): FeedResult {
         attempts[callingPackage] = currentTimeContext.currentTime()

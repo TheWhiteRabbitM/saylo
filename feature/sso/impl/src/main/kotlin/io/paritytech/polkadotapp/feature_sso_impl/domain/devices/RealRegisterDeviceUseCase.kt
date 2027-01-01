@@ -3,6 +3,7 @@ package io.paritytech.polkadotapp.feature_sso_impl.domain.devices
 import io.paritytech.polkadotapp.common.domain.model.EncodedPublicKey
 import io.paritytech.polkadotapp.common.utils.flatMap
 import io.paritytech.polkadotapp.common.utils.logFailure
+import io.paritytech.polkadotapp.common.utils.mapToSet
 import io.paritytech.polkadotapp.common.utils.progressStallReport.StalenessReportCollector
 import io.paritytech.polkadotapp.feature_chats_api.domain.devices.BroadcastDeviceLifecycleUseCase
 import io.paritytech.polkadotapp.feature_sso_api.domain.HandshakeResponse
@@ -26,6 +27,7 @@ class RealRegisterDeviceUseCase @Inject constructor(
     private val slotAllocator: StatementStoreSlotAllocator,
     private val ssoSessionRepository: SsoSessionRepository,
     private val ssoHandshakeUseCase: SsoHandshakeUseCase,
+    private val devicePlaces: DevicePlaces,
     private val broadcastDeviceLifecycleUseCase: BroadcastDeviceLifecycleUseCase,
 ) : RegisterDeviceUseCase {
     context(diagnostics: StalenessReportCollector)
@@ -73,18 +75,21 @@ class RealRegisterDeviceUseCase @Inject constructor(
         offer: HandshakeOffer
     ): Result<Unit> = runCatching {
         val statementStorePublicKey = EncodedPublicKey(offer.device.statementAccountId.value)
-        ssoSessionRepository.saveSession(
-            SsoSessionData(
-                sharedSecretPublicKey = offer.device.encryptionPublicKey,
-                statementStorePublicKey = statementStorePublicKey,
-                metadata = offer.metadata,
-                addedAt = System.currentTimeMillis(),
-                status = DeviceStatus.ACTIVE,
-                lastUpdate = System.currentTimeMillis(),
-                outgoingUpdateTime = null,
-                lastSyncOfferId = null,
-            )
+        val session = SsoSessionData(
+            sharedSecretPublicKey = offer.device.encryptionPublicKey,
+            statementStorePublicKey = statementStorePublicKey,
+            metadata = offer.metadata,
+            addedAt = System.currentTimeMillis(),
+            status = DeviceStatus.ACTIVE,
+            lastUpdate = System.currentTimeMillis(),
+            outgoingUpdateTime = null,
+            lastSyncOfferId = null,
         )
+        val linked = ssoSessionRepository.getSessions().mapToSet { it.id.value }
+
+        // A device linked before places existed keeps its channels when it is linked again.
+        if (session.id.value !in linked) devicePlaces.assign(session.id.value, linked)
+        ssoSessionRepository.saveSession(session)
     }
 
     private fun Throwable.toFailureReason(): String {

@@ -60,6 +60,9 @@ internal val LocalSendLongPress = staticCompositionLocalOf<(() -> Unit)?> { null
 /** Sends the GIFs and stickers picked in the keyboard; null where pictures cannot be sent. */
 internal val LocalKeyboardImageReceiver = compositionLocalOf<((KeyboardImage) -> Unit)?> { null }
 
+/** What the empty input says; it names the place where the message will end up. */
+internal val LocalMessagePlaceholder = staticCompositionLocalOf { R.string.chat_details_input_field_placeholder }
+
 @Composable
 internal fun ChatInputField(
     modifier: Modifier,
@@ -174,7 +177,7 @@ private fun MessageTextField(
                     autoCorrectEnabled = true
                 ),
                 placeholder = {
-                    NovaText(stringResource(R.string.chat_details_input_field_placeholder))
+                    NovaText(stringResource(LocalMessagePlaceholder.current))
                 },
                 contentPadding = PaddingValues(PolkadotTheme.spacings.zero),
             )

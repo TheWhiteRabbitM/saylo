@@ -34,6 +34,7 @@ sealed interface ChatMenuType {
     data object HideNeedsPin : ChatMenuType
     data object NoPushInfo : ChatMenuType
     data object SendingStuck : ChatMenuType
+    data class TelegramResend(val messageId: ChatMessageId) : ChatMenuType
 }
 
 @Immutable

@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.domain.middleware
 
+import io.paritytech.polkadotapp.feature_chats_impl.domain.telegram.TelegramChatsExtension
 import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.SayLoGroupsExtension
 import io.paritytech.polkadotapp.common.utils.FeatureOption
 import io.paritytech.polkadotapp.common.utils.isEnabled
@@ -33,11 +34,13 @@ class ChatExtensionRegistry @Inject constructor(
 ) : CoroutineScope by CoroutineScope(SupervisorJob() + Dispatchers.Default) {
     private val extensionsEnabled = FeatureOption.ALL_CHAT_EXTENSIONS.isEnabled
 
-    private val enabledStaticExtensions = if (extensionsEnabled) {
-        staticExtensions
-    } else {
-        staticExtensions.filterIsInstance<SayLoGroupsExtension>().toSet()
-    }
+    private val enabledStaticExtensions = staticExtensions.filter { extension ->
+        when (extension) {
+            is SayLoGroupsExtension -> true
+            is TelegramChatsExtension -> FeatureOption.TELEGRAM_CHATS.isEnabled
+            else -> extensionsEnabled
+        }
+    }.toSet()
 
     private val externalExtensions: SharedFlow<List<ExternalExtension>> = if (extensionsEnabled) {
         externalExtensionProvider.observeExtensions()

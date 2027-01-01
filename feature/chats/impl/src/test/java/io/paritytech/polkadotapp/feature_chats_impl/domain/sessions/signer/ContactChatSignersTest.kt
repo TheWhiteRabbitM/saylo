@@ -10,9 +10,11 @@ import io.paritytech.polkadotapp.common.utils.CoroutineDispatchers
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.Contact
 import io.paritytech.polkadotapp.feature_chats_impl.data.repository.ContactsRepository
 import io.paritytech.polkadotapp.feature_chats_impl.domain.identitySigning.IdentitySigningGate
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -124,6 +126,33 @@ class ContactChatSignersTest {
         storedContact.value = contact(pendingChatRequestId = null)
 
         assertSame(chatKeypair, keypair.await())
+    }
+
+    @Test
+    fun `a chat that only warms up waits for its turn`() = runTest {
+        val signers = createSigners()
+        val contact = contact()
+        val turn = CompletableDeferred<Result<Unit>>()
+        coEvery { resolver.awaitRenewal(contact) } coAnswers { turn.await() }
+        coEvery { resolver.resolve(contact) } returns Result.success(privateSigner)
+
+        signers.warmUp(contact)
+        coVerify(exactly = 0) { resolver.resolve(any()) }
+
+        turn.complete(Result.success(Unit))
+        coVerify(exactly = 1) { resolver.resolve(contact) }
+    }
+
+    @Test
+    fun `a message does not wait for the turn of its chat`() = runTest {
+        val signers = createSigners()
+        val contact = contact()
+        coEvery { resolver.awaitRenewal(contact) } coAnswers { awaitCancellation() }
+        coEvery { resolver.resolve(contact) } returns Result.success(privateSigner)
+        signers.warmUp(contact)
+
+        assertSame(chatKeypair, signers.keypairFor(contact))
+        coVerify(exactly = 1) { resolver.resolve(contact) }
     }
 
     private fun TestScope.createSigners(): RealContactChatSigners {

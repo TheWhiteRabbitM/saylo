@@ -13,7 +13,8 @@ interface StatementStoreSlotAllocator {
      * When [strategy] is [OnExistingAllocationStrategy.IGNORE] and [holder] already
      * holds a slot in this period the call is a no-op.
      *
-     * Otherwise, first renews every stale local row, then picks the first free seq. If the
+     * Otherwise, first renews the stale local row of [holder], if any, then picks a free seq that no other stale
+     * row needs. The other rows are renewed afterwards, in background and apart. If the
      * slot table is full, it evicts a slot not owned by [holder] whose effective priority can be
      * evicted by [priority] (see [canBeEvictedBy]), lowest priority and oldest first. A runtime
      * with `replace_statement_store_account` takes only a slot whose current holder signs the
@@ -38,6 +39,13 @@ interface StatementStoreSlotAllocator {
         priority: SlotPriority,
         tag: StatementStoreSlotTag? = null,
     ): Result<Unit>
+
+    /**
+     * For who can wait: returns when the slot of [target] is renewed in the current period, or at once when there is
+     * none to renew. All stale slots are renewed one at a time and apart, so that they cannot be told to belong
+     * to the same person. Fails if the slot could not be renewed.
+     */
+    suspend fun awaitRenewal(target: AccountId): Result<Unit>
 
     /**
      * Drops every local slot-accounting row owned by [target], so renewal stops treating

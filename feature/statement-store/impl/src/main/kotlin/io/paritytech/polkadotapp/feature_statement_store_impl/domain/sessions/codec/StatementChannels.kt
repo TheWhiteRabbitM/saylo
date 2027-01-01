@@ -1,6 +1,7 @@
 package io.paritytech.polkadotapp.feature_statement_store_impl.domain.sessions.codec
 
 import io.paritytech.polkadotapp.common.utils.blake2b256
+import io.paritytech.polkadotapp.feature_statement_store_api.domain.OutgoingChannels
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.CommunicationSessionId
 import javax.inject.Inject
 
@@ -12,6 +13,8 @@ class StatementChannelCreator @Inject constructor() {
     fun requestChannel(topic: CommunicationSessionId): ByteArray = CHANNEL_REQUEST.blake2b256(key = topic)
 
     fun responseChannel(topic: CommunicationSessionId): ByteArray = CHANNEL_RESPONSE.blake2b256(key = topic)
+
+    fun channelsOf(topic: CommunicationSessionId) = OutgoingChannels(requestChannel(topic), responseChannel(topic))
 
     private companion object {
         private val CHANNEL_REQUEST = "request".toByteArray(Charsets.UTF_8)

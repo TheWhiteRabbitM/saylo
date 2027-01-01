@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_settings_impl.presentation.main
 
+import io.paritytech.polkadotapp.feature_settings_impl.presentation.telegram.TelegramSection
 import io.paritytech.polkadotapp.feature_settings_impl.presentation.backup.ChatBackupSection
 import io.paritytech.polkadotapp.feature_settings_impl.presentation.share.SayLoShareSection
 import io.paritytech.polkadotapp.feature_settings_impl.presentation.connectedApps.ConnectedAppsSection
@@ -154,6 +155,8 @@ private fun SettingsScreenInternal(
                 VerticalSpacer { large }
 
                 ConnectedAppsSection()
+
+                TelegramSection()
 
                 ChatBackupSection()
 

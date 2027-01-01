@@ -10,6 +10,7 @@ import io.paritytech.polkadotapp.feature_chats_impl.data.voice.SpeechModelStore
 import io.paritytech.polkadotapp.feature_chats_impl.data.voice.SpeechRecognizer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,6 +21,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -41,6 +43,8 @@ internal class VoiceTranscriber(
 
     private val transcripts = MutableStateFlow<Map<ChatMessageId, VoiceTranscript>>(emptyMap())
 
+    private val jobs = ConcurrentHashMap<ChatMessageId, Job>()
+
     // The recognizer takes a lot of memory: one message at a time.
     private val turn = Mutex()
 
@@ -50,12 +54,17 @@ internal class VoiceTranscriber(
 
     override fun downloadAndWrite(messageId: ChatMessageId, recording: Uri) = start(messageId, recording, canDownload = true)
 
+    override fun forget(messageId: ChatMessageId) {
+        jobs.remove(messageId)?.cancel()
+        transcripts.update { it - messageId }
+    }
+
     private fun start(messageId: ChatMessageId, recording: Uri, canDownload: Boolean) {
         val current = transcripts.value[messageId]
         if (current is VoiceTranscript.Writing || current is VoiceTranscript.Downloading) return
 
-        show(messageId, VoiceTranscript.Writing)
-        scope.launch {
+        transcripts.update { it + (messageId to VoiceTranscript.Writing) }
+        jobs[messageId] = scope.launch {
             val result = turn.withLock { runCancellableCatching { work(messageId, recording, canDownload) } }
             show(messageId, result.logFailure("Voice message not written out").getOrDefault(VoiceTranscript.Failed))
         }
@@ -103,5 +112,7 @@ internal class VoiceTranscriber(
 
     private fun List<SpeechModel>.askFirst() = VoiceTranscript.NeedsDownload(sumOf { it.size }.bytes)
 
-    private fun show(messageId: ChatMessageId, transcript: VoiceTranscript) = transcripts.update { it + (messageId to transcript) }
+    /** Only [start] adds a message: what a forgotten one still reports is dropped. */
+    private fun show(messageId: ChatMessageId, transcript: VoiceTranscript) =
+        transcripts.update { if (messageId in it) it + (messageId to transcript) else it }
 }

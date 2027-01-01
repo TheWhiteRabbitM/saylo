@@ -86,6 +86,7 @@ class RealChainHealthMonitor @Inject constructor(
                 pendingRequests = pendingRequests,
                 connection = connection,
                 ticks = ticks,
+                isDirect = connectionPool.getConnectionOrNull(chainId)?.isDirect == true,
             )
             val readings = probes.map { it.observe(context) }.combine()
 

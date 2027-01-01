@@ -14,4 +14,7 @@ object ChainHealthThresholds {
     val BLOCK_PRODUCTION_ANCHOR_TIMEOUT: Duration = 15.seconds
 
     const val UNANSWERED_REQUEST_BLOCK_TIMES = 3
+
+    // A light client asks its peers for a proof, and another peer when the first does not answer.
+    val UNANSWERED_DIRECT_REQUEST: Duration = 30.seconds
 }

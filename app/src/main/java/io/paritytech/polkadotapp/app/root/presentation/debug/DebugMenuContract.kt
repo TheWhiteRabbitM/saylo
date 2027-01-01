@@ -11,6 +11,8 @@ interface DebugMenuContract {
 
     fun onBulletinTestClick()
 
+    fun onPublishPagesClick()
+
     fun onCopyWalletAccountClick()
 
     fun onCopyWalletMnemonicClick()
@@ -28,4 +30,6 @@ interface DebugMenuContract {
     fun onClearJWTTokenClick()
 
     fun onCoinageDebugWidgetsToggled(enabled: Boolean)
+
+    fun onDirectConnectionToggled(enabled: Boolean)
 }

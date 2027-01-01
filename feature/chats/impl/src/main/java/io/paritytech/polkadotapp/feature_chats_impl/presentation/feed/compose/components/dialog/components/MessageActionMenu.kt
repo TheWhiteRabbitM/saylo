@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.dialog.components
 
+import io.paritytech.polkadotapp.design.components.icon.vectors.Send
 import io.paritytech.polkadotapp.design.components.icon.vectors.Share
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -85,6 +86,14 @@ internal fun ActionMenuList(
                             text = stringResource(RCommon.string.chat_edit_history),
                             icon = EditHistory,
                             onClick = { onMessageAction(MessageAction.ViewEditHistory(state.message)) }
+                        )
+                    }
+
+                    is AllowedMessageMenuAction.Resend -> {
+                        ActionMenuItem(
+                            text = stringResource(RCommon.string.telegram_resend),
+                            icon = NovaIcons.Send,
+                            onClick = { onMessageAction(MessageAction.Resend(state.message)) }
                         )
                     }
 

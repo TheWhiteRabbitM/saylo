@@ -39,6 +39,8 @@ class RecordingSlotAllocator(
         return allocationResult
     }
 
+    override suspend fun awaitRenewal(target: AccountId): Result<Unit> = Result.success(Unit)
+
     override suspend fun deallocateAllSlots(target: AccountId): Result<Unit> {
         deallocatedTargets += target
         return Result.success(Unit)

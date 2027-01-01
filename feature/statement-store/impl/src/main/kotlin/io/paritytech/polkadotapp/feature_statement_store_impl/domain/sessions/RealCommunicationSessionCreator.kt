@@ -10,6 +10,7 @@ import io.paritytech.polkadotapp.feature_statement_store_api.data.encryption.Com
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.CommunicationSession
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.CommunicationSessionCreator
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.MessageCompactor
+import io.paritytech.polkadotapp.feature_statement_store_api.domain.OutgoingChannels
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.StatementStoreMessageProver
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.ContactDeviceProvider
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.IncomingRequestAcknowledgement
@@ -94,6 +95,7 @@ class RealCommunicationSessionCreator(
         replacementPolicy: PendingMessageReplacementPolicy,
         statementLifetime: StatementLifetime,
         acknowledgement: IncomingRequestAcknowledgement,
+        outgoingChannels: OutgoingChannels?,
     ): CommunicationSession {
         val topics = SessionTopics.forEcdhSession(localAccount, remoteAccount, encryption)
         val envelopeEncryption = buildEnvelopeEncryption(localAccount.accountId)
@@ -101,7 +103,7 @@ class RealCommunicationSessionCreator(
         val outgoingBuilder = SingleRequestOutgoingBodyBuilder(
             outgoingTopic = topics.outgoing,
             encryption = encryption,
-            channelCreator = channelCreator,
+            channels = outgoingChannels ?: channelCreator.channelsOf(topics.outgoing),
         )
 
         val topicsProvider = topicsProviderFactory.singleTopic(
@@ -192,7 +194,7 @@ class RealCommunicationSessionCreator(
         val outgoingBuilder = SingleRequestOutgoingBodyBuilder(
             outgoingTopic = topics.outgoing,
             encryption = encryption,
-            channelCreator = channelCreator,
+            channels = channelCreator.channelsOf(topics.outgoing),
         )
 
         val topicsProvider = topicsProviderFactory.singleTopic(

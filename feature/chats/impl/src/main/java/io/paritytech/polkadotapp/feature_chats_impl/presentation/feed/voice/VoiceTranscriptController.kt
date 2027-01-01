@@ -8,7 +8,7 @@ import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatMessageId
 import kotlinx.coroutines.flow.Flow
 
 @Immutable
-internal sealed interface VoiceTranscript {
+sealed interface VoiceTranscript {
     /** The recognizer needs files that are not on the phone yet. */
     data class NeedsDownload(val size: InformationSize) : VoiceTranscript
     data class Downloading(val percent: Int) : VoiceTranscript
@@ -18,13 +18,16 @@ internal sealed interface VoiceTranscript {
     data object Failed : VoiceTranscript
 }
 
-internal interface VoiceTranscriptController {
+interface VoiceTranscriptController {
     /** Null until somebody asks for the words of the message. */
     fun observe(messageId: ChatMessageId): Flow<VoiceTranscript?>
 
     fun write(messageId: ChatMessageId, recording: Uri)
 
     fun downloadAndWrite(messageId: ChatMessageId, recording: Uri)
+
+    /** Drops the words, also those still being written. */
+    fun forget(messageId: ChatMessageId)
 }
 
 internal val LocalVoiceTranscriptController = staticCompositionLocalOf<VoiceTranscriptController?> { null }

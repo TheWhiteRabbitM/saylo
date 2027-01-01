@@ -36,6 +36,7 @@ import io.paritytech.polkadotapp.design.components.text.NovaText
 import io.paritytech.polkadotapp.design.theme.PolkadotTheme
 import io.paritytech.polkadotapp.feature_app_connect_api.domain.AppPermission
 import io.paritytech.polkadotapp.feature_app_connect_impl.domain.ConnectRequest
+import io.paritytech.polkadotapp.feature_app_connect_impl.domain.DailyFeeClaims
 import io.paritytech.polkadotapp.common.R as RCommon
 
 private const val ICON_PIXELS = 192
@@ -117,6 +118,10 @@ private fun Question(request: ConnectRequest.Ready) {
     VerticalSpacer { extraLarge }
     Body(stringResource(RCommon.string.app_connect_will_know, request.identity.username))
     VerticalSpacer { medium }
+    if (AppPermission.NETWORK_FEES in request.permissions) {
+        Body(stringResource(RCommon.string.app_connect_will_get_fees, DailyFeeClaims.MAX_PER_APP), color = PolkadotTheme.colors.fg.primary)
+        VerticalSpacer { medium }
+    }
     if (AppPermission.PUBLIC_FEED in request.permissions) {
         Body(stringResource(RCommon.string.app_connect_will_publish), color = PolkadotTheme.colors.fg.primary)
         VerticalSpacer { medium }

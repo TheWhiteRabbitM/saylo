@@ -97,6 +97,13 @@ class ChainRegistry @Inject constructor(
         return connectionPool.getConnection(chainId.removeHexPrefix())
     }
 
+    /** Same as [getConnection], except where that one reaches the chain without a server. */
+    suspend fun getServerConnection(chainId: ChainId): ChainConnection {
+        val connection = getConnection(chainId)
+
+        return if (connection.isDirect) connectionPool.getServerConnection(getChain(chainId)) else connection
+    }
+
     suspend fun getConnectionOrNull(chainId: ChainId): ChainConnection? {
         requireConnectionStateAtLeast(chainId, ConnectionState.LIGHT_SYNC)
 

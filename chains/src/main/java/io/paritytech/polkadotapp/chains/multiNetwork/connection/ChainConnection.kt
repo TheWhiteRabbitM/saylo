@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.chains.multiNetwork.connection
 
+import com.neovisionaries.ws.client.WebSocketFactory
 import io.novasama.substrate_sdk_android.wsrpc.SocketService
 import io.novasama.substrate_sdk_android.wsrpc.executeAsync
 import io.novasama.substrate_sdk_android.wsrpc.interceptor.WebSocketResponseInterceptor
@@ -10,6 +11,7 @@ import io.novasama.substrate_sdk_android.wsrpc.state.SocketStateMachine.State
 import io.paritytech.polkadotapp.chains.multiNetwork.chain.model.Chain
 import io.paritytech.polkadotapp.chains.multiNetwork.connection.autobalance.NodeAutobalancer
 import io.paritytech.polkadotapp.chains.network.rpc.StateRuntimeVersionRequest
+import io.paritytech.polkadotapp.common.data.network.SocketServiceFactory
 import io.paritytech.polkadotapp.common.utils.network.NetworkStateService
 import io.paritytech.polkadotapp.common.utils.runCancellableCatching
 import kotlinx.coroutines.CoroutineScope
@@ -26,6 +28,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
@@ -34,31 +37,42 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
+import java.util.Optional
 import javax.inject.Inject
 import javax.inject.Provider
 import javax.inject.Singleton
+import kotlin.jvm.optionals.getOrNull
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.seconds
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.withTimeoutOrNull
 
 @Singleton
 class ChainConnectionFactory @Inject constructor(
     private val refCounter: ChainConnectionRefCounter,
     private val nodeAutobalancer: NodeAutobalancer,
     private val socketServiceProvider: Provider<SocketService>,
+    private val socketServiceFactory: SocketServiceFactory,
+    private val directConnection: Optional<DirectConnection>,
     private val networkStateService: NetworkStateService,
     private val shortLivedConnectionDetector: ShortLivedConnectionDetector,
 ) {
     suspend fun create(chain: Chain): ChainConnection {
+        return create(chain, directConnection.getOrNull()?.socketFactoryFor(chain.genesisHash.value.toHexString()))
+    }
+
+    suspend fun createThroughServer(chain: Chain): ChainConnection = create(chain, directFactory = null)
+
+    private suspend fun create(chain: Chain, directFactory: WebSocketFactory?): ChainConnection {
+
         val connection = ChainConnection(
-            socketService = socketServiceProvider.get(),
+            socketService = directFactory?.let(socketServiceFactory::create) ?: socketServiceProvider.get(),
             refCounter = refCounter,
             nodeAutobalancer = nodeAutobalancer,
             chain = chain,
             networkStateService = networkStateService,
             shortLivedConnectionDetector = shortLivedConnectionDetector,
+            isDirect = directFactory != null,
         )
 
         connection.setup()
@@ -94,6 +108,8 @@ class ChainConnection internal constructor(
     private val chain: Chain,
     private val networkStateService: NetworkStateService,
     shortLivedConnectionDetector: ShortLivedConnectionDetector,
+    /** Reaches the chain without a server; see [DirectConnection]. */
+    val isDirect: Boolean,
 ) : CoroutineScope by CoroutineScope(Dispatchers.Default),
     WebSocketResponseInterceptor {
     val state = socketService.networkStateFlow()
@@ -136,7 +152,8 @@ class ChainConnection internal constructor(
         }
 
         observeNetworkForReconnect()
-        observeDeadSocket()
+        // A direct connection is silent while it catches up, and replacing it would start that over.
+        if (!isDirect) observeDeadSocket()
     }
 
     private fun observeNetworkForReconnect() {
@@ -174,7 +191,7 @@ class ChainConnection internal constructor(
      */
     suspend fun ensureAlive() {
         val current = state.value
-        if (current is State.Connected && withTimeoutOrNull(ALIVE_CHECK_TIMEOUT) { awaitAnyAnswer() } == null) {
+        if (!isDirect && current is State.Connected && withTimeoutOrNull(ALIVE_CHECK_TIMEOUT) { awaitAnyAnswer() } == null) {
             Timber.i("${chain.name}: no answer after sleeping, replacing the socket")
             socketService.switchUrl(current.url)
             state.first { it !is State.Connected }
@@ -192,6 +209,9 @@ class ChainConnection internal constructor(
     private suspend fun observeCurrentNode() {
         val firstNodeUrl = currentUrl.first()?.saturatedUrl ?: return
         socketService.start(firstNodeUrl, remainPaused = true)
+
+        // A direct connection finds its own peers: another address would only close it.
+        if (isDirect) return
 
         currentUrl
             .mapNotNull { it?.saturatedUrl }
@@ -238,7 +258,7 @@ class ChainConnection internal constructor(
     override fun onRpcResponseReceived(rpcResponse: RpcResponse): ResponseDelivery {
         val error = rpcResponse.error
 
-        return if (error != null && error.code in RATE_LIMIT_ERROR_CODES) {
+        return if (!isDirect && error != null && error.code in RATE_LIMIT_ERROR_CODES) {
             Timber.d("Received rate limit exceeded error code in rpc response. Switching to another node")
 
             responseRequiresNodeChangeFlow.tryEmit(Unit)

@@ -1,5 +1,9 @@
 package io.paritytech.polkadotapp.feature_chats_impl.domain.interactors
 
+import io.paritytech.polkadotapp.feature_chats_impl.domain.telegram.isTelegramChat
+import io.paritytech.polkadotapp.feature_chats_impl.domain.telegram.TelegramSender
+import io.paritytech.polkadotapp.feature_chats_impl.domain.telegram.TelegramPause
+import io.paritytech.polkadotapp.feature_chats_impl.domain.telegram.TelegramChats
 import io.paritytech.polkadotapp.feature_chats_impl.utils.isAudio
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.Attachment
 import io.paritytech.polkadotapp.feature_chats_impl.domain.shareToChat.ForwardedMessages
@@ -148,6 +152,8 @@ class ChatFeedInteractor @Inject internal constructor(
     private val outgoingChatRequestCanceller: OutgoingChatRequestCanceller,
     private val subscribeUserInputStateUseCase: SubscribeUserInputStateUseCase,
     private val sendAttachmentMessageUseCase: SendAttachmentMessageUseCase,
+    private val telegramChats: TelegramChats,
+    private val telegramSender: TelegramSender,
 ) {
     fun needsCallNotice(chatId: ChatId): Boolean = !callNotice.isAccepted(chatId)
 
@@ -226,7 +232,8 @@ class ChatFeedInteractor @Inject internal constructor(
 
     fun subscribePeerSeenOrder(chatId: ChatId): Flow<Long> {
         return when (chatId.chatVariant()) {
-            is ChatVariant.Extension -> flowOfValue(Long.MAX_VALUE)
+            // Telegram does not tell a linked bot what has been read.
+            is ChatVariant.Extension -> flowOfValue(if (chatId.isTelegramChat()) 0L else Long.MAX_VALUE)
             is ChatVariant.Contact -> chatSeenRepository.subscribePeerSeenOrder(chatId).inBackground()
         }
     }
@@ -236,10 +243,10 @@ class ChatFeedInteractor @Inject internal constructor(
         text: String,
         replyToMessageId: ChatMessageId?,
         viewOnce: Boolean = false,
-    ): Result<Unit> = if (isGroup(chatId)) {
-        sendGroupTextMessage(chatId, text, replyToMessageId, viewOnce)
-    } else {
-        runCancellableCatching { sendContactTextMessage(chatId, text, replyToMessageId, viewOnce) }
+    ): Result<Unit> = when {
+        isGroup(chatId) -> sendGroupTextMessage(chatId, text, replyToMessageId, viewOnce)
+        chatId.isTelegramChat() -> telegramSender.sendText(chatId, text, replyToMessageId)
+        else -> runCancellableCatching { sendContactTextMessage(chatId, text, replyToMessageId, viewOnce) }
     }.logFailure("Message not sent")
 
     private suspend fun sendGroupTextMessage(
@@ -379,6 +386,14 @@ class ChatFeedInteractor @Inject internal constructor(
             }
         }.distinctUntilChanged()
     }
+
+    fun observeTelegramPause(chatId: ChatId): Flow<TelegramPause?> =
+        if (chatId.isTelegramChat()) telegramChats.observePause(chatId) else flowOfValue(null)
+
+    fun mayHaveReachedTelegram(messageId: ChatMessageId): Boolean = telegramSender.mayHaveArrived(messageId)
+
+    suspend fun resendToTelegram(chatId: ChatId, messageId: ChatMessageId): Result<Unit> =
+        telegramSender.resend(chatId, messageId).logFailure("Telegram message not sent again")
 
     suspend fun sendAttachmentMessage(
         chatId: ChatId,

@@ -7,6 +7,7 @@ import io.paritytech.polkadotapp.common.BuildConfig
 import io.paritytech.polkadotapp.common.domain.model.AccountId
 import io.paritytech.polkadotapp.common.utils.blake2b256
 import io.paritytech.polkadotapp.common.utils.flatMap
+import io.paritytech.polkadotapp.common.utils.flattenResult
 import io.paritytech.polkadotapp.common.utils.runCancellableCatching
 import io.paritytech.polkadotapp.feature_account_api.data.repository.AccountRepository
 import io.paritytech.polkadotapp.feature_statement_store_api.data.Statement
@@ -14,12 +15,15 @@ import io.paritytech.polkadotapp.feature_statement_store_api.data.StatementStore
 import io.paritytech.polkadotapp.feature_statement_store_api.data.StatementSubmitError
 import io.paritytech.polkadotapp.feature_statement_store_api.data.StatementTopic
 import io.paritytech.polkadotapp.feature_statement_store_api.data.TopicFilter
+import io.paritytech.polkadotapp.feature_statement_store_api.domain.NeededIdentityStatements
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.StatementStoreMessageProver
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.StatementExpiry
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.StatementTimestamp
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.prepareSignedStatement
 import timber.log.Timber
 import javax.inject.Inject
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
 
 /** Keeps one public statement per app and account, and replaces it on every publish. */
 class PublicFeedPublisher @Inject constructor(
@@ -28,6 +32,7 @@ class PublicFeedPublisher @Inject constructor(
     private val statementStoreService: StatementStoreService,
     private val connectionRefCounter: ChainConnectionRefCounter,
     private val knownChains: KnownChains,
+    private val neededStatements: Set<@JvmSuppressWildcards NeededIdentityStatements>,
 ) {
     suspend fun publish(packageName: String, feed: ByteArray, basedOn: ByteArray?): FeedResult {
         return connectionRefCounter.withConnectionEnabled(knownChains.people, CONNECTION_LABEL) {
@@ -43,20 +48,33 @@ class PublicFeedPublisher @Inject constructor(
         val topic = publicFeedTopic(packageName, account.defaultAccountId())
 
         return currentFeed(topic, account.defaultAccountId(), prover).flatMap { current ->
-            val expiry = feedExpiryAfter(current?.body?.expiry)
+            if (!current?.body?.data?.blake2b256().contentEquals(basedOn)) return@flatMap Result.success(FeedResult.CONFLICT)
 
-            when {
-                !current?.body?.data?.blake2b256().contentEquals(basedOn) -> Result.success(FeedResult.CONFLICT)
-                expiry == null -> Result.success(FeedResult.NO_SPACE)
-                else -> {
-                    val body = Statement.Body(channel = topic, expiry = expiry, topic1 = topic, topic2 = allFeedsTopic(packageName), data = feed)
-                    val statement = prover.prepareSignedStatement(body)
-                    statementStoreService.submitStatementOnce(statement).map { FeedResult.DONE }
-                }
-            }
+            submitFeed(current?.body?.expiry) { expiry ->
+                val body = Statement.Body(channel = topic, expiry = expiry, topic1 = topic, topic2 = allFeedsTopic(packageName), data = feed)
+                prover.prepareSignedStatement(body)
+            }.map { FeedResult.DONE }
         }
             .onFailure { Timber.w(it, "Public feed was not published") }
             .fold(onSuccess = { it }, onFailure = ::toFeedResult)
+    }
+
+    private suspend fun submitFeed(previous: ULong?, feedWith: suspend (expiry: ULong) -> Statement): Result<Unit> {
+        val belowMessages = feedExpiryAfter(previous)?.let { statementStoreService.submitStatementOnce(feedWith(it)) }
+        if (belowMessages != null && belowMessages.exceptionOrNull() !is StatementSubmitError.NoRoom) return belowMessages
+
+        return lowestNeededExpiry().flatMap { needed ->
+            val expiry = feedExpiryAboveSettled(previous, needed)
+
+            if (expiry == null) Result.failure(StatementSubmitError.NoRoom()) else statementStoreService.submitStatementOnce(feedWith(expiry))
+        }
+    }
+
+    private suspend fun lowestNeededExpiry(): Result<ULong?> {
+        return neededStatements.map { it.lowestExpiry() }.flattenResult()
+            .map { expiries -> expiries.filterNotNull().minOrNull() }
+            .onFailure { Timber.w(it, "Cannot tell which statements are still needed") }
+            .recoverCatching { throw StatementSubmitError.NoRoom() }
     }
 
     // Anyone can write under a public topic.
@@ -70,7 +88,8 @@ class PublicFeedPublisher @Inject constructor(
     }
 
     private fun toFeedResult(error: Throwable): FeedResult = when (error) {
-        is StatementSubmitError.NoRoom, is StatementSubmitError.NoAllowance -> FeedResult.NO_SPACE
+        is StatementSubmitError.NoRoom -> FeedResult.NO_SPACE
+        is StatementSubmitError.NoAllowance -> FeedResult.NO_ALLOWANCE
         is StatementSubmitError.ChannelPriorityTooLow -> FeedResult.CONFLICT
         else -> FeedResult.OFFLINE
     }
@@ -96,8 +115,7 @@ private const val MAX_FEED_PRIORITY_STEP_SECONDS = 50
 /**
  * When an account is full the node makes room by dropping statements with a lower expiry than the new one, and
  * rejects the new one if there are none. SayLo's messages carry the seconds since the protocol epoch, so a
- * number that counts much slower never pushes one of them out. Null if the feed on the network is already so
- * high that following it could.
+ * number that counts much slower never pushes one of them out. Null if the feed on the network is already higher.
  */
 internal fun feedExpiryAfter(previous: ULong?): ULong? {
     val seconds = StatementTimestamp.currentEpochSeconds()
@@ -106,4 +124,21 @@ internal fun feedExpiryAfter(previous: ULong?): ULong? {
     val next = previous?.let { maxOf(it + 1uL, lowest) } ?: lowest
 
     return next.takeIf { it <= highest }
+}
+
+private val SETTLED_AFTER = 7.days
+private const val SETTLED_FEED_MARGIN = 1_000uL
+
+/**
+ * For an account with no room left. Statements never leave it by themselves, so the feed takes the place of an old
+ * one: it goes above those signed more than [SETTLED_AFTER] ago, and stays below [lowestNeeded], the first one
+ * somebody still has to read. The margin is for the publishes that follow, which each need a higher number. Null if
+ * the feed on the network is already above them.
+ */
+internal fun feedExpiryAboveSettled(previous: ULong?, lowestNeeded: ULong?): ULong? {
+    val settled = StatementExpiry.createForTimestamp(Clock.System.now() - SETTLED_AFTER)
+    val limit = lowestNeeded?.let { minOf(it, settled) } ?: settled
+    val next = previous?.let { maxOf(it + 1uL, limit - SETTLED_FEED_MARGIN) } ?: (limit - SETTLED_FEED_MARGIN)
+
+    return next.takeIf { it < limit }
 }

@@ -47,6 +47,11 @@ fun TransactionStorageAuthorization.storedTransactionAfter(previousTransactionsC
     return extent.transactionsAllowance < previousTransactionsCount
 }
 
-fun TransactionStorageAuthorization.increasedAllocationAfter(previousTransactionsCount: BigInteger): Boolean {
-    return extent.transactionsAllowance > previousTransactionsCount
+/** Whether something was granted since [previous]. An expired authorization starts again with the same allowance, and only its end changes. */
+fun TransactionStorageAuthorization.isGrantedAfter(previous: TransactionStorageAuthorization?): Boolean {
+    return if (previous == null) {
+        extent.transactionsAllowance > BigInteger.ZERO
+    } else {
+        extent.transactionsAllowance > previous.extent.transactionsAllowance || expiration > previous.expiration
+    }
 }

@@ -1,12 +1,14 @@
 package io.paritytech.polkadotapp.chains.di
 
 import dagger.Binds
+import dagger.BindsOptionalOf
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import io.paritytech.polkadotapp.chains.multiNetwork.chain.remote.ChainFetcher
 import io.paritytech.polkadotapp.chains.multiNetwork.chain.remote.RemoteConfigChainFetcher
 import io.paritytech.polkadotapp.chains.multiNetwork.connection.ChainConnectionRefCounter
+import io.paritytech.polkadotapp.chains.multiNetwork.connection.DirectConnection
 import io.paritytech.polkadotapp.chains.multiNetwork.connection.RealChainConnectionRefCounter
 import javax.inject.Singleton
 
@@ -19,4 +21,7 @@ internal interface ChainRegistryBindsModule {
 
     @Binds
     fun bindChainConnectionRefCounter(impl: RealChainConnectionRefCounter): ChainConnectionRefCounter
+
+    @BindsOptionalOf
+    fun optionalDirectConnection(): DirectConnection
 }

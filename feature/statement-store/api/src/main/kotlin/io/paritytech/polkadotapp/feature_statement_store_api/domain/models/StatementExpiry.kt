@@ -2,6 +2,7 @@ package io.paritytech.polkadotapp.feature_statement_store_api.domain.models
 
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Instant
 
 private const val U32_MAX: ULong = 0xFFFF_FFFFuL
 
@@ -9,6 +10,11 @@ object StatementExpiry {
     fun createForCurrentTimestamp(): ULong {
         val currentSeconds = StatementTimestamp.currentEpochSeconds()
         return createWithPriority(currentSeconds.toUInt())
+    }
+
+    /** The expiry a permanent statement signed at [timestamp] carries. */
+    fun createForTimestamp(timestamp: Instant): ULong {
+        return createWithPriority(StatementTimestamp.toEpochSeconds(timestamp.epochSeconds).coerceAtLeast(0).toUInt())
     }
 
     fun createDefault(): ULong {

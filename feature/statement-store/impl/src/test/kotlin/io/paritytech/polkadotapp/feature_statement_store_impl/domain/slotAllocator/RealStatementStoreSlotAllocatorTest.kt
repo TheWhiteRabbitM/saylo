@@ -19,6 +19,7 @@ import io.paritytech.polkadotapp.feature_statement_store_api.domain.slotAllocato
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.slotAllocator.StatementStoreSlotAllocationError
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.slotAllocator.StatementStoreSlotHolder
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.slotAllocator.StatementStoreSlots
+import io.paritytech.polkadotapp.feature_statement_store_impl.data.repository.StatementStoreSlotAllocationRecord
 import io.paritytech.polkadotapp.feature_statement_store_impl.data.repository.StatementStoreSlotAllocationRepository
 import io.paritytech.polkadotapp.feature_statement_store_impl.data.repository.StatementStoreSlotRepository
 import io.paritytech.polkadotapp.feature_statement_store_impl.data.signer.origins.StatementStoreOrigins
@@ -73,6 +74,7 @@ class RealStatementStoreSlotAllocatorTest {
         mock(StatementStoreSlotAllocationRepository::class.java)
     private val renewer: StatementStoreSlotRenewer = mock(StatementStoreSlotRenewer::class.java)
     private val slotReplacer: StatementStoreSlotReplacer = mock(StatementStoreSlotReplacer::class.java)
+    private val backgroundRenewal: StatementStoreSlotBackgroundRenewal = mock(StatementStoreSlotBackgroundRenewal::class.java)
     private val lock = StatementStoreSlotRenewalLock()
     private val knownChains = KnownChains(people = chainId, assetHub = "assetHub", bulletIn = "bulletIn", hydration = null)
 
@@ -90,6 +92,8 @@ class RealStatementStoreSlotAllocatorTest {
         currentTimeContext = fixedTimeContext,
         currentPeriodProvider = { period },
         slotReplacer = slotReplacer,
+        backgroundRenewal = backgroundRenewal,
+        pace = StatementStoreSlotRenewalPace(),
     )
 
     @Before
@@ -115,13 +119,15 @@ class RealStatementStoreSlotAllocatorTest {
     }
 
     @Test
-    fun `stale rows trigger renewer with priorityAccount = target`() = runBlocking<Unit> {
-        withStaleAllocations()
+    fun `only the stale row of the target is renewed at once, the others follow in background`() = runBlocking<Unit> {
+        withStaleAllocations(accountHigh, accountNormal)
         withSlotTakenBy(target)
 
         allocate(OnExistingAllocationStrategy.IGNORE, SlotPriority.Normal)
 
-        assertRenewerInvokedWith(priorityAccount = target)
+        verify(renewer, times(1)).renewFor(any(), eq(target))
+        assertRenewerNotInvoked()
+        verify(backgroundRenewal, times(1)).start()
     }
 
     @Test
@@ -150,14 +156,27 @@ class RealStatementStoreSlotAllocatorTest {
     }
 
     @Test
-    fun `stale rows of other accounts are renewed before target picks a free seq`() = runBlocking<Unit> {
-        withStaleAllocations()
+    fun `a new slot waits for the stale rows when they need every free seq`() = runBlocking<Unit> {
+        withStaleAllocations(accountHigh)
         withFreeSlot()
         withSuccessfulSubmission()
 
         allocate(OnExistingAllocationStrategy.INCREASE, SlotPriority.Critical)
 
-        verifyRenewedBeforeLoadingSlots()
+        verifyRenewedBeforeLoadingSlotsAgain()
+    }
+
+    @Test
+    fun `a new slot does not wait for the stale rows when there is room for everybody`() = runBlocking<Unit> {
+        withStaleAllocations(accountHigh, accountNormal)
+        withChainSlots(StatementSlotsForCollection(collection, (0u..2u).map { StatementStoreSlot.Free(it) }))
+        withSuccessfulSubmission()
+
+        val result = allocate(OnExistingAllocationStrategy.INCREASE, SlotPriority.Critical)
+
+        assertSuccess(result)
+        assertRenewerNotInvoked()
+        verify(backgroundRenewal, times(1)).start()
     }
 
     @Test
@@ -396,14 +415,17 @@ class RealStatementStoreSlotAllocatorTest {
 
     private suspend fun withRenewerSucceeds() {
         whenever(renewer.renew(any(), any())).thenReturn(Result.success(Unit))
+        whenever(renewer.renewFor(any(), any())).thenReturn(Result.success(Unit))
     }
 
     private suspend fun withNoStaleAllocations() {
         whenever(allocationRepository.hasAnyStale(any(), anyUInt())).thenReturn(false)
+        whenever(allocationRepository.staleRows(any(), anyUInt())).thenReturn(emptyList())
     }
 
-    private suspend fun withStaleAllocations() {
+    private suspend fun withStaleAllocations(vararg accounts: AccountId) {
         whenever(allocationRepository.hasAnyStale(any(), anyUInt())).thenReturn(true)
+        whenever(allocationRepository.staleRows(any(), anyUInt())).thenReturn(accounts.mapIndexed(::staleRow))
     }
 
     /** The chain has a single slot at seq 0, taken by [account]; no free seqs. */
@@ -485,12 +507,18 @@ class RealStatementStoreSlotAllocatorTest {
         )
     }
 
-    private suspend fun assertRenewerInvokedWith(priorityAccount: AccountId) {
-        verify(renewer, times(1)).renew(any(), eq(priorityAccount))
-    }
+    private fun staleRow(index: Int, accountId: AccountId) = StatementStoreSlotAllocationRecord(
+        id = index.toLong(),
+        accountId = accountId,
+        seq = 0u,
+        latestRenewedPeriod = period - 1u,
+        since = fixedNow,
+        priority = SlotPriority.Critical,
+    )
 
-    private suspend fun verifyRenewedBeforeLoadingSlots() {
+    private suspend fun verifyRenewedBeforeLoadingSlotsAgain() {
         val order = inOrder(renewer, slotLoader)
+        order.verify(slotLoader).loadSlots(any())
         order.verify(renewer).renew(any(), eq(target))
         order.verify(slotLoader).loadSlots(any())
     }

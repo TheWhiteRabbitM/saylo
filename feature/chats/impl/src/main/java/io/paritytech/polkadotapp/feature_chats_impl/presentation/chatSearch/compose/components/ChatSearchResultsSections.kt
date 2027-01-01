@@ -148,6 +148,7 @@ private fun MessageResultRow(
                 title = row.title,
                 timestamp = timestampText,
                 usesSayLo = false,
+                isTelegram = false,
                 isMuted = row.status.isMuted,
                 isPinned = false,
                 hasUnread = false,

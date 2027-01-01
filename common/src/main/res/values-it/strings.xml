@@ -301,6 +301,13 @@
     <string name="debug_menu_clear_jwt_token">Cancella token JWT (nessuno)</string>
     <string name="debug_menu_clear_jwt_token_stored">Cancella token JWT (salvato)</string>
     <string name="debug_menu_coinage_debug_widgets">Overlay di debug coinage</string>
+    <string name="debug_menu_direct_connection">Collegamento diretto alla rete, senza server (prova, riavvia l’app)</string>
+    <string name="debug_menu_direct_chain">%1$s: %2$s · %3$d nodi · %4$d per i messaggi</string>
+    <string name="debug_menu_direct_chain_stopped">ferma</string>
+    <string name="debug_menu_direct_chain_connecting">cerca altri nodi</string>
+    <string name="debug_menu_direct_chain_syncing">si sta aggiornando</string>
+    <string name="debug_menu_direct_chain_ready">pronta</string>
+    <string name="debug_menu_direct_chain_stalled">bloccata</string>
     <string name="debug_spa_browser_title">Apri URL SPA</string>
     <string name="debug_spa_browser_url_hint">Inserisci URL SPA</string>
     <string name="debug_spa_browser_open">Apri</string>
@@ -749,12 +756,12 @@
 
     <string name="share_to_chat_section_header">INVIA A</string>
     <string name="share_to_chat_no_chats_title">Ancora nessuna chat a cui inviare</string>
-    <string name="share_to_chat_no_chats_message">Puoi inviare foto e video a una chat dopo che la richiesta di chat è stata accettata.</string>
+    <string name="share_to_chat_no_chats_message">Puoi inviare qualcosa a una chat dopo che la richiesta di chat è stata accettata.</string>
     <string name="share_to_chat_confirmation_title">Invia a</string>
     <string name="share_to_chat_search_placeholder">Cerca chat</string>
     <string name="share_to_chat_media_sent">Inviato</string>
     <string name="share_to_chat_media_not_sent">Non inviato</string>
-    <string name="share_to_chat_notice_recipient_unavailable">Al momento non puoi inviare foto o video a questa chat.</string>
+    <string name="share_to_chat_notice_recipient_unavailable">Al momento non puoi inviare niente a questa chat.</string>
     <plurals name="share_to_chat_notice_unsupported">
         <item quantity="one">%d elemento non è una foto o un video e non verrà inviato.</item>
         <item quantity="other">%d elementi non sono foto o video e non verranno inviati.</item>
@@ -771,8 +778,8 @@
         <item quantity="one">Invio di %d elemento non riuscito. Tocca Riprova per inviarlo di nuovo.</item>
         <item quantity="other">Invio di %d elementi non riuscito. Tocca Riprova per inviarli di nuovo.</item>
     </plurals>
-    <string name="share_to_chat_error_no_account">Configura prima il tuo account per condividere foto e video.</string>
-    <string name="share_to_chat_error_nothing_to_share">Non c\'era niente da condividere. Prova di nuovo a condividere la foto o il video.</string>
+    <string name="share_to_chat_error_no_account">Configura prima il tuo account per condividere qualcosa.</string>
+    <string name="share_to_chat_error_nothing_to_share">Non c\'era niente da condividere. Riprova dall\'altra app.</string>
 
     <string name="search_section_recent">RECENTI</string>
     <string name="search_section_contacts">CONTATTI</string>
@@ -1277,6 +1284,7 @@
     <string name="groups_closed_dissolved">Il proprietario ha chiuso questo gruppo. Puoi leggere i messaggi che hai già.</string>
     <string name="saylo_group_invite_line">👥 %1$s — invito a un gruppo da SayLo</string>
     <string name="debug_menu_bulletin_test">Prova: salva su Bulletin</string>
+    <string name="debug_menu_publish_pages">Pubblica gli articoli su Polkadot</string>
     <string name="drop_section">Buca segreta</string>
     <string name="drop_leave_title">Lascia un messaggio segreto</string>
     <string name="drop_pick_up_title">Ritira un messaggio</string>
@@ -1356,6 +1364,7 @@
     <string name="voice_transcribe_writing">Sto trascrivendo…</string>
     <string name="voice_transcribe_nothing">Nessuna parola riconosciuta.</string>
     <string name="voice_transcribe_failed">Non è stato possibile trascrivere questo messaggio.</string>
+    <string name="voice_dictation_too_long">Queste parole non entrano in un solo messaggio. Invia la registrazione oppure fanne una più breve.</string>
     <string name="voice_play">Riproduci</string>
     <string name="voice_pause">Pausa</string>
     <string name="chat_attachment_emoji_voice">🎤</string>
@@ -1432,6 +1441,57 @@
     <string name="app_connect_will_publish">Pubblicherà post pubblici a tuo nome, senza chiederti ogni volta. Può leggerli chiunque e potrebbero restare in rete.</string>
     <string name="app_connect_cannot_publishing">Non può leggere le tue chat, scriverci o spostare soldi.</string>
     <string name="app_connect_disconnect_posts">Non pubblicherà più a tuo nome. Quello che ha già pubblicato resta in rete.</string>
+    <string name="app_connect_will_get_fees">SayLo le darà commissioni di rete gratuite, fino a %1$d volte al giorno. La rete vede che l\'ha fatto una persona registrata, non che sei tu.</string>
+    <string name="app_connect_disconnect_fees">SayLo non le darà più commissioni di rete gratuite.</string>
     <string name="call_no_answer">Nessuna risposta</string>
     <string name="call_reconnecting">Riconnessione…</string>
+
+    <string name="telegram_settings_section">Telegram</string>
+    <string name="telegram_settings_connect">Collega Telegram</string>
+    <string name="telegram_settings_connected">Collegato come %1$s</string>
+    <string name="telegram_settings_to_finish">Da completare</string>
+    <string name="telegram_settings_problem">In questo momento non funziona</string>
+    <string name="telegram_connect_title">Le tue chat Telegram in SayLo</string>
+    <string name="telegram_connect_privacy">Queste chat non sono private come quelle di SayLo: Telegram può leggerle e sa con chi parli. SayLo te le mostra soltanto.</string>
+    <string name="telegram_connect_steps">1. In Telegram apri @BotFather e crea un bot tutto tuo.\n2. Nelle impostazioni del bot attiva Secretary Mode.\n3. Copia il codice che ti dà BotFather e incollalo qui. Non mandarlo a nessuno: chi ce l\'ha può leggere e scrivere nelle tue chat.\n4. In Telegram apri Impostazioni, poi Automazione chat, e aggiungi il tuo bot. Lascia solo il permesso di rispondere.</string>
+    <string name="telegram_connect_token">Codice di BotFather</string>
+    <string name="telegram_connect_button">Collega</string>
+    <string name="telegram_connect_invalid">Telegram non riconosce questo codice. Copialo di nuovo da BotFather.</string>
+    <string name="telegram_connect_no_network">Telegram non è raggiungibile. Controlla la connessione e riprova.</string>
+    <string name="telegram_step_secretary">Il codice è giusto. Ora attiva Secretary Mode per @%1$s in BotFather.</string>
+    <string name="telegram_step_waiting">Ora apri Telegram, vai in Impostazioni, poi Automazione chat, e aggiungi @%1$s. Lascia solo il permesso di rispondere.</string>
+    <string name="telegram_step_confirm_title">Sei tu?</string>
+    <string name="telegram_step_confirm">%1$s ha collegato questo bot al proprio profilo Telegram. Conferma solo se è il tuo profilo.</string>
+    <string name="telegram_step_confirm_yes">Sì, sono io</string>
+    <string name="telegram_step_confirm_no">No</string>
+    <string name="telegram_step_ready">Collegato al profilo di %1$s. Per ora i messaggi arrivano solo mentre SayLo è aperta.</string>
+    <string name="telegram_rights_needless">In Telegram questo bot ha più permessi del necessario. Lascia solo quello di rispondere.</string>
+    <string name="telegram_rights_missing">In Telegram questo bot non ha il permesso di rispondere, quindi puoi solo leggere.</string>
+    <string name="telegram_problem_network">Telegram non è raggiungibile. SayLo continua a provare.</string>
+    <string name="telegram_problem_token">Telegram non accetta più il codice. Scollega e ricollega con un codice nuovo.</string>
+    <string name="telegram_problem_elsewhere">Un\'altra app o un altro telefono sta usando questo bot. Chiudilo lì.</string>
+    <string name="telegram_ignored_again">Chiedimi di nuovo delle persone ignorate</string>
+    <string name="telegram_disconnect">Scollega</string>
+    <string name="telegram_disconnect_title">Scollegare Telegram?</string>
+    <string name="telegram_disconnect_text">SayLo dimentica il codice. Poi togli il bot anche in Telegram, da Impostazioni, poi Automazione chat.</string>
+    <string name="telegram_disconnect_keep">Tieni le chat</string>
+    <string name="telegram_disconnect_delete">Elimina le chat da SayLo</string>
+    <string name="telegram_person_title">Questa chat non è privata</string>
+    <string name="telegram_person_text">%1$s ti scrive da Telegram. Qui puoi leggere e rispondere, ma Telegram vede tutto: i messaggi e con chi parli. SayLo non può proteggere questa chat.</string>
+    <string name="telegram_person_reply">Le tue risposte compaiono in Telegram con il tuo nome.</string>
+    <string name="telegram_person_open">Apri la chat</string>
+    <string name="telegram_person_ignore">Ignora</string>
+    <string name="telegram_chat_banner">Chat Telegram: non privata</string>
+    <string name="telegram_chat_label">Telegram</string>
+    <string name="telegram_input_placeholder">Scrivi su Telegram…</string>
+    <string name="telegram_paused_waiting">Telegram permette di rispondere da qui solo entro 24 ore dal loro ultimo messaggio. Per scrivere ora a %1$s usa Telegram.</string>
+    <string name="telegram_paused_permission">Per rispondere dai al bot il permesso in Telegram, da Impostazioni, poi Automazione chat.</string>
+    <string name="telegram_paused_disconnected">Telegram non è collegato. Puoi leggere i messaggi che hai già.</string>
+    <string name="telegram_open">Continua su Telegram</string>
+    <string name="telegram_resend">Invia di nuovo</string>
+    <string name="telegram_resend_title">Potrebbe essere già arrivato</string>
+    <string name="telegram_resend_description">Telegram non ha risposto in tempo. Se lo invii di nuovo, l\'altra persona potrebbe riceverlo due volte. Puoi prima controllare in Telegram.</string>
+    <string name="telegram_message_photo">Foto: aprila in Telegram</string>
+    <string name="telegram_message_voice">Vocale: aprilo in Telegram</string>
+    <string name="telegram_message_other">Messaggio che SayLo non sa mostrare: aprilo in Telegram</string>
 </resources>

@@ -389,6 +389,7 @@ object Modules {
     const val TRANSACTION_PAYMENT = "TransactionPayment"
 
     const val TRANSACTION_STORAGE = "TransactionStorage"
+    const val DATA_RENEWAL = "DataRenewal"
 
     const val PRIVACY_VOUCHER = "PrivacyVoucher"
 

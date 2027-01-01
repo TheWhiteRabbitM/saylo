@@ -9,6 +9,7 @@ import io.paritytech.polkadotapp.common.utils.InformationSize.Companion.bytes
 import io.paritytech.polkadotapp.feature_chats_impl.data.voice.SpeechModel
 import io.paritytech.polkadotapp.feature_chats_impl.data.voice.SpeechModelStore
 import io.paritytech.polkadotapp.feature_chats_impl.data.voice.SpeechRecognizer
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -85,6 +86,19 @@ class VoiceTranscriberTest {
         coEvery { recognizer.read(recording) } returns sound
         transcriber.write(ID, recording)
         assertEquals(VoiceTranscript.Written("ciao a tutti"), shown())
+    }
+
+    @Test
+    fun `a forgotten recording leaves no words behind`() {
+        ready += SpeechModel.entries
+        val listening = CompletableDeferred<ShortArray>()
+        coEvery { recognizer.read(recording) } coAnswers { listening.await() }
+
+        transcriber.write(ID, recording)
+        transcriber.forget(ID)
+        listening.complete(sound)
+
+        assertEquals(null, shown())
     }
 
     private fun shown(): VoiceTranscript? = runBlocking { transcriber.observe(ID).first() }

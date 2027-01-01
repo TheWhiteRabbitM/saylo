@@ -27,7 +27,8 @@ import io.paritytech.polkadotapp.feature_people_api.domain.BandersnatchKeyResolv
 import io.paritytech.polkadotapp.feature_people_api.domain.PeopleCollection
 import io.paritytech.polkadotapp.feature_people_api.domain.useCase.ActivePeopleCollectionUseCase
 import io.paritytech.polkadotapp.feature_transaction_storage_api.domain.TransactionStorageRepository
-import io.paritytech.polkadotapp.feature_transaction_storage_api.domain.model.increasedAllocationAfter
+import io.paritytech.polkadotapp.feature_transaction_storage_api.domain.model.TransactionStorageAuthorization
+import io.paritytech.polkadotapp.feature_transaction_storage_api.domain.model.isGrantedAfter
 import io.paritytech.polkadotapp.feature_transaction_storage_api.domain.slotAllocator.OnExistingAllocationStrategy
 import io.paritytech.polkadotapp.feature_transaction_storage_api.domain.slotAllocator.TransactionStorageSlotAllocationError
 import io.paritytech.polkadotapp.feature_transaction_storage_api.domain.slotAllocator.TransactionStorageSlotAllocator
@@ -78,13 +79,13 @@ class RealTransactionStorageSlotAllocator @Inject constructor(
             label = CONNECTION_LABEL
         ) {
             resolveAllocateContext(target).flatMap { ctx ->
-                if (strategy == OnExistingAllocationStrategy.IGNORE && ctx.previousCount > BigInteger.ZERO) {
-                    Timber.i("existing allocation=${ctx.previousCount}; strategy=IGNORE — skipping claim")
+                if (strategy == OnExistingAllocationStrategy.IGNORE && ctx.isUsable) {
+                    Timber.i("active allocation present; strategy=IGNORE — skipping claim")
                     return@flatMap Result.success(Unit)
                 }
                 claimFreeSlot(ctx.claim, target, sparing = false)
                     .onSuccess {
-                        awaitAllocationVisibleOnBulletIn(target, ctx.previousCount)
+                        awaitAllocationVisibleOnBulletIn(target, ctx.previous)
                             .logFailure("Failed to awaitAllocationVisibleOnBulletIn")
                     }
             }
@@ -196,10 +197,13 @@ class RealTransactionStorageSlotAllocator @Inject constructor(
 
     context(diagnostics: StalenessReportCollector)
     private suspend fun resolveAllocateContext(target: AccountId): Result<AllocateContext> {
-        return resolveClaimContext().mapCatching { claim ->
-            val previousCount = currentBulletInAllocation(target)
-            Timber.i("pre-tx allocation=$previousCount")
-            AllocateContext(claim, previousCount)
+        return resolveClaimContext().flatMap { claim ->
+            currentBulletInAllocation(target).flatMap { previous ->
+                isUsable(target, previous).map { isUsable ->
+                    Timber.i("pre-tx allocation=${previous?.extent?.transactionsAllowance.orZero()}, usable=$isUsable")
+                    AllocateContext(claim, previous, isUsable)
+                }
+            }
         }
     }
 
@@ -217,23 +221,27 @@ class RealTransactionStorageSlotAllocator @Inject constructor(
             .onSuccess { Timber.i("extrinsic executed for counter=$counter") }
     }
 
-    private suspend fun currentBulletInAllocation(target: AccountId): BigInteger {
-        return transactionStorageRepository
-            .getAuthorization(knownChains.bulletIn, target, CacheableDataConsistency.CONSISTENT_WITH_REMOTE)
-            .getOrNull()?.extent?.transactionsAllowance
-            .orZero()
+    private suspend fun currentBulletInAllocation(target: AccountId): Result<TransactionStorageAuthorization?> {
+        return transactionStorageRepository.getAuthorization(knownChains.bulletIn, target, CacheableDataConsistency.CONSISTENT_WITH_REMOTE)
+    }
+
+    // An expired authorization stays in storage with its allowance, so the allowance alone says nothing.
+    context(diagnostics: StalenessReportCollector)
+    private suspend fun isUsable(target: AccountId, authorization: TransactionStorageAuthorization?): Result<Boolean> {
+        val hasAllowance = authorization != null && authorization.extent.transactionsAllowance > BigInteger.ZERO
+        return if (hasAllowance) canSubmit(target) else Result.success(false)
     }
 
     context(diagnostics: StalenessReportCollector)
-    private suspend fun awaitAllocationVisibleOnBulletIn(target: AccountId, previousCount: BigInteger): Result<Unit> = diagnostics.markRegion(RCommon.string.transaction_storage_stall_awaiting_bulletin) {
+    private suspend fun awaitAllocationVisibleOnBulletIn(target: AccountId, previous: TransactionStorageAuthorization?): Result<Unit> = diagnostics.markRegion(RCommon.string.transaction_storage_stall_awaiting_bulletin) {
         runCatching {
             withTimeout(AWAIT_BULLETIN_TIMEOUT) {
-                Timber.i("waiting for bullet-in allocation to increase past $previousCount")
+                Timber.i("waiting for the new bullet-in allocation")
 
                 transactionStorageRepository
                     .subscribeAuthorization(knownChains.bulletIn, target, CacheableDataConsistency.CONSISTENT_WITH_REMOTE)
                     .filterNotNull()
-                    .first { it.increasedAllocationAfter(previousCount) }
+                    .first { it.isGrantedAfter(previous) }
 
                 Timber.i("allocation visible on bullet-in")
             }
@@ -274,7 +282,8 @@ class RealTransactionStorageSlotAllocator @Inject constructor(
 
     private data class AllocateContext(
         val claim: ClaimContext,
-        val previousCount: BigInteger,
+        val previous: TransactionStorageAuthorization?,
+        val isUsable: Boolean,
     )
 
     companion object {

@@ -1,6 +1,6 @@
 # Privacy
 
-*For SayLo 0.1.0-beta.11. Last changed on 31 December 2026.*
+*For SayLo 0.1.0-beta.12. Last changed on 1 January 2027.*
 
 SayLo is free and open source software on a public blockchain network. It is self-custodial: your keys stay with you. The project runs no backend, has no accounts of its own, shows no ads and collects no statistics about you. We can't read your messages, and we don't know who uses the app.
 
@@ -22,7 +22,7 @@ Your keys, messages, contacts, groups and settings. If you delete the app they g
 - **A computer you link** gets your chats, except the hidden ones, and the key that opens the messages sent to you. It never gets your recovery phrase. The two devices sync directly with each other, and to find each other they use the same STUN servers as calls. SayLo asks for your PIN, or your phone's lock if you haven't set one, before linking. Link only a computer you trust. If you remove it later, it keeps what it already has, including that key.
 - **The check for new versions** reads a small file on SayLo's website once a day. GitHub hosts it and sees your internet address. SayLo sends nothing about you, and you can turn the check off.
 - **GIFs and stickers from your keyboard** are found by the keyboard, not by SayLo. What you search for goes to whoever makes your keyboard, under their rules.
-- **Written-out voice messages** are made on your phone and the sound is never sent. The first time you ask for one, SayLo downloads the speech recognizer's files from GitHub, which sees your internet address. The text is kept only while the app is open.
+- **Written-out voice messages and dictated ones** are made on your phone, and the sound is not sent anywhere for this. The first time you ask for one, SayLo downloads the speech recognizer's files from GitHub, which sees your internet address. The text is kept only while the app is open.
 - **Photo links** for people whose app can't show a photo open a small page hosted on GitHub. GitHub sees the visit. The key that unlocks the photo is in the part of the link that browsers don't send.
 
 ## What others can see

@@ -308,6 +308,13 @@
     <string name="debug_menu_clear_jwt_token">Clear JWT token (none)</string>
     <string name="debug_menu_clear_jwt_token_stored">Clear JWT token (stored)</string>
     <string name="debug_menu_coinage_debug_widgets">Coinage debug overlays</string>
+    <string name="debug_menu_direct_connection">Direct network connection, no servers (trial, restarts the app)</string>
+    <string name="debug_menu_direct_chain">%1$s: %2$s · %3$d peers · %4$d for messages</string>
+    <string name="debug_menu_direct_chain_stopped">stopped</string>
+    <string name="debug_menu_direct_chain_connecting">looking for peers</string>
+    <string name="debug_menu_direct_chain_syncing">catching up</string>
+    <string name="debug_menu_direct_chain_ready">ready</string>
+    <string name="debug_menu_direct_chain_stalled">stuck</string>
     <string name="debug_spa_browser_title">Open SPA URL</string>
     <string name="debug_spa_browser_url_hint">Enter SPA URL</string>
     <string name="debug_spa_browser_open">Open</string>
@@ -757,12 +764,12 @@
 
     <string name="share_to_chat_section_header">SEND TO</string>
     <string name="share_to_chat_no_chats_title">No chats to send to yet</string>
-    <string name="share_to_chat_no_chats_message">Photos and videos can go to a chat once its chat request is accepted.</string>
+    <string name="share_to_chat_no_chats_message">You can send something to a chat once its chat request is accepted.</string>
     <string name="share_to_chat_confirmation_title">Send to</string>
     <string name="share_to_chat_search_placeholder">Search chats</string>
     <string name="share_to_chat_media_sent">Sent</string>
     <string name="share_to_chat_media_not_sent">Not sent</string>
-    <string name="share_to_chat_notice_recipient_unavailable">You can\'t send photos or videos to this chat right now.</string>
+    <string name="share_to_chat_notice_recipient_unavailable">You can\'t send anything to this chat right now.</string>
     <plurals name="share_to_chat_notice_unsupported">
         <item quantity="one">%d item isn\'t a photo or video and won\'t be sent.</item>
         <item quantity="other">%d items aren\'t photos or videos and won\'t be sent.</item>
@@ -779,8 +786,8 @@
         <item quantity="one">%d item failed to send. Tap Retry to send it again.</item>
         <item quantity="other">%d items failed to send. Tap Retry to send them again.</item>
     </plurals>
-    <string name="share_to_chat_error_no_account">Set up your account first to share photos and videos.</string>
-    <string name="share_to_chat_error_nothing_to_share">There was nothing to share. Try sharing the photo or video again.</string>
+    <string name="share_to_chat_error_no_account">Set up your account first to share something.</string>
+    <string name="share_to_chat_error_nothing_to_share">There was nothing to share. Try again from the other app.</string>
 
     <string name="search_section_recent">RECENT</string>
     <string name="search_section_contacts">CONTACTS</string>
@@ -1290,6 +1297,7 @@
     <string name="groups_closed_dissolved">This group was closed by its owner. You can read the messages you already have.</string>
     <string name="saylo_group_invite_line">👥 %1$s — group invite from SayLo</string>
     <string name="debug_menu_bulletin_test">Test: store on Bulletin</string>
+    <string name="debug_menu_publish_pages">Publish the articles on Polkadot</string>
     <string name="drop_section">Secret drop</string>
     <string name="drop_leave_title">Leave a secret message</string>
     <string name="drop_pick_up_title">Pick up a message</string>
@@ -1370,6 +1378,7 @@
     <string name="voice_transcribe_writing">Writing out…</string>
     <string name="voice_transcribe_nothing">No words recognized.</string>
     <string name="voice_transcribe_failed">It was not possible to write out this message.</string>
+    <string name="voice_dictation_too_long">These words don\'t fit in one message. Send the recording, or make a shorter one.</string>
     <string name="voice_play">Play</string>
     <string name="voice_pause">Pause</string>
     <string name="chat_attachment_emoji_voice">🎤</string>
@@ -1446,6 +1455,57 @@
     <string name="app_connect_will_publish">It will publish public posts in your name, without asking you each time. Anyone can read them, and they may stay on the network.</string>
     <string name="app_connect_cannot_publishing">It can\'t read your chats, write in them or move money.</string>
     <string name="app_connect_disconnect_posts">It will no longer publish in your name. What it has already published stays on the network.</string>
+    <string name="app_connect_will_get_fees">SayLo will give it free network fees, up to %1$d times a day. The network can see that a registered person did it, not that it was you.</string>
+    <string name="app_connect_disconnect_fees">SayLo will no longer give it free network fees.</string>
     <string name="call_no_answer">No answer</string>
     <string name="call_reconnecting">Reconnecting…</string>
+
+    <string name="telegram_settings_section">Telegram</string>
+    <string name="telegram_settings_connect">Connect Telegram</string>
+    <string name="telegram_settings_connected">Connected as %1$s</string>
+    <string name="telegram_settings_to_finish">To be completed</string>
+    <string name="telegram_settings_problem">Not working right now</string>
+    <string name="telegram_connect_title">Your Telegram chats in SayLo</string>
+    <string name="telegram_connect_privacy">These chats are not private like SayLo ones: Telegram can read them and knows who you talk to. SayLo only shows them to you.</string>
+    <string name="telegram_connect_steps">1. In Telegram open @BotFather and create a bot of your own.\n2. In the settings of the bot turn on Secretary Mode.\n3. Copy the code BotFather gives you and paste it here. Never send it to anyone: whoever has it can read and write in your chats.\n4. In Telegram open Settings, then Chat Automation, and add your bot. Leave only the permission to reply.</string>
+    <string name="telegram_connect_token">Code from BotFather</string>
+    <string name="telegram_connect_button">Connect</string>
+    <string name="telegram_connect_invalid">Telegram does not recognize this code. Copy it again from BotFather.</string>
+    <string name="telegram_connect_no_network">Telegram cannot be reached. Check the connection and try again.</string>
+    <string name="telegram_step_secretary">The code is right. Now turn on Secretary Mode for @%1$s in BotFather.</string>
+    <string name="telegram_step_waiting">Now open Telegram, go to Settings, then Chat Automation, and add @%1$s. Leave only the permission to reply.</string>
+    <string name="telegram_step_confirm_title">Is this you?</string>
+    <string name="telegram_step_confirm">%1$s has linked this bot to their Telegram profile. Confirm only if it is your profile.</string>
+    <string name="telegram_step_confirm_yes">Yes, it is me</string>
+    <string name="telegram_step_confirm_no">No</string>
+    <string name="telegram_step_ready">Connected to the profile of %1$s. For now, messages arrive only while SayLo is open.</string>
+    <string name="telegram_rights_needless">In Telegram this bot has more permissions than it needs. Leave only the one to reply.</string>
+    <string name="telegram_rights_missing">In Telegram this bot lacks the permission to reply, so you can only read.</string>
+    <string name="telegram_problem_network">Telegram cannot be reached. SayLo keeps trying.</string>
+    <string name="telegram_problem_token">Telegram no longer accepts the code. Disconnect and connect again with a new one.</string>
+    <string name="telegram_problem_elsewhere">Another app or phone is using this bot. Close it there.</string>
+    <string name="telegram_ignored_again">Ask me again about ignored people</string>
+    <string name="telegram_disconnect">Disconnect</string>
+    <string name="telegram_disconnect_title">Disconnect Telegram?</string>
+    <string name="telegram_disconnect_text">SayLo forgets the code. Then remove the bot in Telegram too, from Settings, then Chat Automation.</string>
+    <string name="telegram_disconnect_keep">Keep the chats</string>
+    <string name="telegram_disconnect_delete">Delete the chats from SayLo</string>
+    <string name="telegram_person_title">This chat is not private</string>
+    <string name="telegram_person_text">%1$s writes to you from Telegram. Here you can read and reply, but Telegram sees everything: the messages and who you talk to. SayLo cannot protect this chat.</string>
+    <string name="telegram_person_reply">Your replies appear in Telegram under your own name.</string>
+    <string name="telegram_person_open">Open the chat</string>
+    <string name="telegram_person_ignore">Ignore</string>
+    <string name="telegram_chat_banner">Telegram chat: not private</string>
+    <string name="telegram_chat_label">Telegram</string>
+    <string name="telegram_input_placeholder">Write on Telegram…</string>
+    <string name="telegram_paused_waiting">Telegram lets you reply from here only within 24 hours of their last message. To write to %1$s now, use Telegram.</string>
+    <string name="telegram_paused_permission">To reply, give the bot the permission in Telegram, under Settings, then Chat Automation.</string>
+    <string name="telegram_paused_disconnected">Telegram is not connected. You can read the messages you already have.</string>
+    <string name="telegram_open">Continue on Telegram</string>
+    <string name="telegram_resend">Send again</string>
+    <string name="telegram_resend_title">It may have arrived already</string>
+    <string name="telegram_resend_description">Telegram did not answer in time. If you send it again, the other person may get it twice. You can check in Telegram first.</string>
+    <string name="telegram_message_photo">Photo: open it in Telegram</string>
+    <string name="telegram_message_voice">Voice message: open it in Telegram</string>
+    <string name="telegram_message_other">Message that SayLo cannot show: open it in Telegram</string>
 </resources>

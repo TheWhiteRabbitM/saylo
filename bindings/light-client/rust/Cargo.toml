@@ -1,0 +1,28 @@
+[package]
+edition = '2024'
+license = 'GPL-3.0-or-later'
+name = "light-client-java"
+version = "0.1.0"
+
+[dependencies]
+# Parity's light client with its Kotlin interface, pinned to a reviewed commit.
+truapi-provider = { git = "https://github.com/paritytech/trinity-user-agents", rev = "093dbdff8266cf948a375986b508e34e410e210c", default-features = false, features = ["uniffi"] }
+uniffi = { version = "=0.32.0", optional = true, features = ["cli"] }
+
+[features]
+bindgen = ["dep:uniffi"]
+
+[profile.release]
+strip = true
+lto = "thin"
+codegen-units = 4
+opt-level = "s"
+
+[lib]
+name = "light_client_java"
+crate-type = ["cdylib"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bindgen.rs"
+required-features = ["bindgen"]

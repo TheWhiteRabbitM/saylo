@@ -1,5 +1,8 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose
 
+import io.paritytech.polkadotapp.common.R as RCommon
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.telegram.TelegramChatBanner
+import io.paritytech.polkadotapp.feature_chats_impl.presentation.feed.compose.components.LocalMessagePlaceholder
 import androidx.activity.compose.BackHandler
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.groups.compose.FirstGroupInviteCard
 import io.paritytech.polkadotapp.feature_chats_impl.presentation.groups.compose.FirstJoinRequestCard
@@ -122,11 +125,15 @@ fun ChatFeedScreen(contract: ChatFeedContract) {
 
     val voiceRecording by contract.voiceRecording.collectAsStateWithLifecycle()
     BackHandler(enabled = voiceRecording != null, onBack = contract::onBackClick)
+    val voiceDictation by contract.voiceDictation.collectAsStateWithLifecycle()
     val voiceInput = VoiceInput(
         recording = voiceRecording,
+        dictation = voiceDictation,
         onStart = contract::onVoiceStart,
         onDiscard = contract::onVoiceDiscard,
         onSend = contract::onVoiceSend,
+        onWrite = contract::onVoiceWrite,
+        onDownloadAndWrite = contract::onVoiceDownloadAndWrite,
     )
 
     val voicePlayer = rememberVoicePlayer()
@@ -149,7 +156,8 @@ fun ChatFeedScreen(contract: ChatFeedContract) {
     SideEffect { voicePlayer.nextAfter = nextVoiceAfter }
 
     CompositionLocalProvider(
-        LocalSendLongPress provides contract::onSendLongPress,
+        LocalSendLongPress provides contract::onSendLongPress.takeUnless { contract.isTelegramChat },
+        LocalMessagePlaceholder provides if (contract.isTelegramChat) RCommon.string.telegram_input_placeholder else RCommon.string.chat_details_input_field_placeholder,
         LocalVoiceInput provides voiceInput,
         LocalVoicePlayer provides voicePlayer,
         LocalMessageMarks provides messageMarks,
@@ -171,6 +179,7 @@ fun ChatFeedScreen(contract: ChatFeedContract) {
         showPrivacyWarning = showPrivacyWarning,
         usesSayLo = peerUsesSayLo == true,
         joinRequestCard = {
+            if (contract.isTelegramChat) TelegramChatBanner()
             contract.groupId?.let { FirstJoinRequestCard(groupId = it) }
             contract.contactId?.let { FirstGroupInviteCard(inviter = it) }
         },
@@ -229,6 +238,7 @@ fun ChatFeedScreen(contract: ChatFeedContract) {
             onDiscardVoiceConfirm = contract::onVoiceDiscardConfirm,
             onDeleteForMe = contract::onDeleteMessageForMe,
             onDeleteForEveryone = contract::onDeleteMessageForEveryone,
+            onTelegramResendConfirm = contract::onTelegramResendConfirm,
         ),
     )
 

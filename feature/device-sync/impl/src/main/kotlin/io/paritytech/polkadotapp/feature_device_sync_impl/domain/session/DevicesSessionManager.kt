@@ -17,6 +17,7 @@ import io.paritytech.polkadotapp.feature_sso_api.domain.model.ActiveSsoSession
 import io.paritytech.polkadotapp.feature_sso_api.domain.model.DeviceStatus
 import io.paritytech.polkadotapp.feature_statement_store_api.data.encryption.CommunicationEncryption
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.CommunicationSessionCreator
+import io.paritytech.polkadotapp.feature_statement_store_api.domain.DeviceStatementChannels
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.OurDeviceKeypairProvider
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.SessionAccount
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.models.StatementStoreActivityReporting
@@ -45,6 +46,7 @@ class DevicesSessionManager @Inject constructor(
     private val chainRegistry: ChainRegistry,
     private val knownChains: KnownChains,
     private val getActiveSsoSessionsUseCase: GetActiveSsoSessionsUseCase,
+    private val deviceChannels: DeviceStatementChannels,
     dispatchers: CoroutineDispatchers,
 ) : CoroutineScope {
     private companion object {
@@ -106,6 +108,7 @@ class DevicesSessionManager @Inject constructor(
             remoteAccount = remoteAccount,
             encryption = encryption,
             maxStatementSize = MAX_STATEMENT_SIZE,
+            outgoingChannels = deviceChannels.channelsFor(peer.id, DeviceStatementChannels.Session.SYNC),
         )
 
         OwnDeviceSession(peer = peer, communicationSession = communicationSession, scope = scope)

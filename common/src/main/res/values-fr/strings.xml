@@ -302,6 +302,13 @@
     <string name="debug_menu_clear_jwt_token">Effacer le jeton JWT (aucun)</string>
     <string name="debug_menu_clear_jwt_token_stored">Effacer le jeton JWT (enregistré)</string>
     <string name="debug_menu_coinage_debug_widgets">Superpositions de débogage Coinage</string>
+    <string name="debug_menu_direct_connection">Connexion directe au réseau, sans serveur (essai, redémarre l’app)</string>
+    <string name="debug_menu_direct_chain">%1$s : %2$s · %3$d nœuds · %4$d pour les messages</string>
+    <string name="debug_menu_direct_chain_stopped">arrêtée</string>
+    <string name="debug_menu_direct_chain_connecting">recherche de nœuds</string>
+    <string name="debug_menu_direct_chain_syncing">mise à jour en cours</string>
+    <string name="debug_menu_direct_chain_ready">prête</string>
+    <string name="debug_menu_direct_chain_stalled">bloquée</string>
     <string name="debug_spa_browser_title">Ouvrir une URL SPA</string>
     <string name="debug_spa_browser_url_hint">Saisis l\'URL SPA</string>
     <string name="debug_spa_browser_open">Ouvrir</string>
@@ -761,12 +768,12 @@
 
     <string name="share_to_chat_section_header">ENVOYER À</string>
     <string name="share_to_chat_no_chats_title">Aucune discussion pour l\'instant</string>
-    <string name="share_to_chat_no_chats_message">Tu peux envoyer des photos et vidéos dans une discussion une fois sa demande acceptée.</string>
+    <string name="share_to_chat_no_chats_message">Tu peux envoyer quelque chose dans une discussion une fois sa demande acceptée.</string>
     <string name="share_to_chat_confirmation_title">Envoyer à</string>
     <string name="share_to_chat_search_placeholder">Rechercher des discussions</string>
     <string name="share_to_chat_media_sent">Envoyé</string>
     <string name="share_to_chat_media_not_sent">Non envoyé</string>
-    <string name="share_to_chat_notice_recipient_unavailable">Tu ne peux pas envoyer de photos ou de vidéos dans cette discussion pour le moment.</string>
+    <string name="share_to_chat_notice_recipient_unavailable">Tu ne peux rien envoyer dans cette discussion pour le moment.</string>
     <plurals name="share_to_chat_notice_unsupported">
         <item quantity="one">%d élément n\'est pas une photo ou une vidéo et ne sera pas envoyé.</item>
         <item quantity="many">%d éléments ne sont pas des photos ou des vidéos et ne seront pas envoyés.</item>
@@ -787,8 +794,8 @@
         <item quantity="many">L\'envoi de %d éléments a échoué. Touche Réessayer pour les renvoyer.</item>
         <item quantity="other">L\'envoi de %d éléments a échoué. Touche Réessayer pour les renvoyer.</item>
     </plurals>
-    <string name="share_to_chat_error_no_account">Configure d\'abord ton compte pour partager des photos et des vidéos.</string>
-    <string name="share_to_chat_error_nothing_to_share">Il n\'y avait rien à partager. Essaie de partager à nouveau la photo ou la vidéo.</string>
+    <string name="share_to_chat_error_no_account">Configure d\'abord ton compte pour partager quelque chose.</string>
+    <string name="share_to_chat_error_nothing_to_share">Il n\'y avait rien à partager. Réessaie depuis l\'autre application.</string>
 
     <string name="search_section_recent">RÉCENT</string>
     <string name="search_section_contacts">CONTACTS</string>
@@ -1293,6 +1300,7 @@
     <string name="groups_closed_dissolved">Le propriétaire a fermé ce groupe. Tu peux lire les messages que tu as déjà.</string>
     <string name="saylo_group_invite_line">👥 %1$s — invitation à un groupe depuis SayLo</string>
     <string name="debug_menu_bulletin_test">Test : enregistrer sur Bulletin</string>
+    <string name="debug_menu_publish_pages">Publier les articles sur Polkadot</string>
     <string name="drop_section">Cachette secrète</string>
     <string name="drop_leave_title">Laisser un message secret</string>
     <string name="drop_pick_up_title">Récupérer un message</string>
@@ -1372,6 +1380,7 @@
     <string name="voice_transcribe_writing">Transcription…</string>
     <string name="voice_transcribe_nothing">Aucun mot reconnu.</string>
     <string name="voice_transcribe_failed">Impossible de transcrire ce message.</string>
+    <string name="voice_dictation_too_long">Ces mots ne tiennent pas dans un seul message. Envoie l\'enregistrement ou fais-en un plus court.</string>
     <string name="voice_play">Lire</string>
     <string name="voice_pause">Pause</string>
     <string name="chat_attachment_emoji_voice">🎤</string>
@@ -1448,6 +1457,8 @@
     <string name="app_connect_will_publish">Elle publiera des messages publics en ton nom, sans te demander à chaque fois. Tout le monde peut les lire et ils peuvent rester sur le réseau.</string>
     <string name="app_connect_cannot_publishing">Elle ne peut pas lire tes discussions, y écrire ni déplacer d\'argent.</string>
     <string name="app_connect_disconnect_posts">Elle ne publiera plus en ton nom. Ce qu\'elle a déjà publié reste sur le réseau.</string>
+    <string name="app_connect_will_get_fees">SayLo lui offrira des frais de réseau gratuits, jusqu\'à %1$d fois par jour. Le réseau voit qu\'une personne enregistrée l\'a fait, pas que c\'était toi.</string>
+    <string name="app_connect_disconnect_fees">SayLo ne lui offrira plus de frais de réseau gratuits.</string>
     <string name="call_no_answer">Pas de réponse</string>
     <string name="call_reconnecting">Reconnexion…</string>
 </resources>

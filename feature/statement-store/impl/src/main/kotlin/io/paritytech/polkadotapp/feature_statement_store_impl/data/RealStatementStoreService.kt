@@ -4,14 +4,13 @@ import com.google.gson.Gson
 import io.novasama.substrate_sdk_android.extensions.fromHex
 import io.novasama.substrate_sdk_android.extensions.toHexString
 import io.novasama.substrate_sdk_android.koltinx_serialization_scale.binary.BinaryScale
-import io.novasama.substrate_sdk_android.wsrpc.SocketService
 import io.novasama.substrate_sdk_android.wsrpc.executeAsync
 import io.novasama.substrate_sdk_android.wsrpc.request.DeliveryType
 import io.novasama.substrate_sdk_android.wsrpc.subscription.response.SubscriptionChange
 import io.novasama.substrate_sdk_android.wsrpc.subscriptionFlow
 import io.paritytech.polkadotapp.chains.multiNetwork.ChainRegistry
 import io.paritytech.polkadotapp.chains.multiNetwork.KnownChains
-import io.paritytech.polkadotapp.chains.multiNetwork.getSocket
+import io.paritytech.polkadotapp.chains.multiNetwork.connection.ChainConnection
 import io.paritytech.polkadotapp.common.utils.flatMap
 import io.paritytech.polkadotapp.common.utils.runCancellableCatching
 import io.paritytech.polkadotapp.feature_statement_store_api.data.Statement
@@ -34,6 +33,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.transformWhile
 import kotlinx.serialization.decodeFromByteArray
 import kotlinx.serialization.encodeToByteArray
@@ -57,7 +57,7 @@ class RealStatementStoreService @Inject constructor(
         var lastResult: SubmitStatementResult? = null
 
         repeat(MAX_RETRIES) { attempt ->
-            val submitResult = attemptSubmit(request)
+            val submitResult = attemptSubmit(request, getConnection())
 
             when (submitResult.determineOutcome()) {
                 SubmitStatementOutcome.ACCEPTED -> return@runCatching
@@ -78,7 +78,7 @@ class RealStatementStoreService @Inject constructor(
     }
 
     override suspend fun submitStatementOnce(statement: Statement): Result<Unit> {
-        return runCancellableCatching { attemptSubmit(statement.toRequest()) }
+        return runCancellableCatching { attemptSubmit(statement.toRequest(), getServerConnection()) }
             .flatMap { submitResult -> submitResult.toSingleAttemptResult() }
     }
 
@@ -100,49 +100,51 @@ class RealStatementStoreService @Inject constructor(
         return SubmitStatementRequest(encoded)
     }
 
-    private suspend fun attemptSubmit(request: SubmitStatementRequest): SubmitStatementResult {
-        val response = getSocketService().executeAsync(
+    private suspend fun attemptSubmit(request: SubmitStatementRequest, connection: ChainConnection): SubmitStatementResult {
+        val response = connection.socketService.executeAsync(
             request = request,
             deliveryType = DeliveryType.AT_MOST_ONCE
         )
+        if (connection.isDirect && response.error != null) return SubmitStatementResult.Unconfirmed
+
         return SubmitStatementResult.parse(gson, response.result)
     }
 
     override suspend fun fetchStatements(filter: TopicFilter): Result<List<Statement>> = runCatching {
-        val socketService = getSocketService()
         val allStatements = mutableListOf<Statement>()
+        var failure: Throwable? = null
 
-        socketService.subscriptionFlow(
-            request = SubscribeStatementRequest(filter),
-            unsubscribeMethod = "statement_unsubscribeStatement"
-        ).transformWhile { change ->
-            val response = parseSubscriptionChange(change)
-            val statements = parseStatements(response.data.statements)
-            emit(statements)
+        statementPages(filter, getServerConnection())
+            .transformWhile { page ->
+                emit(page)
+                page.fold(onSuccess = { !it.isComplete }, onFailure = { false })
+            }
+            .collect { page ->
+                page.onSuccess { allStatements.addAll(it.statements) }.onFailure { failure = it }
+            }
 
-            response.data.remaining > 0
-        }.collect { statements ->
-            allStatements.addAll(statements)
-        }
-
+        failure?.let { throw it }
         allStatements
     }
 
     override fun subscribeStatements(filter: TopicFilter): Flow<Result<StatementsPage>> = flow {
-        val socketService = getSocketService()
+        emitAll(statementPages(filter, getConnection()).onEach { keepAwake.forAMoment() })
+    }
 
-        emitAll(
-            socketService.subscriptionFlow(
-                request = SubscribeStatementRequest(filter),
-                unsubscribeMethod = "statement_unsubscribeStatement"
-            ).map { change ->
-                keepAwake.forAMoment()
-                runCatching {
-                    val response = parseSubscriptionChange(change)
-                    val statements = parseStatements(response.data.statements)
-                    StatementsPage(statements = statements, isComplete = response.data.remaining == 0)
-                }
-            }
+    private fun statementPages(filter: TopicFilter, connection: ChainConnection): Flow<Result<StatementsPage>> {
+        val pages = connection.socketService.subscriptionFlow(
+            request = SubscribeStatementRequest(filter),
+            unsubscribeMethod = "statement_unsubscribeStatement"
+        ).map { change -> runCatching { parsePage(change) } }
+
+        return if (connection.isDirect) pages.completedByReplay() else pages
+    }
+
+    private fun parsePage(change: SubscriptionChange): StatementsPage {
+        val response = parseSubscriptionChange(change)
+        return StatementsPage(
+            statements = parseStatements(response.data.statements),
+            isComplete = response.data.remaining == 0
         )
     }
 
@@ -163,7 +165,9 @@ class RealStatementStoreService @Inject constructor(
         return remote.toDomain()
     }
 
-    private suspend fun getSocketService(): SocketService {
-        return chainRegistry.getSocket(knownChains.people)
-    }
+    private suspend fun getConnection(): ChainConnection = chainRegistry.getConnection(knownChains.people)
+
+    // A light client says that it passed a statement on even if every node then drops it, for example for lack of room,
+    // and its peers do not send back what it sent them. Whoever acts on the answer needs the one of a node.
+    private suspend fun getServerConnection(): ChainConnection = chainRegistry.getServerConnection(knownChains.people)
 }

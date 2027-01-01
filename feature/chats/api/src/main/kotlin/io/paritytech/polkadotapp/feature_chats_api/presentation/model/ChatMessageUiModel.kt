@@ -303,6 +303,7 @@ sealed interface MessageAction {
     data class ReplyPreviewTap(val messageId: ChatMessageId) : MessageAction
     data class ViewEditHistory(val message: ChatMessageUiModel) : MessageAction
     data class Delete(val message: ChatMessageUiModel) : MessageAction
+    data class Resend(val message: ChatMessageUiModel) : MessageAction
     data class ReclaimPayment(val message: ChatMessageUiModel.CoinagePayment) : MessageAction
     data object DismissActionMenu : MessageAction
 }
@@ -314,4 +315,5 @@ sealed interface AllowedMessageMenuAction {
     data class Edit(val text: String) : AllowedMessageMenuAction
     data object ViewEditHistory : AllowedMessageMenuAction
     data object Delete : AllowedMessageMenuAction
+    data object Resend : AllowedMessageMenuAction
 }

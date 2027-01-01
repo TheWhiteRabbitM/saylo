@@ -137,6 +137,11 @@ fun ChatFeedMenu(
 
                     ChatMenuType.SendingStuck -> SendingStuckContent(onDismiss = onDismiss)
 
+                    is ChatMenuType.TelegramResend -> TelegramResendContent(
+                        onConfirm = sayLoCallbacks.onTelegramResendConfirm,
+                        onDismiss = onDismiss,
+                    )
+
                     ChatMenuType.SendOptions -> SendOptionsContent(
                         canViewOnce = sayLoCallbacks.canViewOnce,
                         mayLackSayLo = sayLoCallbacks.mayLackSayLo,

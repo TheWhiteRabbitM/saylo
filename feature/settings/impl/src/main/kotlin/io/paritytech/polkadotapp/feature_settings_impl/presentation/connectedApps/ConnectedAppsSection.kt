@@ -74,6 +74,7 @@ private fun DisconnectDialog(app: ConnectedApp, onConfirm: () -> Unit, onDismiss
             NovaText(
                 text = listOfNotNull(
                     stringResource(RCommon.string.app_connect_disconnect_posts).takeIf { AppPermission.PUBLIC_FEED in app.permissions },
+                    stringResource(RCommon.string.app_connect_disconnect_fees).takeIf { AppPermission.NETWORK_FEES in app.permissions },
                     stringResource(RCommon.string.app_connect_disconnect_text, app.packageName),
                 ).joinToString("\n\n"),
                 style = PolkadotTheme.typography.body.medium,

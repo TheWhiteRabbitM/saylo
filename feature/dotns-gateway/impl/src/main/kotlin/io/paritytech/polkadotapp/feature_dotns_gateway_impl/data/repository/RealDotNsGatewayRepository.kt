@@ -45,7 +45,8 @@ class RealDotNsGatewayRepository @Inject constructor(
     private val extrinsicService: ExtrinsicService,
     private val dotNsGatewayOrigins: DotNsGatewayOrigins,
     private val chainRegistry: ChainRegistry,
-    private val knownChains: KnownChains
+    private val knownChains: KnownChains,
+    private val consumerNames: ConsumerNamesDataSource,
 ) : DotNsGatewayRepository {
     override fun observeCachedAccountNames(accountId: AccountId): Flow<DotNsAccountNames?> {
         return localStorageSource.observeAccountNames(accountId)
@@ -53,11 +54,14 @@ class RealDotNsGatewayRepository @Inject constructor(
 
     override fun observeAccountNames(accountId: AccountId): Flow<DotNsAccountNames?> {
         return remoteStorageSource.observeAccountNames(accountId)
+            .map { names -> names ?: consumerNames.getNames(listOf(accountId)).getOrNull()?.get(accountId) }
     }
 
     override suspend fun getAccountName(accountId: AccountId): Result<DotNsAccountNames?> {
         return remoteStorageSource.queryCatching(knownChains.assetHub) {
             metadata.dotNsGateway.accountNames.query(accountId)?.toDomain()
+        }.flatMap { names ->
+            if (names != null) Result.success(names) else consumerNames.getNames(listOf(accountId)).map { it[accountId] }
         }
     }
 
@@ -65,6 +69,8 @@ class RealDotNsGatewayRepository @Inject constructor(
         return remoteStorageSource.queryCatching(knownChains.assetHub) {
             metadata.dotNsGateway.accountNames.entries(accountIds)
                 .mapValues { (_, record) -> record.toDomain() }
+        }.flatMap { names ->
+            consumerNames.getNames(accountIds.filterNot(names::containsKey)).map { others -> others + names }
         }
     }
 
@@ -72,7 +78,16 @@ class RealDotNsGatewayRepository @Inject constructor(
         return remoteStorageSource.queryCatching(knownChains.assetHub) {
             metadata.dotNsGateway.accountNames.entries()
                 .mapValues { (_, record) -> record.toDomain() }
-        }
+        }.map { names -> names.withConsumers(consumerNames.getAllNames().getOrElse { emptyMap() }) }
+    }
+
+    /** Adds the people missing from [this]. A name Asset Hub gives to one account is never shown for another. */
+    private fun Map<AccountId, DotNsAccountNames>.withConsumers(
+        consumers: Map<AccountId, DotNsAccountNames>
+    ): Map<AccountId, DotNsAccountNames> {
+        val labels = values.flatMapTo(mutableSetOf()) { listOfNotNull(it.liteLabel, it.fullLabel) }
+
+        return this + consumers.filter { (accountId, names) -> accountId !in this && names.liteLabel !in labels }
     }
 
     private fun StorageDataSource.observeAccountNames(accountId: AccountId): Flow<DotNsAccountNames?> {

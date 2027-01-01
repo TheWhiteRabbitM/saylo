@@ -10,8 +10,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import io.novasama.substrate_sdk_android.wsrpc.SocketService
-import io.novasama.substrate_sdk_android.wsrpc.recovery.Reconnector
-import io.novasama.substrate_sdk_android.wsrpc.request.RequestExecutor
+import io.paritytech.polkadotapp.common.data.network.SocketServiceFactory
 import io.paritytech.polkadotapp.common.BuildConfig
 import io.paritytech.polkadotapp.common.data.network.IDENTITY_BACKEND_SENTINEL_HOST
 import io.paritytech.polkadotapp.common.data.network.IdentityBackendUrlProvider
@@ -19,7 +18,6 @@ import io.paritytech.polkadotapp.common.data.network.NetworkApiCreator
 import io.paritytech.polkadotapp.common.data.network.OverrideBaseUrlInterceptor
 import io.paritytech.polkadotapp.common.data.network.RealNetworkApiCreator
 import io.paritytech.polkadotapp.common.data.network.TestnetEnvironment
-import io.paritytech.polkadotapp.common.data.network.WsConnectionLogger
 import io.paritytech.polkadotapp.common.data.network.addDebugLoggingInterceptor
 import kotlinx.serialization.json.Json
 import okhttp3.Cache
@@ -94,18 +92,11 @@ class NetworkModule {
     }
 
     @Provides
-    fun provideSocketService(jsonMapper: Gson): SocketService {
-        val wsFactory =
+    fun provideSocketService(factory: SocketServiceFactory): SocketService {
+        return factory.create(
             WebSocketFactory().apply {
                 connectionTimeout = SOCKET_CONNECTION_TIMEOUT
             }
-
-        return SocketService(
-            jsonMapper = jsonMapper,
-            logger = WsConnectionLogger(ignoreStateMachineLogs = true),
-            webSocketFactory = wsFactory,
-            reconnector = Reconnector(),
-            requestExecutor = RequestExecutor()
         )
     }
 

@@ -12,8 +12,6 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
-import io.paritytech.polkadotapp.chains.multiNetwork.connection.ChainConnectionRefCounter
-import io.paritytech.polkadotapp.chains.multiNetwork.connection.withConnectionEnabled
 import io.paritytech.polkadotapp.common.utils.toWorkerResult
 import io.paritytech.polkadotapp.feature_device_sync_api.data.worker.runWorkOnThisInstallation
 import io.paritytech.polkadotapp.feature_device_sync_api.domain.activeInstallation.ActiveInstallationStateProvider
@@ -24,21 +22,11 @@ import kotlin.time.Duration.Companion.hours
 class StatementStoreSlotRenewalWorker @AssistedInject constructor(
     @Assisted appContext: Context,
     @Assisted parameters: WorkerParameters,
-    private val renewer: StatementStoreSlotRenewer,
-    private val contextResolver: AllocateContextResolver,
-    private val renewalLock: StatementStoreSlotRenewalLock,
-    private val chainConnectionRefCounter: ChainConnectionRefCounter,
+    private val backgroundRenewal: StatementStoreSlotBackgroundRenewal,
     private val activeInstallationStateProvider: ActiveInstallationStateProvider,
 ) : CoroutineWorker(appContext, parameters) {
     override suspend fun doWork(): Result = activeInstallationStateProvider.runWorkOnThisInstallation {
-        val outcome = contextResolver.resolve().mapCatching { context ->
-            chainConnectionRefCounter.withConnectionEnabled(context.chain.id, WORK_NAME) {
-                renewalLock.withLock {
-                    renewer.renew(context, priorityAccount = null).getOrThrow()
-                }
-            }
-        }
-        outcome.toWorkerResult(retryOnFailure = true)
+        backgroundRenewal.start().await().toWorkerResult(retryOnFailure = true)
     }
 
     companion object {

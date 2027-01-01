@@ -1,5 +1,7 @@
 package io.paritytech.polkadotapp.feature_chats_impl.di
 
+import io.paritytech.polkadotapp.feature_chats_api.domain.telegram.TelegramConnection
+import io.paritytech.polkadotapp.feature_chats_impl.domain.telegram.RealTelegramConnection
 import io.paritytech.polkadotapp.feature_chats_impl.domain.lifecycle.SayLoLostDownloadsCleaner
 import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.invite.SayLoGroupJoiner
 import dagger.Binds
@@ -156,6 +158,9 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 internal interface ChatsFeatureApiModule {
+    @Binds
+    fun bindTelegramConnection(impl: RealTelegramConnection): TelegramConnection
+
     @Binds
     fun bindContactsRepository(impl: RealContactsRepository): ContactsRepository
 

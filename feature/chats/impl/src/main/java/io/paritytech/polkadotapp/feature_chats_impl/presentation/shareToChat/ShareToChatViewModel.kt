@@ -170,13 +170,16 @@ class ShareToChatViewModel @Inject constructor(
     }
 
     private suspend fun sendUnsentMedia(chatId: ChatId) {
-        stagedMedia.value.forEachIndexed { position, media ->
+        val staged = stagedMedia.value
+        val withTextPosition = staged.indexOfFirst { it is SharedMedia.Ready }
+
+        staged.forEachIndexed { position, media ->
             val alreadySent = sendOutcomes.value[chatId]?.get(position) == ShareSendOutcome.SENT
             if (media !is SharedMedia.Ready || alreadySent) return@forEachIndexed
 
             setOutcome(chatId, position, ShareSendOutcome.SENDING)
 
-            val outcome = interactor.send(chatId, sessionId, media)
+            val outcome = interactor.send(chatId, sessionId, media, withText = position == withTextPosition)
                 .logFailure("ShareToChat.send")
                 .fold(onSuccess = { ShareSendOutcome.SENT }, onFailure = { ShareSendOutcome.FAILED })
 

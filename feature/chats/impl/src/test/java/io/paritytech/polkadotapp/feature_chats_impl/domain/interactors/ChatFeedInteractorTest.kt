@@ -51,6 +51,8 @@ class ChatFeedInteractorTest {
         outgoingChatRequestCanceller = mockk(),
         subscribeUserInputStateUseCase = mockk(),
         sendAttachmentMessageUseCase = mockk(),
+        telegramChats = mockk(),
+        telegramSender = mockk(),
     )
 
     private val chatId = ChatId.fromRawValue(byteArrayOf(0x01))

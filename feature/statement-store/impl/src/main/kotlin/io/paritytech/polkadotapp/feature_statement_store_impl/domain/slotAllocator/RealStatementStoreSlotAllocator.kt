@@ -28,6 +28,7 @@ import io.paritytech.polkadotapp.feature_statement_store_api.domain.slotAllocato
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.slotAllocator.StatementStoreSlots
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.slotAllocator.canBeEvictedBy
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.slotAllocator.findFreeSlot
+import io.paritytech.polkadotapp.feature_statement_store_api.domain.slotAllocator.freeSlots
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.slotAllocator.hasSlotFor
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.slotAllocator.takenCount
 import io.paritytech.polkadotapp.feature_statement_store_api.domain.slotAllocator.takenSlots
@@ -56,6 +57,8 @@ class RealStatementStoreSlotAllocator @Inject constructor(
     private val currentTimeContext: CurrentTimeContext,
     private val currentPeriodProvider: CurrentPeriodProvider,
     private val slotReplacer: StatementStoreSlotReplacer,
+    private val backgroundRenewal: StatementStoreSlotBackgroundRenewal,
+    private val pace: StatementStoreSlotRenewalPace,
 ) : StatementStoreSlotAllocator {
     context(diagnostics: StalenessReportCollector)
     override suspend fun allocate(
@@ -70,15 +73,20 @@ class RealStatementStoreSlotAllocator @Inject constructor(
             .flatMap { context ->
                 Timber.d("Resolved context: period=${context.period}, collections=${context.availableCollections}")
 
+                val isRenewalDue = allocationRepository.hasAnyStale(context.chain.id, context.period)
+
                 renewalLock.withLock {
-                    renewIfStale(context, holder.accountId).flatMap {
+                    renewOwn(context, holder.accountId, isRenewalDue).flatMap {
                         runAllocate(context, holder, strategy, priority, tag)
                     }
                 }
+                    .also { if (isRenewalDue) backgroundRenewal.start() }
             }
             .onFailure { Timber.e(it, "allocate failed") }
             .mapErrorNotInstance<_, StatementStoreSlotAllocationError> { StatementStoreSlotAllocationError.Unknown(it) }
     }
+
+    override suspend fun awaitRenewal(target: AccountId): Result<Unit> = backgroundRenewal.awaitRenewed(target)
 
     override suspend fun deallocateAllSlots(target: AccountId): Result<Unit> = runCatching {
         allocationRepository.deleteAllForAccount(knownChains.people, target)
@@ -116,20 +124,27 @@ class RealStatementStoreSlotAllocator @Inject constructor(
         slotLoader.loadSlots(context)
     }
 
+    // The slots of the others are renewed in background: together they take minutes.
     context(diagnostics: StalenessReportCollector)
-    private suspend fun renewIfStale(context: AllocateContext, target: AccountId): Result<Unit> {
-        // Every stale row (not just target's) must reclaim its seq before target may take a free one,
-        // otherwise a fresh allocation right after a period change can squeeze out an existing Critical slot.
-        val hasStale = allocationRepository.hasAnyStale(
-            chainId = context.chain.id,
-            currentPeriod = context.period,
-        )
-        if (!hasStale) return Result.success(Unit)
+    private suspend fun renewOwn(context: AllocateContext, target: AccountId, isRenewalDue: Boolean): Result<Unit> {
+        if (!isRenewalDue) return Result.success(Unit)
 
-        Timber.i("allocate: stale rows present; running renewer with priorityAccount=target")
+        return diagnostics.markRegion(RCommon.string.statement_store_stall_renewing_vouchers) {
+            renewer.renewFor(context, target)
+        }
+    }
+
+    // Every stale row must get its seq back before target may take a free one, otherwise a fresh allocation
+    // right after a period change can squeeze out an existing Critical slot.
+    context(diagnostics: StalenessReportCollector)
+    private suspend fun slotsToClaimFrom(context: AllocateContext, slots: StatementStoreSlots, target: AccountId): Result<StatementStoreSlots> {
+        val reserved = allocationRepository.staleRows(context.chain.id, context.period).size
+        if (reserved == 0 || slots.freeSlots().size > reserved) return Result.success(slots)
+
+        Timber.i("allocate: $reserved stale rows need every free seq; renewing them first")
         return diagnostics.markRegion(RCommon.string.statement_store_stall_renewing_vouchers) {
             renewer.renew(context, priorityAccount = target)
-        }
+        }.flatMap { loadSlots(context) }
     }
 
     context(diagnostics: StalenessReportCollector)
@@ -147,7 +162,8 @@ class RealStatementStoreSlotAllocator @Inject constructor(
                 Timber.i("allocate: target already has an active slot; strategy=IGNORE — skipping")
                 Result.success(Unit)
             } else {
-                claimSlot(context, slots, holder.accountId, priority)
+                slotsToClaimFrom(context, slots, holder.accountId)
+                    .flatMap { current -> claimSlot(context, current, holder.accountId, priority) }
                     .mapCatching { pick -> recordAllocation(context, pick, holder, priority, tag) }
             }
         }
@@ -221,6 +237,7 @@ class RealStatementStoreSlotAllocator @Inject constructor(
                 extrinsicService.submitExtrinsicAndAwaitExecution(context.chain, origin) {
                     resourcesCalls.setStatementStoreAccount(context.period, pick.seq, target)
                 }
+                    .also { pace.onSubmitted() }
                     .flattenExecutionFailure()
                     .coerceToUnit()
             }

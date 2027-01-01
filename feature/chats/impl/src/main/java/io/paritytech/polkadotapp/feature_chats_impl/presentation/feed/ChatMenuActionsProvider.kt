@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.presentation.feed
 
+import io.paritytech.polkadotapp.feature_chats_impl.domain.telegram.isTelegramChat
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatId
 import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.SayLoGroupsExtension
 import io.paritytech.polkadotapp.feature_chats_api.domain.model.ChatVariant
@@ -28,6 +29,7 @@ class ChatMenuActionsProvider @Inject constructor() {
 
     fun getChatMenuActions(userInputState: ChatUserInputState, chatId: ChatId, isPinned: Boolean, isHidden: Boolean, hasScheduled: Boolean): ImmutableList<ChatMenuAction> {
         val isGroup = SayLoGroupsExtension.groupIdOf(chatId) != null
+        val isTelegram = chatId.isTelegramChat()
         return buildList {
             if (isGroup) {
                 add(ChatMenuAction.GROUP_MEMBERS)
@@ -35,7 +37,7 @@ class ChatMenuActionsProvider @Inject constructor() {
                     add(ChatMenuAction.NEW_POLL)
                     add(ChatMenuAction.DISAPPEARING)
                 }
-            } else {
+            } else if (!isTelegram) {
                 add(ChatMenuAction.COPY_USERNAME)
                 add(ChatMenuAction.SECURITY_CHECK)
                 add(ChatMenuAction.DISAPPEARING)
@@ -43,7 +45,7 @@ class ChatMenuActionsProvider @Inject constructor() {
             add(if (isPinned) ChatMenuAction.UNPIN_CHAT else ChatMenuAction.PIN_CHAT)
             if (hasScheduled) add(ChatMenuAction.SCHEDULED_MESSAGES)
             add(if (isHidden) ChatMenuAction.UNHIDE_CHAT else ChatMenuAction.HIDE_CHAT)
-            if (isGroup) return@buildList
+            if (isGroup || isTelegram) return@buildList
 
             // Leave + Block only once established or peer-left; hidden while pending/blocked (matches iOS).
             if (userInputState.canSendMessage() || userInputState.isPeerLeft()) {
@@ -71,6 +73,16 @@ class ChatMenuActionsProvider @Inject constructor() {
 
             if (message.isDeletable()) add(AllowedMessageMenuAction.Delete)
         }
+    }
+
+    /** What SayLo cannot carry out on Telegram is left out. */
+    fun getTelegramMessageActions(
+        message: ChatMessageUiModel,
+        regularActions: List<AllowedMessageMenuAction>,
+        userInputState: ChatUserInputState,
+    ): List<AllowedMessageMenuAction> = buildList {
+        if (message.status == ChatMessageUiModel.Status.FAILED && userInputState.canSendMessage()) add(AllowedMessageMenuAction.Resend)
+        addAll(regularActions.filterNot { it is AllowedMessageMenuAction.Edit })
     }
 
     fun canLeaveMenuReactions(userInputState: ChatUserInputState): Boolean {
@@ -177,7 +189,7 @@ class ChatMenuActionsProvider @Inject constructor() {
     ): ImmutableList<ChatToolbarAction> {
         return when (chatRequest.chatId.chatVariant()) {
             is ChatVariant.Contact -> toolbarForContact(userInputState)
-            is ChatVariant.Extension -> toolbarForExtension(addMenuIconForcibly, SayLoGroupsExtension.groupIdOf(chatRequest.chatId) != null)
+            is ChatVariant.Extension -> toolbarForExtension(addMenuIconForcibly, chatRequest.chatId)
         }
     }
 
@@ -193,9 +205,9 @@ class ChatMenuActionsProvider @Inject constructor() {
         }.toPersistentList()
     }
 
-    private fun toolbarForExtension(addMenuIconForcibly: Boolean, isGroup: Boolean): ImmutableList<ChatToolbarAction> {
+    private fun toolbarForExtension(addMenuIconForcibly: Boolean, chatId: ChatId): ImmutableList<ChatToolbarAction> {
         return buildList {
-            if (addMenuIconForcibly || isGroup) {
+            if (addMenuIconForcibly || SayLoGroupsExtension.groupIdOf(chatId) != null || chatId.isTelegramChat()) {
                 add(ChatToolbarAction.MENU)
             }
         }.toPersistentList()

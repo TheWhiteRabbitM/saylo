@@ -1,4 +1,5 @@
 [versions]
+jna = "5.14.0"
 agp = "8.12.3"
 kotlin = "2.2.21"
 ksp = "2.3.2"
@@ -151,6 +152,7 @@ bouncycastle-jdk18 = { group = "org.bouncycastle", name = "bcprov-jdk18on", vers
 chrisbanes-insetter = { group = "dev.chrisbanes.insetter", name = "insetter", version.ref = "insetter" }
 nova-substrate-sdk = { group = "io.github.nova-wallet.substrate-sdk-android", name = "core", version.ref = "substrate" }
 nova-substrate-serialization = { group = "io.github.nova-wallet.substrate-sdk-android", name = "kotlinx-serialization-scale", version.ref = "substrate" }
+jna = { group = "net.java.dev.jna", name = "jna", version.ref = "jna" }
 neovisionaries-websocket = { group = "com.neovisionaries", name = "nv-websocket-client", version.ref = "websocket" }
 multiformats-multibase = { group = "com.github.multiformats", name = "java-multibase", version.ref = "multibase" }
 multiformats-multihash = { group = "com.github.multiformats", name = "java-multihash", version.ref = "multihash" }

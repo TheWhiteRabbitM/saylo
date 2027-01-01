@@ -17,7 +17,11 @@ dependencies {
     implementation(project(":chains"))
 
     implementation(project(":feature:account:api"))
+    implementation(project(":feature:balances:api"))
     implementation(project(":feature:chats:api"))
+    implementation(project(":feature:people:api"))
+    implementation(project(":feature:pgas:api"))
+    implementation(project(":feature:tokens:api"))
     implementation(project(":feature:usernames:api"))
     implementation(project(":feature:statement-store:api"))
     implementation(project(":feature:transaction-storage:api"))

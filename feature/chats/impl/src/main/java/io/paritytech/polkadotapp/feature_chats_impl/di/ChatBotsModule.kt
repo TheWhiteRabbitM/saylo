@@ -1,5 +1,6 @@
 package io.paritytech.polkadotapp.feature_chats_impl.di
 
+import io.paritytech.polkadotapp.feature_chats_impl.domain.telegram.TelegramChatsExtension
 import io.paritytech.polkadotapp.feature_chats_impl.domain.groups.SayLoGroupsExtension
 import dagger.Binds
 import dagger.Module
@@ -18,6 +19,10 @@ internal interface ChatBotsModule {
     @Binds
     @IntoSet
     fun bindSayLoGroupsExtension(impl: SayLoGroupsExtension): ChatExtension
+
+    @Binds
+    @IntoSet
+    fun bindTelegramChatsExtension(impl: TelegramChatsExtension): ChatExtension
 
     @Binds
     @Singleton

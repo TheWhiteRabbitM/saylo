@@ -112,6 +112,19 @@ class ShareToChatViewModelTest {
     }
 
     @Test
+    fun `a text shared with files goes with the first one only`() = runBlocking<Unit> {
+        createViewModel(staged = listOf(firstMedia, secondMedia), forwardedText = "https://example.org")
+        openConfirmation()
+
+        viewModel.onSendClick()
+
+        awaitAllSent()
+        assertEquals(listOf(firstSource, secondSource), interactor.sentSources)
+        assertEquals(listOf(firstSource), interactor.sentWithText)
+        assertEquals(emptyList<String>(), interactor.sentTexts)
+    }
+
+    @Test
     fun `a forwarded text is sent and the chat opens`() = runBlocking<Unit> {
         createViewModel(staged = emptyList(), forwardedText = "ciao")
         openConfirmation()
@@ -306,6 +319,7 @@ private class FakeShareToChatInteractor(
     private val forwardedTextResults: ArrayDeque<Result<Unit>> = ArrayDeque(),
 ) : ShareToChatInteractor {
     val sentSources = mutableListOf<Uri>()
+    val sentWithText = mutableListOf<Uri>()
     val sentTexts = mutableListOf<String>()
     val discardedSessions = mutableListOf<ShareSessionId>()
     var discardGate: CompletableDeferred<Unit>? = null
@@ -319,7 +333,8 @@ private class FakeShareToChatInteractor(
         return flowOf(staged)
     }
 
-    override suspend fun send(chatId: ChatId, sessionId: ShareSessionId, media: SharedMedia.Ready): Result<Unit> {
+    override suspend fun send(chatId: ChatId, sessionId: ShareSessionId, media: SharedMedia.Ready, withText: Boolean): Result<Unit> {
+        if (withText) sentWithText += media.source
         sentSources += media.source
         return sendResults[media.source]?.removeFirstOrNull() ?: Result.success(Unit)
     }

@@ -36,7 +36,7 @@ class RealOneShotSessionRequestPublisher @Inject constructor(
             expiry = StatementExpiry.createForCurrentTimestamp(),
             messages = messages,
         )
-        val body = SingleRequestOutgoingBodyBuilder(outgoingTopic, encryption, channelCreator).buildRequestBody(request)
+        val body = SingleRequestOutgoingBodyBuilder(outgoingTopic, encryption, channelCreator.channelsOf(outgoingTopic)).buildRequestBody(request)
 
         prover.prepareSignedStatement(body)
     }.flatMap { statement -> statementStoreService.submitStatement(statement) }

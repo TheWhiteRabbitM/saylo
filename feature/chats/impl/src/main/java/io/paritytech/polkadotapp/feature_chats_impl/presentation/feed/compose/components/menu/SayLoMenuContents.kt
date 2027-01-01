@@ -427,6 +427,26 @@ internal fun DiscardVoiceContent(
 }
 
 @Composable
+internal fun TelegramResendContent(
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    SheetColumn(
+        title = stringResource(RCommon.string.telegram_resend_title),
+        subtitle = stringResource(RCommon.string.telegram_resend_description),
+        onDismiss = onDismiss,
+    ) {
+        PolkadotTextButton(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = PolkadotTheme.spacings.large),
+            text = stringResource(RCommon.string.telegram_resend),
+            onClick = onConfirm,
+        )
+    }
+}
+
+@Composable
 internal fun HideNeedsPinContent(onDismiss: () -> Unit) {
     SheetColumn(
         title = stringResource(RCommon.string.chat_hide),
@@ -530,4 +550,5 @@ class SayLoMenuCallbacks(
     val onDiscardVoiceConfirm: () -> Unit,
     val onDeleteForMe: () -> Unit,
     val onDeleteForEveryone: () -> Unit,
+    val onTelegramResendConfirm: () -> Unit,
 )

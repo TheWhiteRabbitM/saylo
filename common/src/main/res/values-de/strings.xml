@@ -301,6 +301,13 @@
     <string name="debug_menu_clear_jwt_token">JWT-Token löschen (keins)</string>
     <string name="debug_menu_clear_jwt_token_stored">JWT-Token löschen (gespeichert)</string>
     <string name="debug_menu_coinage_debug_widgets">Coinage-Debug-Overlays</string>
+    <string name="debug_menu_direct_connection">Direkte Netzwerkverbindung ohne Server (Test, startet die App neu)</string>
+    <string name="debug_menu_direct_chain">%1$s: %2$s · %3$d Knoten · %4$d für Nachrichten</string>
+    <string name="debug_menu_direct_chain_stopped">gestoppt</string>
+    <string name="debug_menu_direct_chain_connecting">sucht Knoten</string>
+    <string name="debug_menu_direct_chain_syncing">holt auf</string>
+    <string name="debug_menu_direct_chain_ready">bereit</string>
+    <string name="debug_menu_direct_chain_stalled">hängt</string>
     <string name="debug_spa_browser_title">SPA-URL öffnen</string>
     <string name="debug_spa_browser_url_hint">SPA-URL eingeben</string>
     <string name="debug_spa_browser_open">Öffnen</string>
@@ -746,12 +753,12 @@
 
     <string name="share_to_chat_section_header">SENDEN AN</string>
     <string name="share_to_chat_no_chats_title">Noch keine Chats zum Senden</string>
-    <string name="share_to_chat_no_chats_message">Fotos und Videos können an einen Chat gesendet werden, sobald seine Chatanfrage angenommen wurde.</string>
+    <string name="share_to_chat_no_chats_message">Du kannst etwas an einen Chat senden, sobald seine Chatanfrage angenommen wurde.</string>
     <string name="share_to_chat_confirmation_title">Senden an</string>
     <string name="share_to_chat_search_placeholder">Chats suchen</string>
     <string name="share_to_chat_media_sent">Gesendet</string>
     <string name="share_to_chat_media_not_sent">Nicht gesendet</string>
-    <string name="share_to_chat_notice_recipient_unavailable">Du kannst gerade keine Fotos oder Videos an diesen Chat senden.</string>
+    <string name="share_to_chat_notice_recipient_unavailable">Du kannst gerade nichts an diesen Chat senden.</string>
     <plurals name="share_to_chat_notice_unsupported">
         <item quantity="one">%d Element ist kein Foto oder Video und wird nicht gesendet.</item>
         <item quantity="other">%d Elemente sind keine Fotos oder Videos und werden nicht gesendet.</item>
@@ -768,8 +775,8 @@
         <item quantity="one">%d Element wurde nicht gesendet. Tippe auf „Erneut versuchen“, um es noch mal zu senden.</item>
         <item quantity="other">%d Elemente wurden nicht gesendet. Tippe auf „Erneut versuchen“, um sie noch mal zu senden.</item>
     </plurals>
-    <string name="share_to_chat_error_no_account">Richte zuerst dein Konto ein, um Fotos und Videos zu teilen.</string>
-    <string name="share_to_chat_error_nothing_to_share">Es gab nichts zu teilen. Versuch, das Foto oder Video erneut zu teilen.</string>
+    <string name="share_to_chat_error_no_account">Richte zuerst dein Konto ein, um etwas zu teilen.</string>
+    <string name="share_to_chat_error_nothing_to_share">Es gab nichts zu teilen. Versuch es noch einmal aus der anderen App.</string>
 
     <string name="search_section_recent">ZULETZT</string>
     <string name="search_section_contacts">KONTAKTE</string>
@@ -1273,6 +1280,7 @@
     <string name="groups_closed_dissolved">Der Besitzer hat diese Gruppe geschlossen. Du kannst die Nachrichten lesen, die du schon hast.</string>
     <string name="saylo_group_invite_line">👥 %1$s — Gruppeneinladung von SayLo</string>
     <string name="debug_menu_bulletin_test">Test: auf Bulletin speichern</string>
+    <string name="debug_menu_publish_pages">Artikel auf Polkadot veröffentlichen</string>
     <string name="drop_section">Geheimes Versteck</string>
     <string name="drop_leave_title">Geheime Nachricht hinterlegen</string>
     <string name="drop_pick_up_title">Nachricht abholen</string>
@@ -1352,6 +1360,7 @@
     <string name="voice_transcribe_writing">Text wird erstellt…</string>
     <string name="voice_transcribe_nothing">Keine Wörter erkannt.</string>
     <string name="voice_transcribe_failed">Diese Nachricht konnte nicht in Text umgewandelt werden.</string>
+    <string name="voice_dictation_too_long">Dieser Text passt nicht in eine Nachricht. Sende die Aufnahme oder nimm eine kürzere auf.</string>
     <string name="voice_play">Abspielen</string>
     <string name="voice_pause">Pause</string>
     <string name="chat_attachment_emoji_voice">🎤</string>
@@ -1428,6 +1437,8 @@
     <string name="app_connect_will_publish">Sie veröffentlicht öffentliche Beiträge in deinem Namen, ohne jedes Mal zu fragen. Alle können sie lesen, und sie bleiben vielleicht im Netzwerk.</string>
     <string name="app_connect_cannot_publishing">Sie kann deine Chats nicht lesen, nicht darin schreiben und kein Geld bewegen.</string>
     <string name="app_connect_disconnect_posts">Sie veröffentlicht nichts mehr in deinem Namen. Was schon veröffentlicht ist, bleibt im Netzwerk.</string>
+    <string name="app_connect_will_get_fees">SayLo gibt ihr kostenlose Netzwerkgebühren, bis zu %1$d-mal am Tag. Das Netzwerk sieht, dass es eine registrierte Person war, aber nicht, dass du es warst.</string>
+    <string name="app_connect_disconnect_fees">SayLo gibt ihr keine kostenlosen Netzwerkgebühren mehr.</string>
     <string name="call_no_answer">Keine Antwort</string>
     <string name="call_reconnecting">Verbindung wird wiederhergestellt…</string>
 </resources>

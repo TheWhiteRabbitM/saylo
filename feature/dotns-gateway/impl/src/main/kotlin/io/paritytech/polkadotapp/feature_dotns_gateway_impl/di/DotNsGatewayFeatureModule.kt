@@ -16,6 +16,8 @@ import io.paritytech.polkadotapp.feature_dotns_gateway_api.data.repository.DotNs
 import io.paritytech.polkadotapp.feature_dotns_gateway_api.data.updaters.DotNsGatewayUpdateSystem
 import io.paritytech.polkadotapp.feature_dotns_gateway_impl.data.config.DotNsGatewayConfigProvider
 import io.paritytech.polkadotapp.feature_dotns_gateway_impl.data.config.RemoteConfigDotNsGatewayConfigProvider
+import io.paritytech.polkadotapp.feature_dotns_gateway_impl.data.repository.ConsumerNamesDataSource
+import io.paritytech.polkadotapp.feature_dotns_gateway_impl.data.repository.RealConsumerNamesDataSource
 import io.paritytech.polkadotapp.feature_dotns_gateway_impl.data.repository.RealDotNsGatewayRepository
 import io.paritytech.polkadotapp.feature_dotns_gateway_impl.data.signer.origins.DotNsGatewayOrigins
 import io.paritytech.polkadotapp.feature_dotns_gateway_impl.data.signer.origins.RealDotNsGatewayOrigins
@@ -57,6 +59,9 @@ internal interface DotNsGatewayFeatureModule {
 
     @Binds
     fun bindDotNsGatewayRepository(impl: RealDotNsGatewayRepository): DotNsGatewayRepository
+
+    @Binds
+    fun bindConsumerNamesDataSource(impl: RealConsumerNamesDataSource): ConsumerNamesDataSource
 
     @Binds
     fun bindDotNsGatewayConfigProvider(impl: RemoteConfigDotNsGatewayConfigProvider): DotNsGatewayConfigProvider

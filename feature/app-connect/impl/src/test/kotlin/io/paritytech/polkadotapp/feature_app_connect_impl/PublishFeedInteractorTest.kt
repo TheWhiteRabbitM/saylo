@@ -11,6 +11,7 @@ import io.paritytech.polkadotapp.common.domain.privacy.SayLoSessionMode
 import io.paritytech.polkadotapp.feature_account_api.data.repository.AccountRepository
 import io.paritytech.polkadotapp.feature_app_connect_api.domain.AppPermission
 import io.paritytech.polkadotapp.feature_app_connect_impl.domain.AppConnectInteractor
+import io.paritytech.polkadotapp.feature_app_connect_impl.domain.AppRequestGate
 import io.paritytech.polkadotapp.feature_app_connect_impl.domain.FeedResult
 import io.paritytech.polkadotapp.feature_app_connect_impl.domain.MediaResult
 import io.paritytech.polkadotapp.feature_app_connect_impl.domain.PublicFeedPublisher
@@ -48,7 +49,7 @@ class PublishFeedInteractorTest {
         every { isOpenForOtherApps() } answers { open }
     }
     private val photos = mockk<SayLoPhotoRepository>(relaxed = true)
-    private val interactor = PublishFeedInteractor(appConnect, publisher, mediaStore, accounts, privacy, CurrentTimeContext { now }, photos)
+    private val interactor = PublishFeedInteractor(appConnect, publisher, mediaStore, AppRequestGate(appConnect, accounts, privacy), CurrentTimeContext { now }, photos)
 
     @Test
     fun `an app with the permission publishes under its own name`() = runTest {
