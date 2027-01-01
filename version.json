@@ -1,11 +1,11 @@
 {
- "code": 110,
- "name": "0.1.0-beta.11",
+ "code": 111,
+ "name": "0.1.0-beta.12",
  "notes": {
-  "en": "SayLo for PC, voice messages written out as text, and more security fixes. Please update.",
-  "it": "SayLo per PC, vocali trascritti in testo e altre correzioni di sicurezza. Aggiorna appena puoi.",
-  "es": "SayLo para PC, mensajes de voz pasados a texto y más correcciones de seguridad. Actualiza cuanto antes.",
-  "de": "SayLo für den PC, Sprachnachrichten als Text und weitere Sicherheitskorrekturen. Bitte aktualisieren.",
-  "fr": "SayLo pour PC, messages vocaux transcrits en texte et autres corrections de sécurité. Mettez à jour dès que possible."
+  "en": "Dictate a message and check the words before you send it. Share links, text and photos to a chat from other apps.",
+  "it": "Detta un messaggio e controlla le parole prima di inviarlo. Condividi link, testi e foto in una chat da altre app.",
+  "es": "Dicta un mensaje y revisa las palabras antes de enviarlo. Comparte enlaces, textos y fotos en un chat desde otras apps.",
+  "de": "Nachrichten diktieren und die Wörter vor dem Senden prüfen. Links, Texte und Fotos aus anderen Apps in einem Chat teilen.",
+  "fr": "Dictez un message et vérifiez les mots avant de l’envoyer. Partagez des liens, des textes et des photos dans une discussion depuis d’autres applis."
  }
 }
